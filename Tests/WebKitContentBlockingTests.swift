@@ -39,7 +39,22 @@ enum ChromiumFilterLists {
 @MainActor
 enum FilterPageScripts {
     static var inChromium = true
-    static func install(table: String?, inChromium: Bool) { self.inChromium = inChromium }
+    static var tables: [String?] = []
+    nonisolated static let kept: String? = {
+        var table = ScriptletTable()
+        table.add(lines: ["youtube.com##+js(json-prune, adSlots)"], trusted: false)
+        return table.json(paused: ["paused.example"])
+    }()
+
+    /// The sites the last table leaves alone.
+    static var paused: [String] {
+        let table = tables.last.flatMap { $0 }.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
+        return table?["p"] as? [String] ?? []
+    }
+    static func install(table: String?, inChromium: Bool) {
+        self.inChromium = inChromium
+        tables.append(table)
+    }
 }
 
 @MainActor
@@ -181,9 +196,7 @@ enum WebKitContentBlockingTests {
 
         let blockLists = BlockLists.shared
         CraLog.notes.removeAll()
-        blockLists.setBundledSources([])
-        blockLists.set(addresses: [], clock: LiveScheduler.shared)
-        wait { CraLog.notes.contains("webkit content rules: 0 lists in use (0 rules)") }
+        launchWithAPausedSite(blockLists)
         check(blockLists.cached[ytURL] == nil, "launch with built-in blocking off must not load cached YouTube list")
         check(blockLists.cached[popupURL] == nil, "launch with built-in blocking off must not load cached popup list")
         check(!WebKitContentBlocking.shared.hasStore, "Chromium-only launch with BlockLists must not create WKContentRuleListStore")
@@ -198,6 +211,7 @@ enum WebKitContentBlockingTests {
                 && blockLists.blocksPopup(url: "https://popads.example/ad", opener: "https://site.example/")
                 && publishCallbacks > 0
         }
+        pausesWhileRunning(blockLists)
         check(blockLists.cached[ytURL] != nil, "enabling built-in blocking must load kept YouTube list on demand")
         check(blockLists.cached[popupURL] != nil, "enabling built-in blocking must load kept popup list on demand")
         check(blockLists.cached[ytURL]?.isStandardSubset == true
@@ -451,6 +465,36 @@ enum WebKitContentBlockingTests {
 
         _ = data
         print("WebKit content blocking and BlockLists: 18 checks passed")
+    }
+
+    /// As at launch: the paused sites come from the settings before any list is read, with the last run's table in use.
+    // promise: #2932
+    private static func launchWithAPausedSite(_ blockLists: BlockLists) {
+        blockLists.setPausedHosts(["paused.example"])
+        wait { !FilterPageScripts.tables.isEmpty }
+        check(FilterPageScripts.tables == [FilterPageScripts.kept],
+              "the scriptlets kept from the last run must stay, for all but the paused site; installed \(FilterPageScripts.tables)")
+        // One more, paused before the lists are read.
+        blockLists.setPausedHosts(["paused.example", "youtube.com"])
+        wait { FilterPageScripts.tables.count > 1 }
+        check(FilterPageScripts.paused == ["paused.example", "youtube.com"], "a site paused before the lists are read must lose the kept scriptlets at once")
+        check(FilterPageScripts.tables.last??.contains("json-prune") == true, "the other sites must keep them")
+        blockLists.setPausedHosts(["paused.example"])
+        blockLists.setBundledSources([])
+        blockLists.set(addresses: [], clock: LiveScheduler.shared)
+        wait { CraLog.notes.contains("webkit content rules: 0 lists in use (0 rules)") }
+    }
+
+    // promise: #2932
+    private static func pausesWhileRunning(_ blockLists: BlockLists) {
+        check(FilterPageScripts.paused == ["paused.example"], "the lists' own table must know the paused sites")
+        let before = FilterPageScripts.tables.count
+        blockLists.setPausedHosts(["paused.example", "youtube.com"])
+        wait { FilterPageScripts.tables.count > before }
+        check(FilterPageScripts.paused == ["paused.example", "youtube.com"], "a site paused while Cra runs must lose its scriptlets at once")
+        blockLists.setPausedHosts([])
+        wait { FilterPageScripts.paused.isEmpty }
+        check(FilterPageScripts.tables.last??.contains("ytInitialPlayerResponse") == true, "a site no longer paused must get its scriptlets back")
     }
 
     private static func readKeptIDs(_ url: URL) -> [String] {

@@ -98,8 +98,9 @@ final class BlockLists {
     @ObservationIgnored private var pausedHosts: Set<String> = []
 
     /// The scriptlets last installed, so a paused site reaches the page script at once (setPausedHosts) instead of
-    /// after the whole set is built again, which takes seconds with the built-in lists on.
-    @ObservationIgnored private var scriptlets = ScriptletTable()
+    /// after the whole set is built again, which takes seconds with the built-in lists on. Nil until the lists are read:
+    /// the table kept from the last run is in use until then.
+    @ObservationIgnored private var scriptlets: ScriptletTable?
 
     @ObservationIgnored private var hadSyncedOnce = false
 
@@ -140,16 +141,14 @@ extension BlockLists {
     func setPausedHosts(_ hosts: Set<String>) {
         guard hosts != pausedHosts else { return }
         pausedHosts = hosts
-        // At launch the table is still empty: the one kept from the last run, made for the same sites, stays until the
-        // lists are read.
-        if publishedKey != nil {
-            let table = scriptlets
-            let paused = hosts.sorted()
-            queue.async {
-                let json = table.json(paused: paused)
-                DispatchQueue.main.async { [self] in
-                    if pausedHosts.sorted() == paused { FilterPageScripts.install(table: json, inChromium: blocks(on: .chromium)) }
-                }
+        let table = scriptlets, paused = hosts.sorted()
+        queue.async {
+            // Nil: no list was read yet, and the last run kept no table.
+            guard let json = table.map({ $0.json(paused: paused) }) ?? FilterPageScripts.kept.flatMap({ ScriptletTable.json($0, paused: paused) }) else { return }
+            DispatchQueue.main.async { [self] in
+                // Lists read meanwhile came with their own table.
+                guard pausedHosts.sorted() == paused, (scriptlets == nil) == (table == nil) else { return }
+                FilterPageScripts.install(table: json, inChromium: blocks(on: .chromium))
             }
         }
         if CraEngineRuntime.responds(to: NSSelectorFromString("setContentBlockingPausedHosts:")) {

@@ -656,6 +656,16 @@ public struct ScriptletTable: Equatable, Sendable {
         return String(decoding: out, as: UTF8.self)
     }
 
+    /// `kept`, a table `json(paused:)` wrote, for these paused hosts instead; nil when it is no table.
+    /// Its other keys come before `,"p":` and after it as they are: a quote inside one is escaped, so neither
+    /// marker can stand in one.
+    public static func json(_ kept: String, paused: [String]) -> String? {
+        guard let start = kept.range(of: #","p":["#), let end = kept.range(of: #"],"r":""#, range: kept.index(before: start.upperBound)..<kept.endIndex) else { return nil }
+        var hosts: [UInt8] = []
+        appendJSONStringArray(paused, to: &hosts)
+        return kept.replacingCharacters(in: kept.index(before: start.upperBound)..<kept.index(after: end.lowerBound), with: String(decoding: hosts, as: UTF8.self))
+    }
+
     private static let hexDigits: [UInt8] = Array("0123456789abcdef".utf8)
 
     private static func appendDecimal(_ value: Int, to out: inout [UInt8]) {

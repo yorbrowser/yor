@@ -23,6 +23,8 @@ enum FilterPageScripts {
     /// before the lists are read again.
     nonisolated static var keptURL: URL { BlockLists.folder.appendingPathComponent("page-scriptlets.json") }
 
+    nonisolated static var kept: String? { try? String(contentsOf: keptURL, encoding: .utf8) }
+
     private static var installed: String?
     private static var installedInChromium: String?
 
@@ -33,7 +35,7 @@ enum FilterPageScripts {
     /// run). Unchanged scripts aren't installed again. `inChromium` false: Chromium pages get none of the scriptlets,
     /// because uBlock Origin blocks there (AdBlocker).
     static func install(table json: String?, inChromium: Bool) {
-        let table = json ?? (try? String(contentsOf: keptURL, encoding: .utf8)) ?? ""
+        let table = json ?? kept ?? ""
         let runs = !scriptlets.isEmpty && table.hasPrefix("{") && table != "{}"
         let main: String
         if runs {
