@@ -4,6 +4,7 @@
 #include <atomic>
 #include <memory>
 #include <set>
+#include <string>
 #include <utility>
 
 #include "base/json/json_writer.h"
@@ -85,6 +86,18 @@ std::multiset<std::pair<history::HistoryService*, GURL>>& OwnDeletions() {
   return *pages;
 }
 
+// Says so once the deletion that was just told is written, the last step of it on the history thread: Yor reads the file to
+// see what is left.
+class WrittenTask : public history::HistoryDBTask {
+ public:
+  explicit WrittenTask(std::string told) : told_(std::move(told)) {}
+  bool RunOnDBThread(history::HistoryBackend* backend, history::HistoryDatabase* db) override { return true; }
+  void DoneRunOnMainThread() override { ShellLibrary::Get().Send("", told_); }
+
+ private:
+  const std::string told_;
+};
+
 // Runs on the history thread after the deletion before it, which has been told of by the time this is done.
 class DeletedTask : public history::HistoryDBTask {
  public:
@@ -132,7 +145,7 @@ class Deletions : public base::SupportsUserData::Data, public history::HistorySe
       told.Set("title", "pages");
       told.Set("text", pages);
     }
-    ShellLibrary::Get().Send("", base::WriteJson(told).value_or("{}"));
+    service->ScheduleDBTask(FROM_HERE, std::make_unique<WrittenTask>(base::WriteJson(told).value_or("{}")), &Tracker());
   }
   void HistoryServiceBeingDeleted(history::HistoryService*) override { watch_.Reset(); }
 
