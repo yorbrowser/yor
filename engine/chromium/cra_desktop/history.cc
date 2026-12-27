@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <atomic>
 #include <memory>
+#include <set>
 #include <utility>
 
 #include "base/json/json_writer.h"
@@ -77,14 +78,36 @@ class SearchTask : public history::HistoryDBTask {
   history::URLRows rows_;
 };
 
+// The pages DeleteHistoryURL is deleting. Yor has forgotten them already, and keeps their archived tabs, which it wouldn't
+// if it were told as of anyone else's deletion.
+std::multiset<std::pair<history::HistoryService*, GURL>>& OwnDeletions() {
+  static base::NoDestructor<std::multiset<std::pair<history::HistoryService*, GURL>>> pages;
+  return *pages;
+}
+
+// Runs on the history thread after the deletion before it, which has been told of by the time this is done.
+class DeletedTask : public history::HistoryDBTask {
+ public:
+  DeletedTask(history::HistoryService* service, GURL page) : own_(OwnDeletions().emplace(service, std::move(page))) {}
+  bool RunOnDBThread(history::HistoryBackend* backend, history::HistoryDatabase* db) override { return true; }
+  void DoneRunOnMainThread() override { OwnDeletions().erase(own_); }
+
+ private:
+  const std::multiset<std::pair<history::HistoryService*, GURL>>::iterator own_;
+};
+
 constexpr char kDeletionsKey[] = "cra_desktop_history_deletions";
 
 class Deletions : public base::SupportsUserData::Data, public history::HistoryServiceObserver {
  public:
   Deletions(history::HistoryService* service, std::string folder) : folder_(std::move(folder)) { watch_.Observe(service); }
 
-  void OnHistoryDeletions(history::HistoryService*, const history::DeletionInfo& info) override {
-    if (info.is_from_expiration()) {
+  void OnHistoryDeletions(history::HistoryService* service, const history::DeletionInfo& info) override {
+    if (info.is_from_expiration() || info.deletion_reason() == history::DeletionInfo::Reason::kDeleteAllForeignVisits) {
+      return;
+    }
+    if (!info.time_range().IsValid() && info.deleted_rows().size() == 1 &&
+        OwnDeletions().contains({service, info.deleted_rows()[0].url()})) {
       return;
     }
     auto told = base::DictValue().Set("do", "historyDeleted").Set("profile", folder_);
@@ -143,7 +166,9 @@ void SearchHistory(Profile* profile, const std::string& text, int max_count, bas
 void DeleteHistoryURL(Profile* profile, const std::string& url) {
   history::HistoryService* service = HistoryServiceFactory::GetForProfile(profile, ServiceAccessType::EXPLICIT_ACCESS);
   if (const GURL page(url); service && page.is_valid()) {
+    auto told = std::make_unique<DeletedTask>(service, page);
     service->DeleteURLs({page});
+    service->ScheduleDBTask(FROM_HERE, std::move(told), &Tracker());
   }
 }
 
