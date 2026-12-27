@@ -604,6 +604,15 @@ try:
     value(input_tool("page_fill", "#shown-in-hidden", text="arrives"))
     check("a visible field inside a visibility:hidden block takes input",
           value(evaluate(client, tab, "document.querySelector('#shown-in-hidden').value"))["result"]["value"] == "arrives")
+    # promise: #2939
+    # A clear field over the text people see in its place takes input (Meta's post scheduler); a clear button there doesn't.
+    value(input_tool("page_fill", "#clear-hour", text="11"))
+    check("a clear field over its text takes input",
+          value(evaluate(client, tab, "document.querySelector('#clear-hour').value"))["result"]["value"] == "11")
+    refusal = input_tool("page_click", "#clear-button")["result"]
+    check("a clear button over text is refused", refusal["isError"]
+          and refusal["structuredContent"]["input"]["reason"] == "not_visible"
+          and value(evaluate(client, tab, "document.querySelector('#clear-button').dataset.clicked || ''"))["result"]["value"] == "", refusal)
     check("rejects unsupported key", "error" in input_tool("page_press", "#name", key="F999"))
     check("rejects oversized text", "error" in input_tool("page_type", "#name", text="x" * 20001))
     value(input_tool("page_fill", "#multiline", text="first\nsecond"))

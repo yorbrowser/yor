@@ -18,10 +18,12 @@ public enum MCPTargetVisibility {
 
     /// Defines `clearField(n)` (requires `script`): a field drawn clear over the text people see in its place, as the
     /// hour of Meta's post scheduler is. It, or up to two blocks around it, is at opacity 0, and what holds them shows
-    /// words under the field. A clear button or link is no field, and a clear field over nothing stays refused.
+    /// words under the field. What acts on a click (a button, link or checkbox) is refused whatever role it claims, as is
+    /// a password field: a page could draw one clear over harmless words. So is a clear field over nothing.
     public static let clearFieldScript = """
           const clearField = n => {
-            if (!n.matches('input:not([type="hidden"],[type="file"],[type="password"]),textarea,[role="spinbutton"]')) return false;
+            if (n.matches('button,a,input:is([type="submit"],[type="button"],[type="reset"],[type="image"],[type="checkbox"],[type="radio"],[type="file"],[type="password"],[type="hidden"])')) return false;
+            if (!n.matches('input,textarea,[role="spinbutton"]')) return false;
             if (getComputedStyle(n).visibility !== 'visible') return false;
             let top = null;
             for (let a = n, i = 0; a && i < 3; a = a.parentElement, i++) if (Number(getComputedStyle(a).opacity) === 0) top = a;
