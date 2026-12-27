@@ -53,6 +53,13 @@ test("panels_test", async () => {
   await settings.eval(`[...document.querySelectorAll(".tabs button")].find((b) => b.textContent.trim() === "Design").click()`);
   await until("a page of it", () => settings.eval(`!!document.querySelector("[data-row=translucentSidebar]") || !!document.body.textContent.includes("Space header")`));
   picture("design");
+  // The magnifier is in the title bar, which moves the window: a person's click is the magnifier's.
+  const magnifier = async () => (await settings.eval(`(() => { const r = document.querySelector("button.find").getBoundingClientRect(); return [screenX + r.x + r.width / 2, screenY + r.y + r.height / 2].map(Math.round); })()`)).join(" ");
+  await real(`click ${await magnifier()}`);
+  await until("a click on the magnifier opens the search", () => settings.eval(`!!document.activeElement?.matches(".seek input")`));
+  picture("search");
+  await real(`click ${await magnifier()}`);
+  await until("and another closes it", () => settings.eval(`!document.querySelector(".seek")`));
   // Its title bar moves it, and its size is its own.
   await real(`drag ${x + 430} ${y + 12} ${x + 530} ${y + 62}`);
   await real(`release ${x + 530} ${y + 62}`);

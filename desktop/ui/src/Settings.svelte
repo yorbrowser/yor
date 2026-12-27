@@ -216,7 +216,7 @@
 <div class={["veil", { windowed }]} role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) close(); }}>
   <div class="window" role="dialog" aria-label={t("Settings")} tabindex="-1" {@attach focus}>
     {#if !windowed}<button class="shut" aria-label={t("Close Settings")} onclick={close}><Icon name="close" size={13} line={1.7} /></button>{/if}
-    <button class={["find", { on: searching }]} title={t("Search Settings (Ctrl+F)")} aria-label={t("Search Settings")} onclick={() => (searching ? endSearch() : (searching = true))}><Icon name="search" size={14} line={1.5} /></button>
+    <button class={["find", { on: searching }]} data-control title={t("Search Settings (Ctrl+F)")} aria-label={t("Search Settings")} onclick={() => (searching ? endSearch() : (searching = true))}><Icon name="search" size={14} line={1.5} /></button>
     {#if searching}
       <div class="tabs"><label class="seek"><Icon name="search" size={13} /><input value={sought} {@attach focus} oninput={(e) => seek(e.currentTarget.value)} onkeydown={searchKey} placeholder={t("Search every setting")} aria-label={t("Search every setting")} spellcheck="false" autocomplete="off" />
         {#if sought}<button aria-label={t("Clear")} onclick={(e) => { seek(""); e.currentTarget.parentElement?.querySelector("input")?.focus(); }}><Icon name="close" size={9} line={1.6} /></button>{/if}</label></div>
