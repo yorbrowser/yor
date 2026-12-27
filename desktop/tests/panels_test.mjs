@@ -23,7 +23,8 @@ test("panels_test", async () => {
   const first = await another("the first launch has a window", ".panel [aria-label=Import]");
   await windows(1);
   // Windows keeps the edges a window is resized by out of its page; the import is drawn to fit what is left.
-  const asBig = process.argv[2].endsWith("yor-in-wine") ? "920,540" : "928,544";
+  const wine = process.argv[2].endsWith("yor-in-wine");
+  const asBig = wine ? "920,540" : "928,544", settingsSize = wine ? "856,646" : "864,650";
   await until("as big as the import", async () => { const has = await size(first); if (has !== asBig) throw new Error(has); return true; });
   if (await first.eval(`!!document.querySelector("aside, main")`)) throw new Error("no browser window under it");
   await until("the show ends by itself", () => first.eval(`!document.querySelector(".panel canvas")`));
@@ -43,7 +44,7 @@ test("panels_test", async () => {
   await real("tap Control_L+comma");
   const settings = await another("Ctrl+, opens Settings in a window", ".panel [aria-label=Settings]");
   await windows(2);
-  await until("of the Mac's size", async () => (await size(settings)) === "864,650");
+  await until("of the Mac's size", async () => { const has = await size(settings); if (has !== settingsSize) throw new Error(has); return true; });
   if (await main.eval(`!!document.querySelector("[aria-label=Settings][role=dialog]")`)) throw new Error("nothing over the page");
   // Its first tab has the person's name, or the browser's.
   if (await settings.eval(`[...document.querySelectorAll("[role=tab]")].some((e) => e.textContent.trim() === "Cra")`)) throw new Error("a tab is called Cra");
@@ -64,7 +65,7 @@ test("panels_test", async () => {
   await real(`drag ${x + 430} ${y + 12} ${x + 530} ${y + 62}`);
   await real(`release ${x + 530} ${y + 62}`);
   await until("dragged by its top", async () => { const [a, b] = await settings.eval("[screenX, screenY]"); return Math.abs(a - x - 100) < 12 && Math.abs(b - y - 50) < 12; });
-  if ((await size(settings)) !== "864,650") throw new Error("moved, not resized");
+  if ((await size(settings)) !== settingsSize) throw new Error("moved, not resized");
   await real("tap Control_L+w");
   await windows(1);
   await real("tap Control_L+comma");
@@ -75,7 +76,7 @@ test("panels_test", async () => {
   // The import, whose window goes with the browser's.
   await main.eval(`craEngine.send('{"do":"perform","title":"importData"}')`);
   const imports = await another("the import has one too", ".panel [aria-label=Import]");
-  await until("of its own size", async () => (await size(imports)) === "928,544");
+  await until("of its own size", async () => (await size(imports)) === asBig);
   picture("import");
   await quit();
 });
