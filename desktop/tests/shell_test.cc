@@ -2282,6 +2282,14 @@ void DeletedInChromium() {
   Expect(!Send(R"({"do":"historyDeleted","profile":"Default","title":"pages"})") && !Send(R"({"do":"historyDeleted","title":"all"})"), "nothing said, nothing deleted");
   Expect(Send(R"({"do":"historyDeleted","profile":"Default","title":"before","x":60})") && archived("walrus"), "what was before them is none of theirs");
   Expect(Send(R"({"do":"historyDeleted","profile":"Default","title":"since","x":60})") && !archived("walrus") && !archived("narwhal"), "their time is");
+  // An extension in one profile clears that one's alone.
+  const auto after = [](const std::string& what) { const size_t at = state.find(what); Expect(at != std::string::npos, "the state says it"); return state.substr(at + what.size(), state.find('"', at + what.size()) - at - what.size()); };
+  Expect(Send("{\"do\":\"newProfile\",\"title\":\"Sea\",\"ids\":[\"" + after("\"focusedSpace\":\"") + "\"]}") && Has("\"profile\":\"Profile "), "the space has a profile of its own");
+  const std::string folder = after("\"profile\":\"");
+  closed("otter");
+  Expect(Send(R"({"do":"historyDeleted","profile":"Default","title":"since","x":60})") && archived("otter"), "another profile's time takes nothing of it");
+  Expect(Send(R"({"do":"historyDeleted","profile":"Default","title":"all"})") && archived("otter"), "nor does all of its history");
+  Expect(Send("{\"do\":\"historyDeleted\",\"profile\":\"" + folder + "\",\"title\":\"all\"}") && !archived("otter"), "its own does");
 }
 
 // Extensions see the tabs in the sidebar's order (#2862).
