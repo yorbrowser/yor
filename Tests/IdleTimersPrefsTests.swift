@@ -2,6 +2,7 @@ import AppKit
 import CraCore
 import CraEngine
 import Foundation
+import Sparkle
 
 // MARK: - Minimal app doubles so production DarkWebsitesSetting, LiveFolderManager and SoftwareUpdater compile directly.
 
@@ -154,9 +155,14 @@ final class AppDelegate {
 
     func relaunch() {}
     func confirmQuitCancellingDownloads() -> Bool { true }
-    func prepareForUpdateRelaunch() {}
+    var relaunches = 0
+    func prepareForUpdateRelaunch() { relaunches += 1 }
     func useNormalWindow(forSpace id: UUID? = nil) -> MainWindowStub { main }
-    func autoUpdateBlocker() -> String? { nil }
+    var updateBlocker: String?
+    func autoUpdateBlocker() -> String? { updateBlocker }
+    /// Every question to the pages, for the test to answer.
+    var pageQuestions: [@MainActor (Bool) -> Void] = []
+    func pageWantsToStay(_ done: @escaping @MainActor (Bool) -> Void) { pageQuestions.append(done) }
 }
 
 @MainActor
@@ -178,6 +184,7 @@ final class UpdatePrewarmer {
 final class DownloadHistory {
     static let shared = DownloadHistory()
     var hasRunningDownloads = false
+    var lastEnded: Date?
 }
 
 @MainActor
@@ -218,6 +225,8 @@ enum IdleTimersPrefsTests {
         await testCoalescedRefreshAbortAndForceEdgeCases()
         await testSoftwareUpdaterBundleCheckTimerLifecycle()
         testSoftwareUpdaterPrepareLaunchFlags()
+        testUpdateIsNotedAsCraStarts()
+        testAutomaticRestartWaitsForPagesAndDownloads()
         testTranslatedSitePromptsResetCoversContainers()
         print("Idle timers and prefs: \(checks) checks passed")
     }
@@ -1026,6 +1035,78 @@ enum IdleTimersPrefsTests {
         unsetenv("CRA_TEST_AUTO_UPDATE_LAUNCH")
         updater.prepareLaunchFlags()
         expect(updater.launchedByAutoUpdate, "prepareLaunchFlags is idempotent on repeated calls")
+    }
+
+    // promise: #2943
+    /// The version Cra updated to is noted for the home page's What's New line as Cra starts, in place of an older one,
+    /// and stays noted once the "Cra updated!" card is closed: no home page has to show in between.
+    @MainActor
+    private static func testUpdateIsNotedAsCraStarts() {
+        let app = AppDelegate(clock: ManualScheduler())
+        app.store.settings.homePage.noteUpdate(to: "1.0.2")
+        let updater = SoftwareUpdater()
+        updater.start(app: app)
+        expect(app.store.settings.homePage.whatsNewVersion == "1.0.2", "a launch that isn't an update notes nothing")
+        let updated = SoftwareUpdater()
+        updated.debugUpdated("1.0.3")
+        expect(app.store.settings.homePage.whatsNewVersion == "1.0.2", "nothing is noted before Cra starts")
+        updated.start(app: app)
+        expect(app.store.settings.homePage.whatsNewVersion == "1.0.3", "the update is noted as Cra starts (#2943)")
+        updated.dismissBanner()
+        expect(updated.updatedTo == nil && app.store.settings.homePage.whatsNewVersion == "1.0.3", "and stays when its card is closed")
+    }
+
+    // promise: #2909
+    /// A downloaded update restarts Cra by itself once nobody is here, but not while a page wants to stay (a transfer of
+    /// its own, unsaved work), a download ended a moment ago, or what held it came up while the pages answered.
+    @MainActor
+    private static func testAutomaticRestartWaitsForPagesAndDownloads() {
+        setenv("CRA_UPDATE_IDLE_SECONDS", "0", 1)
+        defer {
+            unsetenv("CRA_UPDATE_IDLE_SECONDS")
+            DownloadHistory.shared.lastEnded = nil
+            for key in ["automaticUpdateWillRelaunchApp", "updateSummaryPendingBuild"] { UserDefaults.standard.removeObject(forKey: key) }
+        }
+        let clock = ManualScheduler()
+        let app = AppDelegate(clock: clock)
+        let updater = SoftwareUpdater()
+        updater.start(app: app)
+        updater.automaticallyUpdates = true
+        var installs = 0
+        let item = SUAppcastItem()
+        (item.displayVersionString, item.versionString) = ("9.9.9", "999")
+        _ = updater.updater(SPUUpdater(hostBundle: .main, applicationBundle: .main, userDriver: updater, delegate: updater),
+                            willInstallUpdateOnQuit: item) { installs += 1 }
+
+        clock.advance(by: 1)
+        expect(app.pageQuestions.count == 1 && installs == 0, "the pages are asked before the restart")
+        clock.advance(by: 5)
+        expect(app.pageQuestions.count == 1, "and once, while they answer")
+        app.pageQuestions.removeFirst()(true)
+        expect(installs == 0 && app.relaunches == 0, "a page that wants to stay holds the restart (#2909)")
+        clock.advance(by: UpdateRestartHold.askAgain - 10)
+        expect(app.pageQuestions.isEmpty, "it is left alone for a while")
+        clock.advance(by: 20)
+        expect(app.pageQuestions.count == 1, "then asked again")
+
+        app.updateBlocker = "a download is in progress"
+        app.pageQuestions.removeFirst()(false)
+        expect(installs == 0, "a download that started while the pages answered holds it")
+        app.updateBlocker = nil
+
+        DownloadHistory.shared.lastEnded = clock.now
+        clock.advance(by: UpdateRestartHold.downloadsSettle - 5)
+        expect(app.pageQuestions.isEmpty && installs == 0, "the next of many downloads may follow the one that just ended")
+        clock.advance(by: 10)
+        expect(app.pageQuestions.count == 1, "ten minutes on, the pages are asked")
+
+        updater.automaticallyUpdates = false
+        app.pageQuestions.removeFirst()(false)
+        expect(installs == 0, "switched off meanwhile, Cra never restarts by itself")
+        updater.automaticallyUpdates = true
+        clock.advance(by: 1)
+        app.pageQuestions.removeFirst()(false)
+        expect(installs == 1 && app.relaunches == 1, "with nothing to lose the update restarts Cra")
     }
 
     @MainActor

@@ -208,6 +208,7 @@ enum FloatingSidebarTests {
         expect(!sidebar.isPolling, "an inactive app installs no pointer timer")
         aSheetSendsTheSidebarAway(window: window, sidebar: sidebar)
         anExposedEdgeRevealsWithoutFocus(sidebar: sidebar)
+        aCoveredStripLooksUpEachWindowOnce(window: window, sidebar: sidebar)
         theDocksBarDoesNotCoverTheEdge(window: window, sidebar: sidebar)
         anEdgeTriggerDoesNotCoverTheEdgeInFullScreen(window: window, sidebar: sidebar)
         theLogSaysWhyTheEdgeBringsNothingOut(window: window, sidebar: sidebar)
@@ -811,6 +812,88 @@ enum FloatingSidebarTests {
         expect(!look([shelf, window.windowNumber]), "in a window another app's floating window over the strip still covers it (#82)")
         sidebar.windowFullScreen = { [unowned window] in window.styleMask.contains(.fullScreen) }
         sidebar.isDockBar = FloatingSidebarController.isDockBar
+        sidebar.windowLayer = FloatingSidebarController.windowLayer
+        sidebar.windowNumberAt = { NSWindow.windowNumber(at: $0, belowWindowWithWindowNumber: $1) }
+        sidebar.debugRestingPointer = nil
+        if !wasVisible { window.orderOut(nil) }
+        sidebar.now = { ProcessInfo.processInfo.systemUptime }
+    }
+
+    @MainActor
+    private static func aCoveredStripLooksUpEachWindowOnce(window: NSWindow, sidebar: FloatingSidebarController) {
+        let bounds = sidebar.shell.bounds
+        var clock: TimeInterval = 4000
+        var fullScreen = false
+        sidebar.now = { clock }
+        sidebar.shell.sidebarSide = .left
+        sidebar.windowFullScreen = { fullScreen }
+        let edge = window.convertPoint(toScreen: sidebar.shell.convert(CGPoint(x: bounds.minX + 2, y: bounds.midY), to: nil))
+        let mid = window.convertPoint(toScreen: sidebar.shell.convert(CGPoint(x: bounds.midX, y: bounds.midY), to: nil))
+        let dockBar = 910_001, shelf = 910_002, cover = 910_003
+        var stack: [Int] = []
+        var numberCalls = 0
+        var layerCalls: [Int: Int] = [:]
+        sidebar.windowNumberAt = { point, below in
+            numberCalls += 1
+            guard point == edge else { return 0 }
+            guard below != 0 else { return stack.first ?? 0 }
+            return stack.firstIndex(of: below).flatMap { $0 + 1 < stack.count ? stack[$0 + 1] : 0 } ?? 0
+        }
+        sidebar.windowLayer = { n in
+            layerCalls[n, default: 0] += 1
+            if n == dockBar { return (owner: "Dock", layer: 20, dock: true) }
+            if n == shelf { return (owner: "OpenShelf", layer: 3, dock: false) }
+            if n == cover { return (owner: "Finder", layer: 0, dock: false) }
+            return nil
+        }
+        sidebar.pointerOverWindow = nil
+        let wasVisible = window.isVisible
+        if !wasVisible { window.orderBack(nil) }
+
+        // Normal covered strip: Dock bar (seen through) over Finder (covers).
+        stack = [dockBar, cover, window.windowNumber]
+        sidebar.debugRestingPointer = edge
+        numberCalls = 0; layerCalls = [:]
+        sidebar.lookAtPointer()
+        expect(numberCalls == 2, "covered strip walks windowNumberAt once per entry (got \(numberCalls))")
+        expect(layerCalls == [dockBar: 1, cover: 1], "covered strip queries windowLayer once per non-Cra window (got \(layerCalls))")
+        expect(sidebar.lastEdgeNote?.contains("Finder") == true, "cover label still names Finder")
+
+        // Full-screen strip: Dock bar (seen through) over floating shelf (seen through) over Finder (covers).
+        // Move off edge first so FloatingSidebarEdgeNote doesn't suppress the next cover lookup.
+        sidebar.debugRestingPointer = mid
+        sidebar.lookAtPointer()
+        fullScreen = true
+        stack = [dockBar, shelf, cover, window.windowNumber]
+        sidebar.debugRestingPointer = edge
+        clock += 1
+        numberCalls = 0; layerCalls = [:]
+        sidebar.lookAtPointer()
+        expect(numberCalls == 3, "full-screen covered strip walks windowNumberAt once per entry (got \(numberCalls))")
+        expect(layerCalls == [dockBar: 1, shelf: 1, cover: 1],
+               "full-screen covered strip queries windowLayer once per non-Cra window (got \(layerCalls))")
+
+        // Pointer outside the reveal strip performs zero WindowServer IPCs.
+        sidebar.debugRestingPointer = mid
+        clock += 1
+        numberCalls = 0; layerCalls = [:]
+        sidebar.lookAtPointer()
+        expect(numberCalls == 0 && layerCalls.isEmpty, "pointer outside strip skips WindowServer lookups")
+
+        // Unknown window returning nil from windowLayer is cached too (no repeat query for cover label).
+        let unknown = 910_004
+        fullScreen = false
+        stack = [unknown, window.windowNumber]
+        sidebar.debugRestingPointer = edge
+        clock += 1
+        numberCalls = 0; layerCalls = [:]
+        sidebar.lookAtPointer()
+        expect(numberCalls == 1, "unknown cover window walks windowNumberAt once (got \(numberCalls))")
+        expect(layerCalls == [unknown: 1], "nil windowLayer result is cached per sample (got \(layerCalls))")
+        expect(sidebar.lastEdgeNote?.contains("window \(unknown), owner unknown") == true,
+               "cover label describes unknown window (got \(sidebar.lastEdgeNote ?? "nil"))")
+
+        sidebar.windowFullScreen = { [unowned window] in window.styleMask.contains(.fullScreen) }
         sidebar.windowLayer = FloatingSidebarController.windowLayer
         sidebar.windowNumberAt = { NSWindow.windowNumber(at: $0, belowWindowWithWindowNumber: $1) }
         sidebar.debugRestingPointer = nil

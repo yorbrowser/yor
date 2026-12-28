@@ -112,6 +112,7 @@ if [ "${1:-}" != core ]; then
   suite "Back and Forward history menu" scripts/test-back-forward-menu.sh
   suite "Easel canvas" scripts/test-easel-canvas.sh
   suite "Extension state" scripts/test-extension-state.sh
+  suite "Extension hot reload" scripts/test-extension-hot-reload.sh
   suite "Extension store migration" scripts/test-extension-store-migration.sh
   suite "Native messaging hosts" scripts/test-native-messaging-hosts.sh
   suite "SafeStorage migration" scripts/test-safe-storage.sh
@@ -139,6 +140,7 @@ if [ "${1:-}" != core ]; then
   suite "Command bar address selection" scripts/test-field-editor-selection.sh
   suite "Command bar typing undo" scripts/test-field-typing-undo.sh
   suite "No AutoFill panel over fields" scripts/test-autofill-heuristics.sh
+  suite "Input methods past a field's text" scripts/test-text-input-bounds.sh
   suite "Folder glyph" scripts/test-folder-glyph.sh
   suite "Arc glass" scripts/test-arc-glass.sh
   suite "Tidy title layout" scripts/test-tidy-title-layout.sh
@@ -160,7 +162,9 @@ if [ "${1:-}" != core ]; then
   suite "Picture in Picture overlay" scripts/test-pip-overlay.sh
   suite "Music notes pixels" scripts/test-music-notes.sh
   suite "Live folder plugins" scripts/test-live-folder-plugins.sh
+  suite "Live folder plugin updates" scripts/test-plugin-update.sh
   suite "Key bindings" scripts/test-key-bindings.sh
+  suite "Command file watcher" scripts/test-command-file-watcher.sh
   suite "Perf recorder" scripts/test-perf.sh
   suite "MCP transport" scripts/test-mcp-transport.sh
   suite "MCP input cleanup" scripts/test-mcp-input.sh

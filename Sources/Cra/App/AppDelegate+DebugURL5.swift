@@ -343,6 +343,7 @@ extension AppDelegate {
             CraLog.note("download guards \(label): quit=\(quit) autoUpdate=\(autoUpdateBlocker() ?? "none") installAndRelaunch=\(relaunch)")
             return true
         }
+        if let label = dict["restartHold"] { SoftwareUpdater.shared.debugRestartHold(label); return true }
         // quitPrompt=<label>: what each way of quitting asks first, and the setting (#1999). ⌘Q and Cra ▸ Quit ask
         // "Quit Cra?" while Warn before quitting is on; a quit Apple Event and the menu bar item's Quit don't.
         if let label = dict["quitPrompt"] {
@@ -398,6 +399,8 @@ extension AppDelegate {
         }
         // Settings ▸ Privacy ▸ Fingerprinting protection on or off, as its switch sets it.
         if let v = dict["fingerprinting"] { store.settings.fingerprintingProtection = v == "on"; return true }
+        // Settings ▸ Privacy ▸ Show the verification code bar on or off, as its switch sets it (#2564).
+        if let v = dict["verificationCodeBar"] { store.settings.showVerificationCodeBar = v == "on"; return true }
         // Settings ▸ Privacy without the pointer (#507): blockLists=<address,…>|none sets the added
         // block lists, blockAds=on|off both offline sources.
         if let url = dict["toggleSiteFilters"], let host = AppSettings.filterHost(url) {
@@ -435,6 +438,15 @@ extension AppDelegate {
         if let v = dict["personalFilters"] {
             store.settings.personalBlockFilters = v == "none" ? nil : v.replacingOccurrences(of: "\\n", with: "\n")
             store.settings.personalFiltersEnabled = v != "none"
+            return true
+        }
+        // documentStartScript=<js>|none: replaces Chromium's raw document-start script for a scenario (#2995).
+        // isolated=<js> runs after Cra's own script in the isolated world.
+        if let script = dict["documentStartScript"], ProcessInfo.processInfo.environment["CRA_COMMAND_FILE"] != nil {
+            CraEngineRuntime.setDocumentStartScript(script == "none" ? PageScript.mainWorld : script,
+                                                    isolatedScript: PageScript.isolatedWorld + "\n" + (dict["isolated"] ?? ""),
+                                                    world: PageScript.world)
+            CraLog.note("document start script: \(script == "none" ? 0 : script.utf8.count) bytes")
             return true
         }
         // blockFilters=<label>: the Block lists sheet's My filters, "block filters <label>: pane=privacy sheet=1 editing=1 keys=1
@@ -703,14 +715,16 @@ extension AppDelegate {
         // card ("state" only logs), then its cards: "Cra nowPlaying[<label>] <host> playing=… prev=… next=… video=… pip=…".
         if let op = dict["nowPlaying"], let np = main.browsers.nowPlaying {
             let label = dict["label"].map { "[\($0)]" } ?? ""
+            let slack: CGFloat = store.settings.nowPlayingStyle == .island ? 8 : 0  // playerTitleInk
             // mic and camera: the call card's buttons (#1054).
             let actions: [String: NowPlaying.Action] = ["toggle": .togglePlayback, "next": .next, "previous": .previous,
                                                        "pip": .pictureInPicture, "dismiss": .dismiss, "mic": .call(.microphone),
                                                        "camera": .call(.camera)]
             if let action = actions[op], let id = np.entries.last?.id { main.browsers.performNowPlaying(id, action) }
-            // open and fold: the stack as a hover opens and folds it.
-            if op == "open" || op == "fold" {
-                (main.shell.sidebarHost as? SidebarView)?.debugSetPlayerOpen(op == "open")
+            // open and fold: the stack as a hover opens and folds it. volume: the front card's volume button (#2878).
+            if op == "open" || op == "fold" || op == "volume" {
+                let sidebar = main.shell.sidebarHost as? SidebarView
+                if op == "volume" { sidebar?.debugPressPlayerVolume() } else { sidebar?.debugSetPlayerOpen(op == "open") }
                 // sample=<seconds>: the title rows again that long after, partway through: "… title alpha=… drop=… at=<ms>ms".
                 // A second command can't: the command file is read every 0.15 s, so both can run before a frame (#1818).
                 if let s = dict["sample"].flatMap(Double.init) {
@@ -726,8 +740,9 @@ extension AppDelegate {
                         for t in sidebar?.debugPlayerTitles ?? [] {
                             NSLog("Cra nowPlaying%@ title %@ at=%dms", label, t, ms)
                         }
+                        if let c = sidebar?.debugPlayerContents { NSLog("Cra nowPlaying%@ %@ at=%dms", label, c, ms) }
                         if let picture, let window {
-                            for line in Self.playerTitleInk(texts, picture: picture, window: window) {
+                            for line in Self.playerTitleInk(texts, picture: picture, window: window, slack: slack) {
                                 NSLog("Cra nowPlaying%@ title %@ at=%dms", label, line, ms)
                             }
                         }
@@ -799,7 +814,7 @@ extension AppDelegate {
             // for state: an open or a fold waits for the picture, and sample= reads its own.
             if op == "state", let sidebar = main.shell.sidebarHost as? SidebarView, let picture = WindowPicture.image(main.window),
                let window = main.window {
-                for line in Self.playerTitleInk(sidebar.debugPlayerTitleTexts, picture: picture, window: window) {
+                for line in Self.playerTitleInk(sidebar.debugPlayerTitleTexts, picture: picture, window: window, slack: 0) {
                     NSLog("Cra nowPlaying%@ title %@", label, line)
                 }
             }
@@ -1835,9 +1850,13 @@ extension AppDelegate {
 
     /// The player cards' titles as the window server shows them (#1818): "ink=<0…1> alpha=<row> lit=<ink per alpha>",
     /// lit "-" while the row is under half lit or too little of it shows to tell. A title drawn reads 0.4 to 0.9 (the
-    /// picture can be a frame ahead of the opacity read, which a 70 ms fade outruns); one that isn't drawn reads 0.
-    static func playerTitleInk(_ texts: [(rect: CGRect, alpha: Double)], picture: CGImage, window: NSWindow) -> [String] {
-        zip(texts, WindowPicture.ink(in: texts.map(\.rect), of: picture, window: window)).map { text, ink in
+    /// picture can be a frame ahead of the opacity read, which a 70 ms fade outruns); one that isn't drawn reads 0. The
+    /// artwork player's rides far enough that a picture a frame or two ahead has it up to 4 pt on: it is looked for
+    /// `slack` points either way, short of the line under it (8, and one not drawn reads under 0.2, #2878).
+    static func playerTitleInk(_ texts: [(rect: CGRect, alpha: Double)], picture: CGImage, window: NSWindow, slack: CGFloat) -> [String] {
+        texts.map { text in
+            let near = stride(from: -slack, through: slack, by: 1).map { text.rect.offsetBy(dx: 0, dy: $0) }
+            let ink = WindowPicture.ink(in: near, of: picture, window: window).max() ?? 0
             let lit = text.alpha >= 0.5 && text.rect.height >= 4 ? String(format: "%.2f", ink / text.alpha) : "-"
             return String(format: "ink=%.2f alpha=%.2f lit=%@", ink, text.alpha, lit)
         }

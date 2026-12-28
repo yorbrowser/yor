@@ -93,6 +93,13 @@ public struct DesktopDialog: Equatable, Sendable {
         return .init(title: L10n.tr("Add “\(manifest.name)”?"), message: message, actions: [DialogAction(L10n.tr("Add Plugin")), .cancel])
     }
 
+    /// PluginsPane.confirmUpdate: only the sites the new version adds are named, since the others were accepted.
+    public static func updatePlugin(_ manifest: LiveFolderPluginManifest, adds sites: [String]) -> DesktopDialog {
+        let message = sites.isEmpty ? L10n.tr("Its folders and settings stay.")
+            : L10n.tr("This version can also load pages from these sites signed in as you, with the profile of the Space its folders are in, and can send what it reads to any of them:\n\n\(sites.map { "• " + $0 }.joined(separator: "\n"))\n\nIts folders and settings stay. Only update plugins from people you trust.")
+        return .init(title: L10n.tr("Update “\(manifest.name)” to \(manifest.version)?"), message: message, actions: [DialogAction(L10n.tr("Update Plugin")), .cancel])
+    }
+
     public static func removePlugin(_ name: String) -> DesktopDialog {
         .init(title: L10n.tr("Remove “\(name)”?"), message: L10n.tr("The plugin will move to the Trash. Its existing folders and tabs will stay in the sidebar."),
               actions: [DialogAction(L10n.tr("Remove Plugin"), role: .destructive), .cancel])

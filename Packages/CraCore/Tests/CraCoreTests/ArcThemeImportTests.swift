@@ -39,12 +39,13 @@ struct ArcThemeImportTests {
 
     /// Fitted to Arc's rendering in 0.1.23; a change here changes how imported spaces look. This space has three
     /// colours: until #1581 its salmon overlay was baked into the second stop (#FBC67D); now the base keeps its own
-    /// two stops and the overlay comes over as the third colour, drawn over them from the top down as Arc does.
+    /// two stops and the overlay comes over as the third colour, drawn over them from the top down as Arc does. Its second
+    /// stop is the green base colour whole since #2944 (#E5E579 before, too near the yellow).
     #if canImport(Darwin)
     @Test(.bug("https://github.com/crabrowser/cra/issues/1581"))
     func vibrantLightGradient() throws {
         let theme = try #require(Self.theme("gradientVibrantLight"))
-        #expect(theme == SpaceTheme(colors: ["#F1E58A", "#E5E579", "#FF9185"], intensity: 0.25217215013901756, noise: 0.35,
+        #expect(theme == SpaceTheme(colors: ["#F1E58A", "#B6F776", "#FF9185"], intensity: 0.25217215013901756, noise: 0.35,
                                     appearance: "light", vibrant: true, accent: "#F8D558"))
     }
     #else
@@ -53,7 +54,7 @@ struct ArcThemeImportTests {
         let theme = try #require(Self.theme("gradientVibrantLight"))
         // The last digit of the intensity is the platform's math library's.
         #expect(abs(theme.intensity - 0.25217215013901756) < 1e-12)
-        #expect(theme == SpaceTheme(colors: ["#F1E58A", "#E5E579", "#FF9185"], intensity: theme.intensity, noise: 0.35,
+        #expect(theme == SpaceTheme(colors: ["#F1E58A", "#B6F776", "#FF9185"], intensity: theme.intensity, noise: 0.35,
                                     appearance: "light", vibrant: true, accent: "#F8D558"))
     }
     #endif

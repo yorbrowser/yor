@@ -6,7 +6,7 @@ struct TypedURLTests {
     @Test(.bug("https://github.com/crabrowser/cra/issues/1191"), arguments: [
         ("example.com:8443", "https://example.com:8443"),
         ("localtest.me:8765/path", "https://localtest.me:8765/path"),
-        ("router.local:8080", "https://router.local:8080"),
+        ("router.local:8080", "http://router.local:8080"),
         ("example.com:8443?q=1", "https://example.com:8443?q=1"),
         ("localhost:3000", "http://localhost:3000"),
         ("192.168.1.1:8080", "http://192.168.1.1:8080"),
@@ -24,7 +24,7 @@ struct TypedURLTests {
     @Test(.bug("https://github.com/crabrowser/cra/issues/1191"))
     func dottedHostsWithPortsReachTypedDestinations() {
         #expect(TypedURL.pinnedDestination("example.com:8443/admin") == "https://example.com:8443/admin")
-        #expect(TypedURL.navigation(typed: "router.local:8080", rowURL: nil, rowIsForTyped: false) == "https://router.local:8080")
+        #expect(TypedURL.navigation(typed: "router.local:8080", rowURL: nil, rowIsForTyped: false) == "http://router.local:8080")
         #expect(MobileSuggestions.destination(forTyped: "example.com:8443", engine: .google) == "https://example.com:8443")
     }
 
@@ -308,4 +308,18 @@ struct TypedURLTests {
         #expect(TypedURL.fromInput("127.0.0.1:8080?q=1") == "http://127.0.0.1:8080?q=1")
     }
 
+
+    /// A device on the local network has no certificate a browser trusts: its name opens over HTTP, as in Chromium.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/2958"))
+    func namesOnTheLocalNetworkOpenOverHTTP() {
+        for input in ["demo.local", "demo.lan", "demo.local:8080", "Demo.LAN:8080/admin?a=1#b", "demo.local.", "nas.home.arpa",
+                      "wiki.corp/page", "a.b.internal"] {
+            #expect(TypedURL.fromInput(input) == "http://" + input)
+            #expect(TypedURL.navigation(typed: input, rowURL: nil, rowIsForTyped: false) == "http://" + input)
+        }
+        #expect(TypedURL.fromInput("https://demo.local:8080") == "https://demo.local:8080", "an explicit scheme stays")
+        for input in ["demolocal.com:8080", "local.example.com", "demo.local.example.com", "demo.land", "home.com/local"] {
+            #expect(TypedURL.fromInput(input) == "https://" + input)
+        }
+    }
 }

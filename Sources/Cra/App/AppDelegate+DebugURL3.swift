@@ -12,6 +12,14 @@ import SwiftUI
     return unsafeBitCast(view.method(for: opaque), to: (@convention(c) (AnyObject, Selector) -> NSRect).self)(view, opaque)
 }
 
+/// Whether WindowServer can start moving the window here before Cra sees the press.
+@MainActor private func inTitlebarDragRegion(_ point: NSPoint, in window: NSWindow) -> Bool {
+    let sel = NSSelectorFromString("_shouldZoomInDragRegionAtLocation:")
+    guard let method = class_getInstanceMethod(NSWindow.self, sel) else { return false }
+    let fn = unsafeBitCast(method_getImplementation(method), to: (@convention(c) (NSWindow, Selector, NSPoint) -> Bool).self)
+    return fn(window, sel, point)
+}
+
 /// cra://debug, part 3 of 6 (AppDelegate.handleInternalURL runs them in order). One long case,
 /// split so that an edit compiles one part, not all of AppDelegate (docs/development.md).
 extension AppDelegate {
@@ -617,6 +625,14 @@ extension AppDelegate {
             CraLog.note("titlebar zoom targets \(label): \(found.isEmpty ? "none" : found.joined(separator: ","))")
             return true
         }
+        // titlebarDragAt=x,y: a point measured from the top left, as for hitAt.
+        if let at = dict["titlebarDragAt"]?.split(separator: ",").compactMap({ Double($0) }), at.count == 2, let w = main.window {
+            w.layoutIfNeeded()
+            w.displayIfNeeded()
+            let point = NSPoint(x: at[0], y: w.frame.height - at[1])
+            CraLog.note("titlebar drag at \(Int(at[0])),\(Int(at[1])): \(inTitlebarDragRegion(point, in: w))")
+            return true
+        }
         // paneBarTitlebarDrag=<label> (#2711): for every visible pane's toolbar, whether it excludes itself from
         // AppKit's title-bar window-move region and whether WindowServer's drag region still covers an empty spot on it.
         if let label = dict["paneBarTitlebarDrag"] {
@@ -625,12 +641,6 @@ extension AppDelegate {
             }
             w.layoutIfNeeded()
             w.displayIfNeeded()
-            let dragSel = NSSelectorFromString("_shouldZoomInDragRegionAtLocation:")
-            let inDragRegion: (NSPoint) -> Bool = { p in
-                guard let method = class_getInstanceMethod(NSWindow.self, dragSel) else { return false }
-                let fn = unsafeBitCast(method_getImplementation(method), to: (@convention(c) (NSWindow, Selector, NSPoint) -> Bool).self)
-                return fn(w, dragSel, p)
-            }
             var excluded: [String] = []
             var dragRegion: [String] = []
             for card in main.shell.paneCards {
@@ -647,7 +657,8 @@ extension AppDelegate {
                 }
                 let excl = titlebarExclusion(of: bar)
                 excluded.append(excl.map { !$0.isEmpty && $0.contains(NSPoint(x: x, y: y)) } == true ? "1" : "0")
-                dragRegion.append(inDragRegion(bar.convert(NSPoint(x: x, y: y), to: nil)) ? "1" : "0")
+                let point = bar.convert(NSPoint(x: x, y: y), to: nil)
+                dragRegion.append(inTitlebarDragRegion(point, in: w) ? "1" : "0")
             }
             CraLog.note("pane bar titlebar drag \(label): panes=\(excluded.count) excluded=\(excluded.joined(separator: ",")) dragRegion=\(dragRegion.joined(separator: ","))")
             return true
@@ -1092,6 +1103,11 @@ extension AppDelegate {
                 }
                 let row = buttons(content).filter { abs($0.convert($0.bounds, to: nil).midY - lights) < 12 }
                     .sorted { $0.convert($0.bounds, to: nil).minX < $1.convert($1.bounds, to: nil).minX }
+                if dict["material"] != nil {
+                    let material = (row.first?.superview as? SidebarTopBarView)?.debugNavigationGlass ?? "none"
+                    let summary = row.map(\.debugSymbol).joined(separator: ",") + " glass=" + material
+                    CraLog.note("title row \(label) controls: main\(i) controls=\(summary) supported=\(SidebarControlGlass.isSupported)")
+                }
                 let glyphs = row.map { String(format: "%+.1f", $0.convert($0.glyphFrame, to: nil).midY - lights) }
                 let boxes = row.map { String(format: "%+.1f", $0.convert($0.bounds, to: nil).midY - lights) }
                 CraLog.note("title row \(label): main\(i) glyphs=\(glyphs.joined(separator: ","))")

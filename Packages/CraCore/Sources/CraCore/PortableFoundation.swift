@@ -196,7 +196,7 @@ enum IPAddressParse {
 
 #if !canImport(Darwin)
 /// Without other processes to coordinate with (the iPhone's share extension), the accessor runs on the file itself.
-public final class NSFileCoordinator {
+public final class NSFileCoordinator: Sendable {
     public struct WritingOptions: OptionSet, Sendable {
         public let rawValue: UInt
         public init(rawValue: UInt) { self.rawValue = rawValue }
@@ -206,6 +206,8 @@ public final class NSFileCoordinator {
                            byAccessor writer: (URL) -> Void) {
         writer(url)
     }
+    /// Nobody to wait for, so nothing to give up.
+    public func cancel() {}
 }
 #endif
 

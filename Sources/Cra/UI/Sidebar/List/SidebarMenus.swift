@@ -785,9 +785,9 @@ enum SidebarMenus {
     }
 
     /// A split's menu, from its sidebar row or its favorite tile. `changeIcon` shows the icon picker
-    /// where the split is drawn; a favorite tile has no such row.
+    /// where the split is drawn.
     static func split(_ id: UUID, panes: [(id: UUID, title: String)], open: Bool, store: SidebarStore, ui: SidebarUIState,
-                      actions: SidebarActions, window: NSWindow? = nil, changeIcon: (() -> Void)? = nil,
+                      actions: SidebarActions, window: NSWindow? = nil, changeIcon: @escaping () -> Void,
                       leading: (NSMenu) -> Void = { _ in }) -> NSMenu {
         let menu = menu()
         leading(menu)
@@ -824,7 +824,7 @@ enum SidebarMenus {
         if store.item(id)?.title != nil || store.item(id)?.split?.icon != SpaceIcon.none {
             add(menu, L10n.tr("Reset Name and Icon")) { store.resetSplitNameAndIcon(id) }
         }
-        if let changeIcon { add(menu, L10n.tr("Change Icon…")) { changeIcon() } }
+        add(menu, L10n.tr("Change Icon…")) { changeIcon() }
         // A favorite split's tile has no name to edit in place: Arc's Rename Tab… dialog (#1372).
         if TabRenameDialog.asks(isFavorite: store.isFavorite(id)) {
             add(menu, L10n.tr("Rename…")) { actions.performAction("renameFavorite:\(id.uuidString)") }

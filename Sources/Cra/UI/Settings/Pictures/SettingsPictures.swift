@@ -410,6 +410,41 @@ extension SettingsArt {
         }
     }
 
+    /// The same sidebar with the glass on its buttons: the top row, and Library, the spaces and + at the bottom.
+    static var liquidGlassSidebarButtons: some View {
+        let t = ArtTint.lavender
+        func button(_ symbol: String) -> some View {
+            ArtSymbol(name: symbol, size: 4, color: t.ink, weight: .bold)
+                .frame(width: 8, height: 8)
+                .background(Circle().fill(Color.white.opacity(0.6)))
+                .overlay(Circle().strokeBorder(Color.white, lineWidth: 0.8))
+        }
+        return ArtCanvas(tint: t) {
+            ArtSidebar(tint: t) {
+                HStack(spacing: 2) {
+                    ArtLights()
+                    Spacer(minLength: 0)
+                    button("chevron.left")
+                    button("arrow.clockwise")
+                }
+                ArtTabRow(favicon: yellow, title: 0.65, height: 9)
+                ArtTabRow(favicon: blue, title: 0.45, height: 8)
+                Spacer(minLength: 0)
+                HStack(spacing: 2) {
+                    button("archivebox")
+                    Spacer(minLength: 0)
+                    HStack(spacing: 2) { ForEach([red, green, purple], id: \.self) { Circle().fill($0).frame(width: 3, height: 3) } }
+                        .padding(.horizontal, 3).frame(height: 8)
+                        .background(Capsule().fill(Color.white.opacity(0.6)))
+                        .overlay(Capsule().strokeBorder(Color.white, lineWidth: 0.8))
+                    Spacer(minLength: 0)
+                    button("plus")
+                }
+            }
+            .at(18, 3)
+        }
+    }
+
     /// A closer look at the active row as the opacity slider moves.
     static func glassOpacity(_ percent: Double) -> some View {
         let t = ArtTint.lavender
@@ -488,6 +523,34 @@ extension SettingsArt {
             .frame(width: 20, height: 42, alignment: .topLeading)
             .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
             .at(11, 7)
+        }
+    }
+
+    /// A dialog over the window in the space's own colour, its default button the strongest of it (Discussion #1571).
+    static var dialogsInSpaceColor: some View {
+        let t = ArtTint.mauve
+        return ArtCanvas(tint: t) {
+            ArtWindow(tint: t, rows: 3) {
+                ArtLines(count: 5, width: 36).padding(.leading, 4).padding(.top, 4)
+            }
+            .at(9, 5)
+            ZStack(alignment: .bottomTrailing) {
+                RoundedRectangle(cornerRadius: 3, style: .continuous).fill(t.theme.blendedToward(.black, 0.72))
+                VStack(alignment: .leading, spacing: 2) {
+                    RoundedRectangle(cornerRadius: 0.8).fill(.white.opacity(0.9)).frame(width: 14, height: 2)
+                    RoundedRectangle(cornerRadius: 0.8).fill(.white.opacity(0.45)).frame(width: 20, height: 1.4)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .padding(4)
+                HStack(spacing: 2) {
+                    RoundedRectangle(cornerRadius: 1.2).fill(t.theme.blendedToward(.black, 0.5)).frame(width: 9, height: 4.5)
+                    RoundedRectangle(cornerRadius: 1.2).fill(t.theme.blendedToward(.black, 0.15)).frame(width: 9, height: 4.5)
+                }
+                .padding(3)
+            }
+            .frame(width: 32, height: 20)
+            .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
+            .at(26, 17)
         }
     }
 

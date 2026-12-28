@@ -45,8 +45,8 @@ final class DownloadHistory {
     /// Hide from Cra on a file: it stays off the list and Library ▸ Media, also when it is a screenshot or in Downloads.
     @ObservationIgnored var hideFile: (String) -> Void = { _ in }
 
-    /// When a download last stopped running (finished, failed or cancelled), for the bin.
-    @ObservationIgnored private var lastEnded: Date?
+    /// When a download last stopped running (finished, failed or cancelled), for the bin and an update's restart (#2909).
+    @ObservationIgnored private(set) var lastEnded: Date?
     @ObservationIgnored private var bins: [UUID: () -> Void] = [:]
     @ObservationIgnored private var binCheck: ScheduledWork?
     @ObservationIgnored private var waitingOnPause: UInt32?

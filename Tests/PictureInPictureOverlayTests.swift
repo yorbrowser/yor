@@ -42,10 +42,12 @@ enum PictureInPictureOverlayTests {
         draggedPastTheEdgeItTucksAwayAndAPressBringsItBack()
         withTheSettingOffItGoesToACorner()
         aWindowBoundForACornerKeepsItsSize()
+        aDraggedCornerTakesTheVideoAndItsOverlayTogether()
         aWindowManagerIsAnsweredForTheVideosWindow()
         twoFingersPastTheEdgeTuckItAway()
         theCursorGoesByWhereThePointerIs()
         chromiumsWindowIsOutOfTheWindowCycle()
+        theVideoIsThereAtOnceWithoutChromiumsFade()
         anAttachThatThrowsIsTriedAgain()
         anAttachThatKeepsThrowingGivesChromiumItsWindowBack()
         thePinchHelperEndsWithTheWindow()
@@ -671,6 +673,38 @@ enum PictureInPictureOverlayTests {
         expect(!chrome.keepsItsFrame(other), "another window always can")
     }
 
+    /// Each step of a corner's drag puts the overlay and its controls on the video's new frame at once, not a turn later, and
+    /// the size is remembered once, as the corner is let go.
+    // promise: #2894
+    @MainActor
+    private static func aDraggedCornerTakesTheVideoAndItsOverlayTogether() {
+        let (target, overlay) = pip()
+        defer { close(target, overlay); forget() }
+        guard let view = overlay.contentView as? PictureInPictureOverlayView, let top = NSScreen.screens.first?.frame.maxY else {
+            return expect(false, "corner fixture")
+        }
+        let start = target.frame, corner = NSPoint(x: start.minX + 2, y: start.minY + 2)
+        func event(_ type: CGEventType, _ p: NSPoint) -> NSEvent? {
+            CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: p.x, y: top - p.y), mouseButton: .left)
+                .flatMap(NSEvent.init(cgEvent:))
+        }
+        guard let down = event(.leftMouseDown, corner), let up = event(.leftMouseUp, NSPoint(x: corner.x + 90, y: corner.y - 2)) else {
+            return expect(false, "AppKit makes a press")
+        }
+        forget()
+        view.mouseDown(with: down)
+        for dx in stride(from: 10.0, through: 90, by: 10) {
+            view.dragged(to: NSPoint(x: corner.x + dx, y: corner.y - 2))
+            expect(target.frame.width < start.width - dx / 2, "dragged inward by \(dx) it is smaller, not \(target.frame.width)")
+            expect(target.frame.maxX == start.maxX && target.frame.maxY == start.maxY, "its other corner stays")
+            expect(overlay.frame == target.frame, "the overlay is on the video at once: \(overlay.frame) over \(target.frame)")
+            expect(overlay.controls.frame.size == target.frame.size, "and so are its controls")
+        }
+        expect(remembered() == nil, "nothing is saved while it is dragged")
+        view.mouseUp(with: up)
+        expect(remembered() == target.frame, "let go, the next video opens at this size")
+    }
+
     /// A window manager's snap (Rectangle's, as the button is let go at the edge) leaves the window alone until it has
     /// landed in its corner; at rest it can be sized again.
     // promise: #332
@@ -795,6 +829,25 @@ enum PictureInPictureOverlayTests {
             expect(!w.collectionBehavior.contains(.participatesInCycle), "Chromium's own mark is gone: \(type(of: w))")
         }
         expect(chrome.readout().contains("cycle=0"), "the readout says so: \(chrome.readout())")
+        chrome.videoLeft()
+        window.close()
+    }
+
+    // promise: #2889
+    /// Chromium fades its window in over half a second, a step at a time on the main thread, which a tab switch keeps
+    /// busy: the video came up late and in jumps. Arc's is there from one frame to the next, and so is Cra's.
+    @MainActor
+    private static func theVideoIsThereAtOnceWithoutChromiumsFade() {
+        let chrome = PictureInPictureChrome.shared
+        let window = chromiumWindow()
+        window.alphaValue = 0.01
+        chrome.videoEntered()
+        expect(window.alphaValue == 1, "shown at once: \(window.alphaValue)")
+        for step in [0.02, 0.3, 0.9, 1] { window.alphaValue = step; expect(window.alphaValue == 1, "a step of the fade (\(step)) leaves it: \(window.alphaValue)") }
+        let other = chromiumWindow()
+        other.alphaValue = 0.25
+        expect(abs(other.alphaValue - 0.25) < 0.01, "Chromium's other windows fade as they did: \(other.alphaValue)")
+        other.close()
         chrome.videoLeft()
         window.close()
     }
@@ -944,7 +997,10 @@ enum PictureInPictureOverlayTests {
         window.isReleasedWhenClosed = false
         window.title = "Picture in Picture"
         window.level = .floating
+        // Nothing of it shows on screen: Cra takes Chromium's window to full opacity (#2889).
         window.alphaValue = 0
+        window.backgroundColor = .clear
+        window.isOpaque = false
         window.orderFrontRegardless()
         return window
     }
@@ -1146,13 +1202,17 @@ enum PictureInPictureOverlayTests {
     @MainActor
     private static func liftingAfterHoldingStillDoesNotBounce() {
         let (target, overlay) = pip()
+        let view = useManualPinchFrames(on: overlay)
         send(magnify(.began), to: overlay)
         send(magnify(.changed, 0.21), to: overlay)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+        // By hand, not 0.4 s of the clock: on a busy Mac the window could still be growing at the lift.
+        advancePinch(view, for: 0.4, step: 1.0 / 60) {}
         let rest = target.frame
         send(magnify(.ended), to: overlay)
-        spin(until: 0.22) { target.frame != rest }
-        expect(target.frame == rest && remembered() == rest, "lifting still fingers must not invent a bounce")
+        advancePinch(view, for: 0.22, step: 1.0 / 60) {
+            expect(target.frame == rest, "lifting still fingers must not invent a bounce")
+        }
+        expect(remembered() == rest, "the size the fingers left is saved")
         close(target, overlay)
     }
 

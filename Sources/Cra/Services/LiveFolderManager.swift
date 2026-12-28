@@ -269,18 +269,8 @@ extension LiveFolderManager {
     /// A new folder's configuration: the plugin's own origins, plus the address its setup asked for.
     static func configuration(entry: LiveFolderPluginStore.Entry, settings: [String: String], filters: [String],
                               state: [String: String] = [:]) throws -> LiveFolderPluginConfiguration {
-        var origins = entry.package.manifest.sessionOrigins
-        if let key = entry.package.manifest.sessionSetting {
-            guard let value = settings[key], var url = URLComponents(string: value), url.user == nil, url.password == nil else {
-                throw LiveFolderPluginError.invalidManifest("Missing session address")
-            }
-            url.path = ""; url.query = nil; url.fragment = nil
-            guard let origin = url.string else { throw LiveFolderPluginError.invalidManifest("Invalid session address") }
-            _ = try LiveFolderSessionOrigin(origin)
-            origins.append(origin)
-        }
-        return LiveFolderPluginConfiguration(id: entry.package.manifest.id, settings: settings, filters: filters,
-                                             state: state, sessionOrigins: origins)
+        LiveFolderPluginConfiguration(id: entry.package.manifest.id, settings: settings, filters: filters, state: state,
+                                      sessionOrigins: try LiveFolderPluginConfiguration.origins(for: entry.package.manifest, settings: settings))
     }
 
     /// The plugin's sign-in action and the folder's instance-specific text, for its current settings and state.

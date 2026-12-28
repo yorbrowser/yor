@@ -63,21 +63,43 @@ extension Shell {
         }
     }
 
-    /// The ZIP that was picked: what it asks for is said before it is added.
+    /// The ZIP that was picked: what it asks for is said before it is added, or takes the place of the one installed
+    /// (PluginsPane.addPlugin). No second one starts until this one has ended.
     func add(plugin path: String) {
         picksPlugin = false
         pluginComes = true
+        pluginProblem = nil
         Task {
-            defer { pluginComes = false }
             do {
                 let archive = try await Task.detached { try LiveFolderPluginArchive(url: URL(fileURLWithPath: path)) }.value
-                ask(.addPlugin(archive.package.manifest)) { [weak self] n, _ in
-                    guard n == 0 else { return }
-                    Task {
-                        do { try await LiveFolderPluginStore.shared.install(archive.package.directory); self?.pluginProblem = nil } catch { self?.pluginProblem = error.localizedDescription }
+                let manifest = archive.package.manifest, confirmation = try plugins.plan(for: archive.package)
+                switch confirmation.decision {
+                case .install:
+                    confirm(.addPlugin(manifest)) { try await LiveFolderPluginStore.shared.install(archive.package.directory) }
+                case .update(let update):
+                    confirm(.updatePlugin(manifest, adds: update.addedOrigins)) {
+                        try await LiveFolderPluginStore.shared.update(archive.package.directory, confirmed: confirmation)
                     }
+                default:
+                    pluginProblem = confirmation.decision.refusal(name: manifest.name, version: manifest.version,
+                                                                  installedVersion: confirmation.installed?.manifest.version ?? "")?.message
+                    pluginComes = false
                 }
-            } catch { pluginProblem = error.localizedDescription }
+            } catch {
+                pluginProblem = error.localizedDescription
+                pluginComes = false
+            }
         }
+    }
+
+    private func confirm(_ dialog: DesktopDialog, then change: @escaping @MainActor () async throws -> Void) {
+        let asked = ask(dialog) { [weak self] n, _ in
+            guard n == 0 else { self?.pluginComes = false; return }
+            Task {
+                do { try await change(); self?.pluginProblem = nil } catch { self?.pluginProblem = error.localizedDescription }
+                self?.pluginComes = false
+            }
+        }
+        if !asked { pluginComes = false }
     }
 }

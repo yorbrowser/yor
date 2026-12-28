@@ -16,13 +16,16 @@ import Foundation
 /// an app that comes forward to the Space of its window, whatever window has the keyboard or main by then (probe, 6 Dec
 /// 2026: the overlay key and main within a turn of the activation, the switch still came 0.3 s later), so the press
 /// took the user back to the video's tab with the video still in Picture in Picture. There the press leaves Cra behind.
+/// So does one with a browser window in Stage Manager's strip: macOS put it on the stage in place of the app in use. The
+/// window takes the keyboard all the same, and a pinch goes through the pinch helper (#2400).
 public struct PictureInPictureFront: Equatable, Sendable {
     public enum Step: Equatable, Sendable {
         /// Bring Cra forward now, for the window.
         case comeForward
         /// Cra is in front already: the press only gives the window the keyboard, for the playback keys (#886).
         case none
-        /// Cra stays behind: coming forward would take the user to a browser window's Space (#1275).
+        /// Cra stays behind: coming forward would take the user to a browser window's Space (#1275), or a browser window
+        /// out of Stage Manager's strip onto the stage.
         case stayBehind
     }
 
@@ -34,17 +37,16 @@ public struct PictureInPictureFront: Equatable, Sendable {
 
     public init() {}
 
-    /// On ordinary desktops, honor the existing Mission Control setting without changing it.
-    /// Full-screen windows retain the stricter protection: they previously pulled Cra back even
-    /// after the PiP was made key. An unset preference means macOS's default (switch spaces).
-    public static func preventsPiPActivation(hasWindowOnAnotherSpace: Bool, hasFullscreenWindowOnAnotherSpace: Bool,
-                                             switchesSpaceOnActivation: Bool?, leftButton: Bool) -> Bool {
-        guard hasWindowOnAnotherSpace else { return false }
-        return !leftButton || hasFullscreenWindowOnAnotherSpace || switchesSpaceOnActivation != false
+    /// Whether a press leaves Cra behind: a browser window is on another Space (#1275), or in Stage Manager's strip
+    /// (LittleWindowRaise.inStageManagersStrip). Whatever "When switching to an application, switch to a Space with open
+    /// windows for the application" says (Desktop & Dock, AppleSpacesSwitchOnActivate): with it off, and another app in full
+    /// screen, macOS took the user to the browser window's desktop all the same (macOS 27.0.1, 27 Dec 2026, #2888).
+    public static func preventsPiPActivation(hasWindowOnAnotherSpace: Bool, hasWindowInStageManagersStrip: Bool = false) -> Bool {
+        hasWindowOnAnotherSpace || hasWindowInStageManagersStrip
     }
 
     /// A press on the window (its video or its controls). `browserWindowElsewhere`: one of Cra's browser windows is open
-    /// on another Space.
+    /// on another Space or waits in Stage Manager's strip (preventsPiPActivation).
     public mutating func pressed(craActive: Bool, browserWindowElsewhere: Bool = false) -> Step {
         guard !craActive else { return .none }
         guard !browserWindowElsewhere else { return .stayBehind }

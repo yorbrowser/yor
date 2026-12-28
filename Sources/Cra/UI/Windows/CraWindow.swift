@@ -13,6 +13,9 @@ final class CraWindow: NSWindow, FloatingLightsWindow, InWindowPanelHosting {
     /// keyboard nor main, nor do Settings and Little Windows (#1411): the window's overlay has the keyboard, and Cra's
     /// windows stay behind the app in use (PictureInPictureChrome.pressed).
     static var stayBehindWhileComingForward = false
+    /// Out of Stage Manager's strip for a moment while Cra comes forward for a Little Window (AppDelegate.takeOutOfStrip):
+    /// it hasn't been left, and its video doesn't go to Picture in Picture for it.
+    var isOutForLittleWindow = false
     /// The find bar drawn in this window keeps the keys from the page it searches (FindBarKeys). The page gets them first,
     /// and the bar has them back before the next event, caret and all: a new page refused them found nothing it was
     /// searched for. Under the overlays drawn in the window (InWindowPanelRoster, makeFirstResponder below).
@@ -128,8 +131,14 @@ final class CraWindow: NSWindow, FloatingLightsWindow, InWindowPanelHosting {
         set { super.isMovableByWindowBackground = newValue }
     }
 
+    var isFilledForDrag: Bool { isMovable && frame == screen?.visibleFrame }
+
     override func performDrag(with event: NSEvent) {
         guard isMovable else { return }
+        // The first move can precede windowWillMove. Fill can resize, so it needs the system shadow.
+        let main = windowController as? MainWindowController
+        if isFilledForDrag { main?.refreshShadowForDrag() }
+        else { main?.drawnShadow?.dragBegan() }
         super.performDrag(with: event)
     }
 
@@ -212,11 +221,21 @@ final class CraWindow: NSWindow, FloatingLightsWindow, InWindowPanelHosting {
         return own ? "own" : "appkit"
     }
 
-    /// The press the strip above the card took, whose drags and release stay with it (TitleStripPress).
+    /// A press the window handled on the strip or toolbar keeps its drags and release (TitleStripPress).
     private var stripPress = TitleStripPress()
+    var splitButtonClick = PaneBar.SplitButtonClick()
 
     override func sendEvent(_ event: NSEvent) {
         tellKeyIfMismatched(before: event)
+        if [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type) {
+            HiddenPageFocusMemory.shared.noteFocusMutation(in: self)
+        }
+        // A split button already acted on this gesture. Its replacement can even be bare toolbar,
+        // where a second press would zoom the window. Keep that press together with its release.
+        if event.type == .leftMouseDown, splitButtonClick.keepsPress(clickCount: event.clickCount) {
+            _ = stripPress.keeps(.press(takenByStrip: true))
+            return
+        }
         // A press or key of an overlay drawn in the window (#1927) goes to it, as it went to the overlay's own window.
         if let panel = inWindowPanels.panel(taking: event) {
             if event.type == .keyDown, panel.takesHostedKey(event) { return }
@@ -227,6 +246,16 @@ final class CraWindow: NSWindow, FloatingLightsWindow, InWindowPanelHosting {
         // A press beside the overlay with the keys takes them first, on a view that asks for none too (#2278). That closes
         // the command bar, so what the press found open is read before: the bar takes it, not the Library (#1136).
         let barWasOpen = event.type == .leftMouseDown && (windowController as? MainWindowController)?.commandBar.isOpen == true
+        // Dismissing Add Split View removes its empty pane. A second hit test can then find
+        // the original tab's Close button under the same press, closing that tab as well.
+        if barWasOpen, let main = windowController as? MainWindowController, let empty = main.commandBarEmptyPane,
+           !inWindowPanels.startsResize(event), let hit = contentView?.superview?.hitTest(event.locationInWindow),
+           (hit.superview as? PaneToolbarView)?.paneClosed(by: hit) == empty {
+            _ = stripPress.keeps(.press(takenByStrip: true))
+            splitButtonClick.performed()
+            main.commandBar.close()
+            return
+        }
         inWindowPanels.pressOutside(event)
         // A press the strip takes keeps its drags and its release from the views under it. AppKit sends a release to the
         // view that had the last press AppKit saw: after a click on the window's top edge, its own title bar, which ran a
@@ -313,14 +342,24 @@ final class CraWindow: NSWindow, FloatingLightsWindow, InWindowPanelHosting {
                                   eventNumber: event.eventNumber, clickCount: event.clickCount, pressure: event.pressure)
     }
 
-    /// Whether a left press belongs to the strip above the card (with the 4 pt of the toolbar card it reaches into).
+    /// Whether to start a title-bar drag directly from this press.
     private func stripTakes(_ event: NSEvent) -> Bool {
-        guard WindowDragRegion.allows(event, in: self), let content = contentView,
-              event.locationInWindow.y >= content.bounds.height - titleStripHeight else { return false }
-        return isTitleStrip(content.hitTest(content.convert(event.locationInWindow, from: nil)))
+        guard WindowDragRegion.allows(event, in: self), let content = contentView else { return false }
+        let depth = content.bounds.height - event.locationInWindow.y
+        guard depth <= CraMetrics.titleAreaHeight else { return false }
+        let hit = content.hitTest(content.convert(event.locationInWindow, from: nil))
+        // With WindowServer out of the way in Fill (ShellView.titlebarDragExclusion),
+        // waiting for mouseDragged on the empty title row loses the first movement.
+        // Leave menus, the address, the no-tab placeholder and pane moves to their views.
+        if !event.modifierFlags.contains(.control), isFilledForDrag {
+            if hit is SidebarTopBarView { return true }
+            if hit is PaneToolbarView, let shell = content as? ShellView,
+               shell.hasTab, shell.paneCards.count == 1 { return true }
+        }
+        return depth <= titleStripHeight && isTitleStrip(hit)
     }
 
-    /// The sidebar, web content and native controls handle their own presses. Content
+    /// Outside the empty row above, the sidebar, web content and native controls handle their own presses. Content
     /// fullscreen also leaves no title strip to drag.
     private func isTitleStrip(_ view: NSView?) -> Bool {
         var v = view
@@ -572,12 +611,15 @@ final class CraWindow: NSWindow, FloatingLightsWindow, InWindowPanelHosting {
     }
 
     override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+        HiddenPageFocusMemory.shared.noteFocusMutation(in: self)
         // The command bar and a folder's preview keep the keys first (#1927), then the find bar (#2137).
-        inWindowPanels.makeFirstResponder(responder) { makeFirstResponderKeepingFindBar($0) }
+        return inWindowPanels.makeFirstResponder(responder) { makeFirstResponderKeepingFindBar($0) }
     }
 
     override func becomeKey() {
-        super.becomeKey()
+        HiddenPageFocusMemory.shared.duringBecomeKey(in: self) {
+            super.becomeKey()
+        }
         inWindowPanels.syncKeys()
     }
 
@@ -585,6 +627,8 @@ final class CraWindow: NSWindow, FloatingLightsWindow, InWindowPanelHosting {
         super.resignKey()
         inWindowPanels.syncKeys()
     }
+
+    var sidebarRowCenter = CraMetrics.titleRowCenter
 
     /// Also from the shell's layout while the sidebar is on the right, where the lights go with it.
     func positionTrafficLights() {
@@ -611,7 +655,7 @@ final class CraWindow: NSWindow, FloatingLightsWindow, InWindowPanelHosting {
         let inLibrary = !fullScreen && !parked && (library.map { !$0.showsSpaceRow }
             ?? ((windowController as? MainWindowController)?.sidebarUI.libraryPage != nil))
         let leading = inLibrary ? 16 : TrafficLightLayout.leading
-        let center = inLibrary ? LibraryMetrics.searchCenterY : CraMetrics.titleRowCenter
+        let center = inLibrary ? LibraryMetrics.searchCenterY : sidebarRowCenter
         var moved = false
         let xs = TrafficLightLayout.originsX(system: buttons.map { Double($0.frame.minX) }, leading: leading + offset)
         for (b, x) in zip(buttons, xs) {

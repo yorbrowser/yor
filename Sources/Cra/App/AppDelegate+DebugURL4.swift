@@ -282,6 +282,13 @@ extension AppDelegate {
         // tabIcon=picker|emoji:<e>|symbol:<name>|none[&tab=<tab id, or text in its address>] (#640): Change Icon…
         // on the selected tab, or on that tab without selecting it, see testTabIcon.
         if let step = dict["tabIcon"] { main.testTabIcon(step, tab: dict["tab"]); return true }
+        // endEditing=<label>: the window's text field gives the keyboard up, as at a click on the page. Behind other apps
+        // macOS leaves the keyboard in the field at such a click, so a scenario's picture can't use clickAt for it.
+        if let label = dict["endEditing"] {
+            main.window?.makeFirstResponder(nil)
+            CraLog.note("end editing \(label): \(main.window?.firstResponder is NSText ? "still editing" : "ended")")
+            return true
+        }
         if let label = dict["libraryShown"] {
             CraLog.note("library shown \(label): \(main.sidebarUI.libraryPage?.rawValue ?? "closed")")
             return true
@@ -347,6 +354,11 @@ extension AppDelegate {
             CraLog.note("command bar row \(label): selected=\(main.commandHost.debugRowFill)")
             return true
         }
+        // commandBarCursor=<label>: the field's text cursor, "#RRGGBB" or "system" for macOS' own (#2433).
+        if let label = dict["commandBarCursor"] {
+            CraLog.note("command bar cursor \(label): \(main.commandHost.debugCursor)")
+            return true
+        }
         if let label = dict["commandBarLook"] {
             let dark = main.commandPanel.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             // pixel=: the middle of the bar's own window as the window server has it ("RRGGBBAA"), what a person sees; drawn
@@ -372,6 +384,13 @@ extension AppDelegate {
             }
             let r = editor.selectedRange()
             CraLog.note("command bar commands \(dict["label"] ?? "-"): query=\(main.commandBar.query.debugDescription) field=\(editor.string.debugDescription) selected=\(r.location)+\(r.length)")
+            return true
+        }
+        // commandBarAsk=glyph|font: what an input method hears about the character after the bar's text, where there is
+        // none (#2976).
+        if let what = dict["commandBarAsk"], let editor = main.commandPanel.firstResponder as? NSTextView {
+            let length = (editor.string as NSString).length
+            CraLog.note("command bar ask \(what) at \(length): \(TextInputBounds.debugAsk(what, of: editor, at: length))")
             return true
         }
         // commandBarMark=<text>: an input method's text not yet confirmed (marked, underlined), as Japanese typing sets it,
@@ -764,6 +783,21 @@ extension AppDelegate {
             }
             return true
         }
+        // shadowResizeDrag=down|held|up|real: hold the button, optionally ending a live resize (held).
+        // Release it without another move or resize, then go back to the hardware button.
+        if let phase = dict["shadowResizeDrag"], let w = main.window {
+            switch phase {
+            case "down", "held":
+                DrawnWindowShadow.buttonDown = { true }
+                if phase == "held" {
+                    main.windowDidEndLiveResize(Notification(name: NSWindow.didEndLiveResizeNotification, object: w))
+                }
+            case "up": DrawnWindowShadow.buttonDown = { false }
+            case "real": DrawnWindowShadow.buttonDown = { NSEvent.pressedMouseButtons & 1 != 0 }
+            default: break
+            }
+            return true
+        }
         // stageStrip=1|0: the front window goes to Stage Manager's strip and out of use, or is clicked there (WindowStageTrip,
         // #2887), as the window server lists it; stageStrip=real asks the window server again. solid is 1 with the window's
         // look going out of use first, which makes a see-through theme's window solid; 0 brings the look back.
@@ -871,6 +905,12 @@ extension AppDelegate {
         if let share = dict["pipSize"].flatMap(Double.init) { PictureInPictureChrome.shared.debugSize(CGFloat(share)); return true }
         if let corner = dict["pipPinchCorner"].flatMap(PictureInPictureThrow.Corner.init(rawValue:)) {
             PictureInPictureChrome.shared.debugPinchCorner(corner); return true
+        }
+        // pipResize=<label>&edge=<edge>&by=<dx>,<dy>;…: an edge or corner dragged (PictureInPictureCursorReadouts.resize).
+        if let label = dict["pipResize"] {
+            let steps = (dict["by"] ?? "").split(separator: ";").map { $0.split(separator: ",").compactMap { Double($0) } }.filter { $0.count == 2 }
+            PictureInPictureCursorReadouts.resize(label, edge: dict["edge"] ?? "", by: steps.map { CGPoint(x: $0[0], y: $0[1]) })
+            return true
         }
         if let steps = dict["pipPinch"] { PictureInPictureChrome.shared.debugPinch(steps.split(separator: ",").compactMap { Double($0) }.map { CGFloat($0) }); return true }
         // peekBounce=<label>: the next Peek logs how far past its place its card goes as it opens, and where it rests (#2363).

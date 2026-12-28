@@ -67,6 +67,7 @@ final class CommandBarView: NSView {
         return "field=\(field) selection=\(selection) \(row)"
     }
 
+    var debugCursor: String { text.debugCursor }
     /// cra://debug?commandBarRowFill (#2433): the selected row's fill as last drawn, "#RRGGBB at 0.86".
     var debugRowFill: String {
         guard let c = shownHighlight?.usingColorSpace(.sRGB) else { return "none" }
@@ -366,7 +367,8 @@ final class CommandBarView: NSView {
         let panel = glassy ? CommandBarTones.glassPanel(dark: dark) : CommandBarTones.panel(dark: dark)
         tint.layer?.backgroundColor = Self.ink(panel.rgb, panel.alpha).cgColor
         if glassy {
-            glass.show(in: self, opacity: 1, dark: dark, cornerRadius: compact ? CGFloat(SidebarAddressPanel.cornerRadius) : 12,
+            let inside = CommandBarTones.glassTint(dark: dark, macOS: ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
+            glass.show(in: self, opacity: 1, dark: dark, tint: inside.map { Self.ink($0.rgb, $0.alpha) }, cornerRadius: compact ? CGFloat(SidebarAddressPanel.cornerRadius) : 12,
                        regular: CommandBarTones.glass == .regular)
             glass.fit(to: bounds)
         } else {
@@ -426,6 +428,7 @@ final class CommandBarView: NSView {
         shownHighlight = highlight
         shownFieldFill = fieldFill
         text.setSelectionFill(fieldFill, ink: fieldInk)
+        text.setCursor(CommandBarTones.cursor(dark: dark, glass: glassy).map { Self.ink($0) })
         // Not in Arc (#457, off by default): the site's colour fills the bar until its search ends. The wash
         // still plays on Tab and fades into it.
         shownFill = if c.isOpen, case .site(let site) = scope {

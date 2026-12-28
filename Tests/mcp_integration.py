@@ -616,6 +616,14 @@ try:
     value(input_tool("page_fill", "#aria-hour", text="9"))
     check("a number field may keep its number in aria-valuenow",
           value(evaluate(client, tab, "document.querySelector('#aria-hour').getAttribute('aria-valuenow')"))["result"]["value"] == "9")
+    # promise: #2999
+    # Meta's own field takes each key and never gets a text or an input event: the number is only in aria-valuenow.
+    for tool, hour in [("page_fill", "18"), ("page_type", "21")]:
+        value(input_tool(tool, "#keyed-hour", text=hour))
+        held = value(evaluate(client, tab, "(n => n.getAttribute('aria-valuenow') + '|' + n.value)(document.querySelector('#keyed-hour'))"))
+        check(tool + " into a number field that keeps every key", held["result"]["value"] == hour + "|", held)
+    kept = input_tool("page_type", "#keyed-hour", text="7")["result"]
+    check("a number field that made another number of it is reported", kept["isError"] and "differs from the requested edit" in json.dumps(kept), kept)
     capped = input_tool("page_fill", "#capped-hour", text="45")["result"]
     check("a number field that holds another number is reported", capped["isError"] and "differs from the requested edit" in json.dumps(capped), capped)
     refusal = input_tool("page_click", "#clear-button")["result"]

@@ -80,6 +80,12 @@ final class SoftwareUpdater: NSObject {
 
     @ObservationIgnored private var inactiveSince: Date?
 
+    /// The open pages are being asked whether they want to stay (UpdateRestartHold), and when one last did.
+    @ObservationIgnored private var askingPages = false
+    @ObservationIgnored private var pageHeldAt: Date?
+    /// What the automatic restart last said it waits for.
+    @ObservationIgnored private var waitingFor: String?
+
     /// The last release Sparkle offered, so a staged copy of it can be found (showReady has no item).
     private(set) var offeredRelease: Release?
 
@@ -140,7 +146,17 @@ extension SoftwareUpdater {
         case failed(String)
     }
 
-    func debugUpdated(_ v: String?) { updatedTo = v }
+    func debugUpdated(_ v: String?) {
+        updatedTo = v
+        noteUpdateOnHomePage()
+    }
+
+    /// The home page's What's New line stays for the version Cra updated to until dismissed, past this launch and past the
+    /// card. Noted as Cra starts: the card can be closed before a home page ever shows (#2943).
+    private func noteUpdateOnHomePage() {
+        guard let updated = updatedTo, let store = app?.store, store.settings.homePage.whatsNewVersion != updated else { return }
+        store.settings.homePage.noteUpdate(to: updated)
+    }
 
     /// Shows the "An update is ready!" banner for `version` (screenshots, cra://debug?bannerReady=).
     func debugReady(_ version: String?) { readyRelease = version.map { Release(version: $0, build: $0) } }
@@ -224,11 +240,16 @@ extension SoftwareUpdater {
                 updatedTo = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
             }
         }
+        // Scenarios: a launch as the first one after an update.
+        if ProcessInfo.processInfo.environment["CRA_TEST_UPDATED_LAUNCH"] == "1" {
+            updatedTo = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        }
     }
 
     func start(app: AppDelegate) {
         self.app = app
         prepareLaunchFlags()
+        noteUpdateOnHomePage()
         watchInstalledBundle(clock: app.composition.clock)
         // Dev builds carry no feed (scripts/build.sh drops SUFeedURL outside releases), so they
         // never replace themselves with a release.
@@ -560,19 +581,61 @@ extension SoftwareUpdater {
         }
     }
 
-    private func considerAutoRestart() {
-        guard automaticallyUpdates, installNow != nil, let app else { return }
+    private var restartsByItselfNow: Bool {
+        guard automaticallyUpdates, installNow != nil else { return false }
         let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
         let background = inactiveSince.map { Date().timeIntervalSince($0) } ?? 0
         let q = quickRestart
-        guard (background >= q ?? 600 && idle >= q ?? 120) || idle >= q ?? 1800 else { return }
-        if let reason = app.autoUpdateBlocker() ?? (Self.holdsPowerAssertion ? "a page is playing media" : nil) {
-            NSLog("Cra: automatic update waits: %@", reason)
-            return
+        return (background >= q ?? 600 && idle >= q ?? 120) || idle >= q ?? 1800
+    }
+
+    private func considerAutoRestart() {
+        guard restartsByItselfNow, let app else { return }
+        if let reason = restartBlocker(app) { return noteWaiting(reason) }
+        guard !askingPages, UpdateRestartHold.asksPages(heldAt: pageHeldAt, now: app.composition.clock.now) else { return }
+        askPages(app) { [weak self] reason in
+            // The person may have come back, or a download started, while the pages answered.
+            guard let self, restartsByItselfNow else { return }
+            if let reason = reason ?? restartBlocker(app) { return noteWaiting(reason) }
+            NSLog("Cra: restarting to install the downloaded update")
+            CraLog.note("updater: nobody is here, restarting into \(readyRelease?.version ?? "the update")")
+            UserDefaults.standard.set(true, forKey: Keys.autoRelaunch)
+            installAndRelaunch()
         }
-        NSLog("Cra: restarting to install the downloaded update")
-        UserDefaults.standard.set(true, forKey: Keys.autoRelaunch)
-        installAndRelaunch()
+    }
+
+    /// Why the automatic restart waits, as far as Cra knows without asking the pages.
+    private func restartBlocker(_ app: AppDelegate, media: Bool = true) -> String? {
+        if let reason = app.autoUpdateBlocker() { return reason }
+        if media, Self.holdsPowerAssertion { return "a page is playing media" }
+        if UpdateRestartHold.downloadsSettling(lastEnded: DownloadHistory.shared.lastEnded, now: app.composition.clock.now) { return "a download just ended" }
+        return nil
+    }
+
+    private func askPages(_ app: AppDelegate, answer: @escaping @MainActor (String?) -> Void) {
+        askingPages = true
+        app.pageWantsToStay { [weak self] stays in
+            guard let self else { return }
+            askingPages = false
+            pageHeldAt = stays ? app.composition.clock.now : nil
+            answer(stays ? "a page has unsaved work" : nil)
+        }
+    }
+
+    /// Each reason once in cra.log, so a diagnostics report says why an update waited, not every minute.
+    private func noteWaiting(_ reason: String) {
+        NSLog("Cra: automatic update waits: %@", reason)
+        guard reason != waitingFor else { return }
+        waitingFor = reason
+        CraLog.note("updater: the automatic restart waits: \(reason)")
+    }
+
+    /// cra://debug?restartHold=<label>: what the automatic restart would wait for now, the pages asked too (#2909).
+    /// Without the media check: a scripted Cra keeps the Mac awake itself (HitchMonitor), which reads as media.
+    func debugRestartHold(_ label: String) {
+        guard let app = NSApp.delegate as? AppDelegate else { return }
+        if let reason = restartBlocker(app, media: false) { return CraLog.note("restart hold \(label): \(reason)") }
+        askPages(app) { CraLog.note("restart hold \(label): \($0 ?? "none")") }
     }
 
     /// Chromium holds a power assertion while a page plays audio or video and while a

@@ -217,7 +217,8 @@ what one look costs (one claim on the file coordinator, about a millisecond) is 
   `Fixtures/Model` holds data-folder files, current and older shapes, each with what Cra
   saved after loading it (recorded before the model moved here, #51).
 - `Tests/test-browser-manager.sh`, `scripts/test-floating-sidebar.sh`,
-  `scripts/test-extension-popup-candidate.sh`, `scripts/test-extension-state.sh`: compile a
+  `scripts/test-extension-popup-candidate.sh`, `scripts/test-extension-state.sh`,
+  `scripts/test-extension-hot-reload.sh`: compile a
   few production files with `swiftc` against fakes (`Tests/BrowserManagerSupport` stands in
   for CraEngine and the rest of the app). When the manager calls something new from the app, add
   a stub to `AppServices.swift`.
@@ -270,7 +271,7 @@ what one look costs (one claim on the file coordinator, about a millisecond) is 
 - `scripts/test-native-messaging-hosts.sh`: compiles `Sources/Cra/Services/NativeMessagingHosts.swift` against narrow stand-ins and `ManualScheduler` (no Chromium) to verify dangling symlinks, cycles and directories named `*.json` don't shadow later browsers or `KnownNativeHosts`, plain user files stay, stale dangling links in `dest` go, and concurrent `recordImport`/`relink` calls serialize on `relinkQueue` without lost updates. Runs from `scripts/test.sh` and accepts `CRA_TEST_SWIFTC_FLAGS` and `CRA_TEST_KEEP`.
 - `scripts/test-safe-storage.sh`: compiles `Sources/Cra/Services/SafeStorage.swift` and `CredentialImport.swift` against a minimal `AppPaths` stand-in (no Chromium or Keychain) to verify marker write failure (`chmod 0o555` root) still switches `usesKeychain`/`key` to the migrated Keychain key, incomplete SQLite reads (`meta`, `pragma_table_list`, `pragma_table_info`, row `SELECT`) fail and roll back earlier databases instead of silently succeeding or double-encrypting, `WITHOUT ROWID`/view/virtual tables are skipped safely, quoted identifiers work, missing `meta` migrates, and unreadable roots fail. Runs from `scripts/test.sh` and accepts `CRA_TEST_SWIFTC_FLAGS` and `CRA_TEST_KEEP`.
 - `scripts/test-agent-cursor.sh`: the agent's cursor (`AgentCursor`) over an off-screen AppKit window: a cursor the window drops as it hides it still takes its panel out of the window when the fade ends (#2213). Runs from `scripts/test.sh` and accepts `CRA_TEST_SWIFTC_FLAGS` and `CRA_TEST_KEEP`.
-- `scripts/test-mcp-peer.sh`: inspects real Unix-socket peers through `MCPPeer` (invalid fd, own-binary bridge, cache hit, shell chain with `exec -a codex`, non-bridge `/usr/bin/python3` direct socket client, orphan bridge reparented to PID 1, and reaped client with a dead audit token). Runs from `scripts/test.sh` and accepts `CRA_TEST_SWIFTC_FLAGS` and `CRA_TEST_KEEP`.
+- `scripts/test-mcp-peer.sh`: inspects real Unix-socket peers through `MCPPeer` (invalid fd, own-binary bridge, cache hit, shell chain with `exec -a codex`, non-bridge `/usr/bin/python3` direct socket client, orphan bridge reparented to PID 1, reaped client with a dead audit token, and the certificate check behind a bridge whose app an update deleted, on a release's signature in `Tests/Fixtures/CodeSignature`). With `CRA_TEST_SIGN_IDENTITY="Developer ID Application: …"` it also signs copies of itself, deletes them while they run and checks that only the one with its own team, name and hardened runtime is recognised (#2903). Runs from `scripts/test.sh` and accepts `CRA_TEST_SWIFTC_FLAGS` and `CRA_TEST_KEEP`.
 - `scripts/test-dns-provider-menu.sh`: hosts the DNS over HTTPS popup in AppKit and checks
   the selection binding, provider endpoint tooltips and managed (disabled) state. Runs from
   `scripts/test.sh` and accepts `CRA_TEST_SWIFTC_FLAGS` and `CRA_TEST_KEEP` for coverage.

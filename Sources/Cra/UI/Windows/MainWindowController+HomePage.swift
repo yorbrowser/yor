@@ -117,6 +117,8 @@ extension MainWindowController {
             let elsewhere = app.mainWindows.contains { $0 !== self && $0.selectedTabID == id }
             if store.item(id)?.isEmptyTab != true || elsewhere || store.splitContaining(id) != nil {
                 homeTabID = nil
+                // A page loaded in it: about:blank there later isn't the New Tab it was.
+                if store.item(id)?.isEmptyTab != true { store.homeAddressTabs.remove(id) }
             } else if HomePage.closesLeftTab(homeTab: id, selected: selectedTabID, stillEmpty: true) {
                 homeTabID = nil
                 DispatchQueue.main.async { [weak self] in
@@ -127,7 +129,8 @@ extension MainWindowController {
             }
         }
         let lone = panes.count == 1 ? store.item(panes[0]) : nil
-        let shows = HomePage.shows(opens: store.settings.newTabOpens, panes: panes.count, noTab: panes.isEmpty, emptyTab: lone?.isEmptyTab == true, inSplit: inSplit)
+        let shows = HomePage.shows(opens: store.settings.newTabOpens, panes: panes.count, noTab: panes.isEmpty, emptyTab: lone?.isEmptyTab == true, inSplit: inSplit,
+                                   asked: lone.map { store.homeAddressTabs.contains($0.id) } ?? false)
         let card = shows ? shell.paneCards.first : nil
         for c in shell.paneCards where c !== card && c.homeView != nil { c.homeView = nil; c.homeDim = nil }
         let wasShown = homeShown
@@ -154,10 +157,6 @@ extension MainWindowController {
         page.showBackground(homeBackgroundSource())
         page.sites = homeSites(fresh: !wasShown)
         card.layoutSubtreeIfNeeded()
-        // The version Cra just updated to: its What's New line stays until dismissed, past this launch.
-        if let updated = SoftwareUpdater.shared.updatedTo, store.settings.homePage.whatsNewVersion != updated {
-            store.settings.homePage.noteUpdate(to: updated)
-        }
         // The extras gather again when what they show changed in another window, or the space did (its name in the
         // greeting); a page that just came in gathers them as it appears.
         let extrasKey = homeExtrasInputs()
@@ -240,14 +239,31 @@ extension MainWindowController {
     /// ⌘T with Home Page chosen: a New Tab, selected, and the bar open on its box, all before ⌘T is done: a key or a ⌘V
     /// pressed right after it is already waiting, and goes to whatever has the keys then (Victor, 22 Dec 2026). refresh()
     /// has the card show the page and lay it out.
-    func openHomeTab() {
-        let tab = store.createTab(url: "", window: windowID, fresh: true)
+    /// `asked`: chrome://newtab was typed for it (`opensTypedNewTab`); the New Tab already on screen takes the page then.
+    func openHomeTab(asked: Bool = false) {
+        let shown = asked && selectedTabID == homeTabID && selectedTab?.isEmptyTab == true ? selectedTab : nil
+        let tab = shown ?? store.createTab(url: "", window: windowID, fresh: true)
         homeTabID = tab.id
+        if asked { store.homeAddressTabs.insert(tab.id) }
         refresh()
         // Without the page on the card (a window put away) ⌘T would make another New Tab.
         guard homeShown, selectedTabID == tab.id else { return }
         // The page plays in as it comes on the card (syncHomePage), so not again for its search.
         openHomeSearchFromPage()
+    }
+
+    /// chrome://newtab typed in the command bar or in an address edited in place: Cra's home page in a New Tab, rather than
+    /// Chrome's page (CraCore NewTabPage.opensHomePage, Discussion #1653). False for any other address, which loads.
+    /// `fillsSelected`: what was typed would load in the selected tab.
+    func opensTypedNewTab(_ url: String, fillsSelected: Bool) -> Bool {
+        guard NewTabPage.isChromeNewTab(url),
+              NewTabPage.opensHomePage(url, replaced: ExtensionStore.shared.replacesNewTab(inProfile: store.profileDirectoryName(space: focusedSpaceID)),
+                                       standalone: isStandalone,
+                                       fillsPane: fillsSelected && selectedTabID.flatMap { store.splitContaining($0) } != nil,
+                                       locked: store.isLocked(space: focusedSpaceID)) else { return false }
+        CraLog.note("typed new tab address: the home page")
+        openHomeTab(asked: true)
+        return true
     }
 
     /// The bar closed. Escape with nothing typed on the New Tab closes the tab, so ⌘T then Escape leaves things as they
@@ -407,7 +423,8 @@ extension MainWindowController {
         d.spaceTitle = [space.emoji, space.title].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " ")
         // What's new: after an update, until dismissed.
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
-        let shownVersion = preview.contains("whatsNew") ? version : HomeWhatsNew.version(updatedTo: SoftwareUpdater.shared.updatedTo, choices: choices)
+        let shownVersion = preview.contains("whatsNew") ? version
+            : HomeWhatsNew.version(running: version, updatedTo: SoftwareUpdater.shared.updatedTo, choices: choices)
         if let updated = shownVersion, !updated.isEmpty {
             d.whatsNew = .init(caption: L10n.tr("Updated"), symbol: "sparkles", title: L10n.tr("Cra \(updated)"), detail: L10n.tr("See what's new"),
                                sample: SoftwareUpdater.shared.updatedTo == nil)

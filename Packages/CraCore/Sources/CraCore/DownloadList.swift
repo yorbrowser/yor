@@ -204,10 +204,20 @@ public enum DownloadList {
     /// people go to look for it.
     public static func library(entries: [Entry], live: [Live], query: String, incognito: Bool = false,
                                fileExists: (String) -> Bool) -> [Listed] {
-        let needle = query.lowercased().trimmingCharacters(in: .whitespaces)
         let finished = newestPerPath(entries).filter { $0.incognito == incognito && fileExists($0.path) }.map(Listed.finished)
         let running = live.filter { $0.incognito == incognito }.map(Listed.live)
         let all = (finished + running).sorted { $0.date > $1.date }
-        return needle.isEmpty ? all : all.filter { $0.name.lowercased().contains(needle) }
+        return shown(all, query: query)
+    }
+
+    /// Search the rows already checked for the Library's empty state, without looking up their paths again.
+    public static func shown(_ rows: [Listed], query: String, filter: DownloadFilter = DownloadFilter()) -> [Listed] {
+        let needle = query.lowercased().trimmingCharacters(in: .whitespaces)
+        if needle.isEmpty && filter.isEmpty { return rows }
+        return rows.filter { row in
+            guard needle.isEmpty || row.name.lowercased().contains(needle) else { return false }
+            guard case .finished(let entry) = row else { return filter.isEmpty }
+            return filter.shows(profile: entry.profile ?? "Default")
+        }
     }
 }

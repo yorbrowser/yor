@@ -52,27 +52,32 @@ struct PictureInPictureFrontTests {
         #expect(front.pressed(craActive: false, browserWindowElsewhere: false) == .comeForward)
     }
 
-    @Test
-    func regularDesktopPiPActivationRequiresAnExplicitLeftClickAndNoAutomaticSpaceSwitch() {
-        for prefersSwitch in [nil, true, false] as [Bool?] {
-            for fullscreen in [false, true] {
-                for left in [false, true] {
-                    let blocked = PictureInPictureFront.preventsPiPActivation(
-                        hasWindowOnAnotherSpace: true, hasFullscreenWindowOnAnotherSpace: fullscreen,
-                        switchesSpaceOnActivation: prefersSwitch, leftButton: left)
-                    #expect(blocked == (!left || fullscreen || prefersSwitch != false))
-                    var front = PictureInPictureFront()
-                    #expect(front.pressed(craActive: false, browserWindowElsewhere: blocked)
-                            == (blocked ? .stayBehind : .comeForward))
-                    #expect(!front.raisesBrowserWindowComingForward(videoOut: true, pointerDown: false,
-                                                                     craWindowOnScreen: false, browserWindowElsewhere: true)
-                            || blocked)
-                }
-            }
-        }
-        #expect(!PictureInPictureFront.preventsPiPActivation(hasWindowOnAnotherSpace: false,
-                                                             hasFullscreenWindowOnAnotherSpace: false,
-                                                             switchesSpaceOnActivation: nil, leftButton: true))
+    /// Another app in full screen and Cra's window on the desktop, with macOS told not to switch to a Space with open windows
+    /// (Desktop & Dock): a press still came forward there, and macOS took the user to Cra's desktop. No setting lets it.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/2888"), .bug("https://github.com/crabrowser/cra/issues/1275"))
+    func aBrowserWindowOnAnotherSpaceAlwaysLeavesCraBehind() {
+        #expect(PictureInPictureFront.preventsPiPActivation(hasWindowOnAnotherSpace: true))
+        #expect(!PictureInPictureFront.preventsPiPActivation(hasWindowOnAnotherSpace: false))
+        var front = PictureInPictureFront()
+        #expect(front.pressed(craActive: false, browserWindowElsewhere: PictureInPictureFront.preventsPiPActivation(hasWindowOnAnotherSpace: true))
+            == .stayBehind)
+        #expect(!front.inFrontForWindow)
+    }
+
+    /// Stage Manager on, Cra's browser window in the strip beside the app in use (SARRAF on Discord, 1.0.4, 23 Dec 2026): a
+    /// press brought Cra forward, and macOS put its browser window on the stage in that app's place. Only WindowManager's
+    /// picture of it covers a thumbnail, and going back behind that keeps nothing in the strip. The press leaves Cra behind.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/1411"), .bug("https://github.com/crabrowser/cra/issues/2888"))
+    func aPressWithTheBrowserWindowInStageManagersStripLeavesCraBehind() {
+        let stack = LittleWindowRaiseTests.stage(), sizes = LittleWindowRaiseTests.realSizes, cra = LittleWindowRaiseTests.cra
+        let behind = PictureInPictureFront.putBehind([.init(number: 10, shown: true, attached: false, takesKeys: true)], stack: stack, pid: cra)
+        #expect(!behind.contains { $0.anchor == 30 })
+        #expect(PictureInPictureFront.preventsPiPActivation(
+            hasWindowOnAnotherSpace: false,
+            hasWindowInStageManagersStrip: !LittleWindowRaise.inStageManagersStrip(stack, realSizes: sizes, pid: cra, stageManagerOn: true).isEmpty))
+        var front = PictureInPictureFront()
+        #expect(front.pressed(craActive: false, browserWindowElsewhere: true) == .stayBehind)
+        #expect(!front.inFrontForWindow)
     }
 
     /// ⌘⇥ back to Cra in full screen on another Space with its video in Picture in Picture: the browser window comes

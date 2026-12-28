@@ -352,6 +352,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         window.backgroundColor = NSColor(palette.gradientColors.first ?? .gray)
 
         browsers = BrowserManager(store: store, favicons: app.favicons, container: shell.parkingView, clock: app.composition.clock)
+        browsers.sidebarVisibilityChanged(visible: sidebarVisible)
+        (shell.sidebarHost as? SidebarView)?.onSidebarVisibilityChange = { [weak self] visible in
+            self?.browsers.sidebarVisibilityChanged(visible: visible)
+        }
         // What extensions set for a tab (chrome.action.setIcon with tabId) went with its page.
         browsers.pageClosed = { ExtensionStore.shared.forgetActionTab($0) }
         browsers.delegate = self
@@ -656,6 +660,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     var offScreenTimer: Timer?
     /// A see-through window's shadow, drawn once under it (refreshShadow).
     var drawnShadow: DrawnWindowShadow?
+    var shadowWaitsForMouseUp = false
     /// The light line inside the window's edge while the system's shadow is off (refreshShadow, #1881).
     var windowRim: WindowRimLayer?
 
@@ -926,6 +931,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             if mode == .editURL, let peek = self?.sidebarPeek { peek.openCommandBar() } else { self?.openCommandBar(mode) }
         }
         sidebarActions.newTabInGroup = { [weak self] group in self?.openCommandBar(.newTab, group: group) }
+        sidebarActions.addressEditor = { [weak self] in
+            guard let self, self.commandBar.isOpen, self.commandBar.mode == .editURL else { return nil }
+            return self.commandPanel.firstResponder as? CommandFieldEditor
+        }
         sidebarActions.openAddressPanel = { [weak self] mode in
             if mode == .editURL, let peek = self?.sidebarPeek { peek.openCommandBar() } else { self?.openCommandBar(mode, fromSidebarAddress: true) }
         }
@@ -1062,7 +1071,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             guard let self else { return }
             let t = typed.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !t.isEmpty else { return }
-            self.loadInSelectedTab(self.isAddress(t) ? SuggestionEngine.urlFromInput(t) : self.commandBar.engine.searchURL(t))
+            let url = self.isAddress(t) ? SuggestionEngine.urlFromInput(t) : self.commandBar.engine.searchURL(t)
+            if !self.opensTypedNewTab(url, fillsSelected: true) { self.loadInSelectedTab(url) }
         }
         sidebarActions.commitAddress = { [weak self] typed in
             guard let self else { return }
@@ -1682,7 +1692,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// the tab to come back goes too (#2149). A reload keeps it.
     func browserManager(findPageLeft tabID: UUID) {
         guard tabID == findTabID else { return }
-        if overlay.findVisible { hideFindBar() } else { findParked = false }
+        if overlay.findVisible { hideFindBar() } else { findParked = false; browsers.dropParkedFinding() }
     }
 
     func browserManager(findAction action: CraFindAction) {
@@ -2055,13 +2065,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
     func showFindBar(focus: Bool = true) {
         let opening = !overlay.findVisible
-        if opening { browsers.stopFinding(false) }
+        // Back on the tab the bar was left on, its search goes on where it was.
+        let resumed = opening && browsers.resumeFinding(overlay.findQuery)
+        if opening, !resumed { browsers.stopFinding(false) }
         syncAskOnPage()
         overlay.findVisible = true
         findTabID = selectedTabID
         findParked = false
-        // Opening finds the text again on the page in front: a fresh search, so it starts at the first match.
-        if opening, !overlay.findQuery.isEmpty { find(overlay.findQuery, forward: true) }
+        if resumed { browserManager(findState: browsers.findState) }
+        // Else opening finds the text again on the page in front: a fresh search, so it starts at the first match.
+        if opening, !resumed, !overlay.findQuery.isEmpty { find(overlay.findQuery, forward: true) }
         if focus { overlay.findFocusToken += 1 }
         shell.findVisible = true
         shell.layoutContentChildren()
@@ -2072,13 +2085,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         }
     }
 
-    func hideFindBar() {
+    /// `parking`: the bar goes with its tab, and its search waits there for the way back.
+    func hideFindBar(parking: Bool = false) {
         findParked = false
         overlay.findVisible = false
         overlay.findMatchCount = nil
         askOnPage.reset()
         shell.findVisible = false
-        browsers.stopFinding(true)
+        if parking { browsers.parkFinding() } else { browsers.stopFinding(true) }
         shell.layoutContentChildren()
         if let find = findPanel, let window {
             // Typing goes back to the page, unless focus already moved elsewhere.

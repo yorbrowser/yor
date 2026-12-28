@@ -330,7 +330,7 @@ extension AppDelegate {
         }
         if let label = dict["homePageLook"] {
             let s = main.homePage.debugSummary
-            let look = ["greeting", "tip", "whatsNew", "defaultBar", "markWidth", "extrasOn", "tipText"].map { "\($0)=\(s[$0] ?? "-")" }
+            let look = ["greeting", "tip", "whatsNew", "whatsNewVersion", "defaultBar", "markWidth", "extrasOn", "tipText"].map { "\($0)=\(s[$0] ?? "-")" }
             CraLog.note("home page look \(label): " + look.joined(separator: " "))
             return true
         }
@@ -541,6 +541,18 @@ extension AppDelegate {
             // A profile's container shows as <name>@<profile> (#2012).
             let names = store.tabContainers.map { c in c.profileID == nil ? c.name : "\(c.name)@\(store.profileName(c.profileID))" }
             CraLog.note("containers \(label): \(names.joined(separator: ",")) saved=\(store.document.tabContainers == nil ? 0 : 1) folders=\(folders)")
+            return true
+        }
+        // restContainers=<label>: the extensions of every container with no page open rest now, not in five minutes (#3000);
+        // then the log lists the extension backgrounds still running in all profiles.
+        if let label = dict["restContainers"] {
+            ExtensionStore.shared.restEmptyContainers(now: nil)
+            ExtensionPulseCheck.report { CraLog.note("extension backgrounds \(label): \($0.count)") }
+            return true
+        }
+        // extensionBackgrounds=<label>: how many extension backgrounds run, in all profiles.
+        if let label = dict["extensionBackgrounds"] {
+            ExtensionPulseCheck.report { CraLog.note("extension backgrounds \(label): \($0.count)") }
             return true
         }
         // tabContainersEnabled=0|1: Settings ▸ Containers ▸ Use tab containers, off or on (#2047).
@@ -921,6 +933,16 @@ extension AppDelegate {
             other.activate(from: .current, options: [])
             return true
         }
+        // stage=<label>: where Stage Manager has the browser window and the newest Little Window, in its strip or not, and
+        // whether that Little Window or a Picture in Picture window has the keyboard, its command bar is open and a video is out.
+        if let label = dict["stage"] {
+            let strip = StackedWindow.inStageManagersStrip(StackedWindow.onScreen())
+            func place(_ w: NSWindow?) -> String { w.map { !$0.isVisible ? "out" : strip.contains($0.windowNumber) ? "strip" : "stage" } ?? "-" }
+            CraLog.note("stage \(label): main=\(place(main.window)) little=\(place(littleWindows.last?.window)) "
+                + "littleKey=\(littleWindows.last?.window.map { w in NSApp.keyWindow === w || NSApp.keyWindow?.parent === w } == true ? 1 : 0) "
+                + "littleBar=\(littleWindows.last?.commandBar.isOpen == true ? 1 : 0) pipKey=\(PictureInPictureChrome.shared.hasKeys ? 1 : 0) pipUp=\(PictureInPictureChrome.shared.windowUp ? 1 : 0)")
+            return true
+        }
         // keyMismatch=1: Cra goes behind and forward again at once, which leaves AppKit's key window saying it isn't key;
         // keyMismatch=<label> logs both answers (KeyWindowMismatch, #2585).
         if let label = dict["keyMismatch"] {
@@ -1092,6 +1114,7 @@ extension AppDelegate {
         // pageMarginSetting=<points>: Settings ▸ Pages ▸ Margin moved to that value, as the slider does (Ideas #366).
         if let v = dict["pageMarginSetting"].flatMap(Double.init) { store.settings.pageMargin = v; return true }
         if let v = dict["liquidGlassSidebarControls"] { store.settings.liquidGlassSidebarControls = v == "on"; return true }
+        if let v = dict["liquidGlassSidebarButtons"] { store.settings.liquidGlassSidebarButtons = v == "on"; return true }
         // glassStyle=tinted|clear, selectedTabGlow=off|soft|full: Settings ▸ Design ▸ Sidebar's Glass style and Selected tab glow.
         if let v = dict["glassStyle"].flatMap(GlassStyle.init(rawValue:)) { store.settings.glassStyle = v; return true }
         if let v = dict["selectedTabGlow"].flatMap(SelectedTabGlow.init(rawValue:)) { store.settings.selectedTabGlow = v; return true }
@@ -1112,6 +1135,8 @@ extension AppDelegate {
         if let v = dict["translucentSidebar"] { store.settings.translucentSidebar = v == "on"; return true }
         // sidebarFollowsPage=on|off: Settings ▸ Tabs ▸ "Sidebar follows the page" switched (PageTint).
         if let v = dict["sidebarFollowsPage"] { store.settings.sidebarFollowsPage = v == "on"; return true }
+        // dialogsInSpaceColor=on|off: Settings ▸ Design ▸ Command Bar ▸ "Dialogs in the space’s color" switched (Discussion #1571).
+        if let v = dict["dialogsInSpaceColor"] { store.settings.dialogsInSpaceColor = v == "on"; return true }
         // reduceTransparency=on|off|system: stands in for System Settings ▸ Accessibility ▸ Display ▸ Reduce transparency.
         if let v = dict["reduceTransparency"] { ReduceTransparency.shared.force(v == "system" ? nil : v == "on"); return true }
         // intro=skip: Escape pressed during the first launch intro (#1877).
@@ -1208,6 +1233,22 @@ extension AppDelegate {
             CraLog.note("corners \(label): \(row) \(tile) \(pill) " + String(format: "page=%.0f", main.shell.paneCornerRadius))
             return true
         }
+        // shapeCorners=<label>: "shape corners <label>: name=<r> button=<r> newTab=<r>/<height> card=<r> tiles=fit", the
+        // sidebar's other shapes that follow Corners (#2923): the space's name and its •••, the New Tab row's fill, an open
+        // folder's card, and whether each favorite tile's corner fits the tile.
+        if let label = dict["shapeCorners"] {
+            CraLog.note("shape corners \(label): "
+                        + [SpaceHeaderView.debugCorners(ui: main.sidebarUI) ?? "name=none button=none",
+                           SpaceListView.debugShapeCorners(ui: main.sidebarUI) ?? "newTab=none card=none",
+                           FavoritesGridView.debugTilesFit(ui: main.sidebarUI) ?? "tiles=none"].joined(separator: " "))
+            return true
+        }
+        // nameBand=<label>: "name band <label>: x=<left> width=<w> column=<w> clipped=0|1", the band that shows under a tab
+        // dragged onto the space's name, from edge to edge of the sidebar's column.
+        if let label = dict["nameBand"] {
+            CraLog.note("name band \(label): " + (SpaceHeaderView.debugBand(ui: main.sidebarUI) ?? "none"))
+            return true
+        }
         // libraryClickBesideOn=1|0: Settings ▸ Tabs ▸ "Click beside the Library closes it" switched (LibraryClickBeside).
         // libraryClickBeside=<label>: "library click beside <label>: on|off library=<page>|closed keys=page|<class>",
         // the switch, the Library's page and where the window's keys go.
@@ -1284,7 +1325,7 @@ extension AppDelegate {
             return true
         }
         if let label = dict["spaceDock"] {
-            CraLog.note("space dock \(label): \(SpaceDockView.debugLine(ui: main.sidebarUI) ?? "none")")
+            CraLog.note("space dock \(label): \(SpaceDockView.debugLine(ui: main.sidebarUI, material: dict["material"] != nil) ?? "none")")
             return true
         }
         // folderCardsOn=1|0: Settings ▸ Tabs ▸ "Open folders on cards" switched (#971). folderCards=<label>: "folder

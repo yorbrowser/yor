@@ -63,6 +63,7 @@ Launch arguments put the app in a state for a screenshot or a test:
 | `-CraSpaceLockAnswer yes`, `no` or `noPasscode` | Answers the Face ID or passcode prompt of a locked space (#929), only with `-CraDataDir`; `no,yes` answers the first one no and the rest yes |
 | `-CraSpaceLockSpeed <n>` | Runs the locked spaces' 15 minutes n times as fast |
 | `-CraFakeVoice <text>` | What voice search hears instead of the microphone |
+| `-CraClosesWindow YES` | Closes the window when Cra leaves the screen and opens a new one when it comes back, as iOS can, for UI tests |
 | `-CraShowVoice YES` | Holds the voice overlay up, for a screenshot |
 | `-CraOnboarding YES` | Shows onboarding on a test's data folder |
 | `-CraCountHaptics YES` | Counts each haptic tick in its control's accessibility value and a hidden `haptic-count` element, for UI tests; pull to refresh has no control, so it only adds to the total |

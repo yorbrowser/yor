@@ -77,7 +77,7 @@ let shared = ["App/CraCoreExports", "App/FeatureFlags", "Perf/Perf",
               "Services/Import/ChromiumImporter", "Services/Import/FirefoxImporter", "Services/Import/ZenImporter",
               "Services/Import/SafariImporter", "Services/Import/BookmarksFileImporter", "Services/Import/CredentialImport",
               "Services/Import/YabImporter", "Services/Import/ArdiaImporter", "Services/Import/PhiImporter", "Services/Import/CrestImporter",
-              "Services/PageWatchService", "Services/PageWatchCommand", "Services/PageWatchNotifier", "Services/LiveFolderManager", "Services/LiveFolderPluginStore", "UI/Sidebar/LiveFolderViews",
+              "Services/PageWatchService", "Services/PageWatchCommand", "Services/PageWatchNotifier", "Services/LiveFolderManager", "Services/LiveFolderPluginStore", "Services/LiveFolderPluginUpdate", "UI/Sidebar/LiveFolderViews",
               "Services/LiveCalendarClient", "Services/OutlookClient",
               "UI/CommandBar/CommandBarController",
               // The agents' server (desktop/shell/Agents*.swift has what it stands on here).

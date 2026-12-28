@@ -74,6 +74,8 @@ public final class NSImage {
 public final class NSApplication {
     public static let shared = NSApplication()
     public var isActive = false
+    /// The shell's `AppDelegate` (desktop/shell/Shared.swift): the shared files find the sidebar through it.
+    public var delegate: AnyObject?
     nonisolated public static let didBecomeActiveNotification = Notification.Name("NSApplicationDidBecomeActiveNotification")
     nonisolated public static let didResignActiveNotification = Notification.Name("NSApplicationDidResignActiveNotification")
 }

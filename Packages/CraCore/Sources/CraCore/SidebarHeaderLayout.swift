@@ -16,6 +16,55 @@ import Foundation
 /// Developer Mode page it holds toggle + ← → ↻ again (← at width − 107) and goes narrow
 /// below 212 the same way, ← → ••• included.
 public enum SidebarHeaderLayout {
+    /// A macOS 26 unified toolbar: a 36 pt glass control inset 8 pt above and below.
+    public struct Glass: Equatable, Sendable {
+        public let style: GlassStyle
+        public let opacity: Double
+
+        /// The header and dock wear the sidebar controls' glass while "Liquid Glass sidebar buttons" is on too. Clear
+        /// ignores the Tinted slider (#2900).
+        public init?(settings: AppSettings, supported: Bool, reduceTransparency: Bool) {
+            guard settings.liquidGlassSidebarButtons else { return nil }
+            if settings.clearGlass(supported: supported, reduceTransparency: reduceTransparency) {
+                style = .clear
+                opacity = ClearGlass.controlStrength
+            } else if let value = settings.effectiveSidebarGlassOpacity(supported: supported, reduceTransparency: reduceTransparency) {
+                style = .tinted
+                opacity = value
+            } else {
+                return nil
+            }
+        }
+
+        public static let size: Double = 36
+        public static let inset: Double = 8
+        public static let gap: Double = 6
+        /// Leave 8 pt between the zoom light and the toggle's glass edge.
+        public static let toggleX = SidebarHeaderLayout.toggleAfterLights + 4
+        public static let centre = inset + size / 2
+        public static let height = 2 * centre
+
+        /// Below this width the toggle and Reload move to More, as in the compact row.
+        public static let narrowBelow = toggleX + 4 * size + 2 * gap + inset
+        /// The developer menu extends the Reload capsule by half a button.
+        public static let menuWidth = size / 2
+        /// Forward fades in just before the history capsule finishes expanding.
+        public static let historyResize: TimeInterval = 0.2
+        public static let forwardReveal: TimeInterval = 0.18
+
+        public static func navButtons(width: Double, canGoForward: Bool, developer: Bool = false) -> [(x: Double, size: Double)] {
+            // At the minimum width the lights still need the left side of the row.
+            let right = width - inset - (developer ? menuWidth : 0)
+            let room = right - toggleX - gap
+            let side = min(size, max(0, (room / 3).rounded(.down)))
+            let reload = right - side
+            // The right edge stays next to Reload. Without Forward, Back takes its place.
+            let forward = reload - gap - side
+            let back = canGoForward ? forward - side : forward
+            return [(back, side), (forward, side), (reload, side)]
+        }
+    }
+
     public static let narrowBelow: Double = 212
     public static let edgeInset: Double = 6
 
@@ -58,6 +107,7 @@ public enum SidebarHeaderLayout {
     /// How far Arc's title-row hover boxes sit above the traffic lights' centre, in points, with the glyph dropped back by the
     /// same amount so it stays on the lights (#876). From @giladgd's pixel-aligned captures (#942, 1 px = 1 pt): the
     /// lights fill y 18..31, every box in Developer Mode's row (toggle, ← → ⌄) y 8..39, its glyph y 18..31 (#1730).
+    /// The standard row's toggle and ← → ↻ stand the same (AX: all four at y 7, the lights at y 16..32, #2893).
     public static let titleRowBoxRaise: Double = 1
 
     /// The sidebar toggle's 32 pt box in a window, from the window's edge: its 18 pt glyph is then at 84–102 pt, where

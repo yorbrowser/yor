@@ -14,6 +14,8 @@ struct ImportableExtension: Identifiable {
     let icon: NSImage?
     /// The source profile folders it is installed in, and whether it is on there (GitHub #131).
     var profiles: [String: Bool] = [:]
+    /// Chrome's Manifest::Location (1 internal, 4 unpacked).
+    var location: Int = 1
 
     /// Where Cra loads it: the profiles that have it on, else (picked though off) every one that has it.
     var sourceProfiles: Set<String> {
@@ -120,7 +122,8 @@ enum ExtensionImporter {
             if manifest["theme"] != nil || manifest["app"] != nil { return nil }
             return ImportableExtension(id: id, name: localized(manifest["name"] as? String ?? id, manifest: manifest, folder: folder),
                                        version: manifest["version"] as? String ?? "", folder: folder,
-                                       isEnabled: !isDisabled(s), icon: icon(manifest: manifest, folder: folder))
+                                       isEnabled: !isDisabled(s), icon: icon(manifest: manifest, folder: folder),
+                                       location: location)
         }
     }
 

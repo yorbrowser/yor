@@ -857,6 +857,38 @@ printf '%s' '{"code": "return await cra.tabs_list();"}' | cra browser_repl -
 cra browser_repl code='return await cra.page_screenshot({tabId: "<id>"});'
 ```
 
+#### Filling a form from the shell
+
+To find one field, `page_snapshot` with a `query` and a small `maxElements` returns a short list, also with scripts off.
+To fill several, save this as `fill.js`. It looks each field up again right before filling it, so a field that appears
+after an earlier answer is found too, and it stops at the first name that doesn't match exactly one text field:
+
+```js
+const filled = [];
+for (const [name, text] of args.fields) {
+  const stop = (step, reason) => ({ filled, stopped: { field: name, step, reason } });
+  const page = await cra.page_snapshot({ tabId: args.tabId, query: name, maxElements: 50 });
+  if (page.truncated) return stop("find", "more than 50 matches");
+  const boxes = page.elements.filter(e => e.role === "textbox" && e.name === name);
+  if (boxes.length !== 1) return stop("find", `${boxes.length} text fields have this name`);
+  try {
+    await cra.page_fill({ tabId: args.tabId, ref: boxes[0].ref, text });
+  } catch (error) {
+    return stop("fill", error.message);
+  }
+  filled.push(name);
+}
+return { filled };
+```
+
+```sh
+cra page_snapshot tabId=<id> query=email maxElements=5
+cra browser_repl code="$(cat fill.js)" args='{"tabId": "<id>", "fields": [["Full name", "Ada Lovelace"], ["Email", "ada@example.com"]]}'
+```
+
+It prints the names it filled and, when it stopped, the field, the step and the reason. It never submits the form:
+check the page, then click its button with `page_click`. `Tests/mcp_repl.py` runs this script as it stands here.
+
 ## From a shell (`cra`)
 
 For an agent that runs commands but may not add MCP servers (some companies allow CLIs only), the same tools

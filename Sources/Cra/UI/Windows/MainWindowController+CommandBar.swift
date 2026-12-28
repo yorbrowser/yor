@@ -41,7 +41,8 @@ extension MainWindowController {
         let newTab = HomePage.newTab(opens: store.settings.newTabOpens, homeShown: homeShown,
                                      forGroup: group != nil, standalone: isStandalone, locked: store.isLocked(space: focusedSpaceID))
         // Web Page (#2008): a tab loading the page, an extension's new tab page in Chrome's place, and no bar.
-        if mode == .newTab, !fromSidebarAddress, newTab == .pageTab {
+        // Not for the home page's own box, on a New Tab chrome://newtab was typed for (Discussion #1653).
+        if mode == .newTab, !fromSidebarAddress, !homeSearchFromPage, newTab == .pageTab {
             if commandBar.isOpen { commandBar.close() }
             openWebPageTab()
             return
@@ -360,6 +361,7 @@ extension MainWindowController {
             case .search: url = commandBar.engine.searchURL(typed); entered = false
             }
             let fillsEmptyPane = !unlocked && selectedTab?.isEmptyTab == true
+            if opensTypedNewTab(url, fillsSelected: mode == .editURL || fillsEmptyPane) { return }
             // A pinned tab keeps to its host: another host's address opens a Today tab (Arc).
             let leavesPinned = !fillsEmptyPane && selectedTabID.map(store.isPinned) == true
                 && PinnedNavigation.typedURLOpensNewTab(url, from: selectedTab?.tab?.url ?? "")

@@ -96,6 +96,10 @@ public struct PageTranslation: Equatable, Sendable {
     /// screenshot of Arc's popover; Cra said "Show Original").
     public var primaryButton: String { translated ? L10n.tr("Use Original") : L10n.tr("Translate") }
 
+    /// The page menu's translate row on a translated page: the popover's "Use Original", so the way back is in the
+    /// same menu (#2895). Nil leaves Chromium's "Translate to <language>".
+    public var pageMenuTitle: String? { translated ? primaryButton : nil }
+
     /// The language the popover's Translate button translates to.
     public var translateTarget: String { target.isEmpty ? "en" : target }
 

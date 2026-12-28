@@ -121,6 +121,14 @@ final class Updates {
 
     // MARK: What the windows show
 
+    /// The version that runs, as the home page names it; empty for a build without one.
+    var running: String { version?.description ?? "" }
+    /// SoftwareUpdater.noteUpdateOnHomePage (#2943): the home page's What's New stays past this launch and the card.
+    func note(on store: SidebarStore) {
+        guard let updated = updatedTo?.description, store.settings.homePage.whatsNewVersion != updated else { return }
+        store.settings.homePage.noteUpdate(to: updated)
+    }
+
     func window(in shell: UUID) -> DesktopUpdate.Window? {
         guard shownIn == shell, let version else { return nil }
         return DesktopUpdate.window(phase, version: version, install: install)

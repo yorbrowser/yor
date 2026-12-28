@@ -5,7 +5,7 @@ import os
 /// so a window that dropped the token left its blocks behind when it closed: every app switch and key-window change then
 /// ran one more dead block for each window ever opened.
 final class ObserverBag {
-    private var tokens: [NSObjectProtocol] = []
+    private var tokens: [(center: NotificationCenter, token: NSObjectProtocol)] = []
 
     /// Bags alive, each its browser window's or Little Window's: more than the open windows is a closed one something
     /// still holds, with its views and models (`cra://debug?windowsHeld=`).
@@ -14,13 +14,13 @@ final class ObserverBag {
 
     init() { Self.count.withLock { $0 += 1 } }
 
-    func observe(_ name: Notification.Name, object: Any? = nil, queue: OperationQueue? = .main,
-                 using block: @escaping @Sendable (Notification) -> Void) {
-        tokens.append(NotificationCenter.default.addObserver(forName: name, object: object, queue: queue, using: block))
+    func observe(_ name: Notification.Name, object: Any? = nil, center: NotificationCenter = .default,
+                 queue: OperationQueue? = .main, using block: @escaping @Sendable (Notification) -> Void) {
+        tokens.append((center, center.addObserver(forName: name, object: object, queue: queue, using: block)))
     }
 
     func removeAll() {
-        tokens.forEach(NotificationCenter.default.removeObserver)
+        for entry in tokens { entry.center.removeObserver(entry.token) }
         tokens = []
     }
 

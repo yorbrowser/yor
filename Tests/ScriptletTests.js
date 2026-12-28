@@ -583,3 +583,303 @@ test('replace-node-text leaves a script with the excluded words alone, as uBlock
     assert.equal(other.textContent, 'go(MutationObserver)');
     assert.equal(meant.textContent, 'x()');  // the one rewrite it may make wasn't spent on the other
 });
+
+// Stand-in for a document at DidCreateNewDocument() (documentElement === null) vs already committed.
+function makeCookieEnv({ documentElement = null, withMO = true, withEventTarget = true } = {}) {
+    const writes = [];
+    const ls = new Map();
+    const ss = new Map();
+    const observers = [];
+    const listeners = new Map();
+    const timers = [];
+    let nextTimer = 1;
+    let clearedTimers = [];
+
+    class FakeEventTarget {
+        addEventListener(type, fn, opts) {
+            if (!listeners.has(type)) listeners.set(type, []);
+            listeners.get(type).push({ fn, once: Boolean(opts && opts.once) });
+        }
+        removeEventListener(type, fn) {
+            const list = listeners.get(type);
+            if (!list) return;
+            listeners.set(type, list.filter(entry => entry.fn !== fn));
+        }
+    }
+    const base = withEventTarget ? new FakeEventTarget() : {};
+    const doc = Object.assign(base, {
+        documentElement,
+        readyState: documentElement ? 'interactive' : 'loading',
+    });
+    Object.defineProperty(doc, 'cookie', {
+        configurable: true,
+        enumerable: true,
+        get() { return writes.join('; '); },
+        set(value) { writes.push(value); },
+    });
+    if (!withEventTarget) {
+        doc.addEventListener = (type, fn, opts) => {
+            if (!listeners.has(type)) listeners.set(type, []);
+            listeners.get(type).push({ fn, once: Boolean(opts && opts.once) });
+        };
+        doc.removeEventListener = (type, fn) => {
+            const list = listeners.get(type);
+            if (!list) return;
+            listeners.set(type, list.filter(entry => entry.fn !== fn));
+        };
+    }
+
+    const storageStub = (name, map) => ({
+        setItem(k, v) { writes.push(`${name}:set:${k}=${v}`); map.set(k, v); },
+        removeItem(k) { writes.push(`${name}:rm:${k}`); map.delete(k); },
+        getItem(k) { return map.has(k) ? map.get(k) : null; },
+    });
+
+    const before = context => {
+        if (withEventTarget) context.EventTarget = FakeEventTarget;
+        context.document = doc;
+        context.localStorage = storageStub('localStorage', ls);
+        context.sessionStorage = storageStub('sessionStorage', ss);
+        context.setTimeout = (fn, ms) => {
+            const id = nextTimer++;
+            timers.push({ id, fn, ms, cleared: false });
+            return id;
+        };
+        context.clearTimeout = id => {
+            clearedTimers.push(id);
+            const t = timers.find(x => x.id === id);
+            if (t) t.cleared = true;
+        };
+        if (withMO) {
+            context.MutationObserver = class {
+                constructor(cb) {
+                    this.cb = cb;
+                    this.observed = [];
+                    this.disconnected = false;
+                    observers.push(this);
+                }
+                observe(target, opts) { this.observed.push({ target, opts }); }
+                disconnect() { this.disconnected = true; }
+            };
+        }
+    };
+
+    const insertRoot = () => {
+        doc.documentElement = {};
+        for (const obs of [...observers]) {
+            if (!obs.disconnected) obs.cb();
+        }
+    };
+    const fireDOMContentLoaded = () => {
+        const list = listeners.get('DOMContentLoaded') || [];
+        listeners.set('DOMContentLoaded', list.filter(e => !e.once));
+        for (const e of list) e.fn();
+    };
+    const flushTimers = () => {
+        for (const t of [...timers]) {
+            if (!t.cleared) { t.cleared = true; t.fn(); }
+        }
+    };
+
+    return { writes, ls, ss, doc, observers, listeners, timers, clearedTimers, before, insertRoot, fireDOMContentLoaded, flushTimers };
+}
+
+test('set-cookie defers when documentElement is null and flushes on MutationObserver', () => {
+    const env = makeCookieEnv({ documentElement: null, withMO: true });
+    page('chatgpt.com', { 'chatgpt.com': [['set-cookie', 'oai-allow-ne', 'false']] }, { before: env.before });
+    assert.deepEqual(env.writes, [], 'must not touch document.cookie before commit');
+    assert.equal(env.observers.length, 1);
+    assert.equal(env.observers[0].disconnected, false);
+    // A doctype node before <html> must not trigger flush while documentElement is still null.
+    env.observers[0].cb();
+    assert.deepEqual(env.writes, []);
+    env.insertRoot();
+    assert.deepEqual(env.writes, ['oai-allow-ne=false; path=/']);
+    assert.equal(env.observers[0].disconnected, true);
+    assert.equal(env.clearedTimers.length, 1);
+    assert.equal((env.listeners.get('DOMContentLoaded') || []).length, 0);
+    // Subsequent fallback events must not write a second time.
+    env.fireDOMContentLoaded();
+    env.flushTimers();
+    assert.deepEqual(env.writes, ['oai-allow-ne=false; path=/']);
+});
+
+test('set-cookie falls back to setTimeout(0) when MutationObserver is absent', () => {
+    const env = makeCookieEnv({ documentElement: null, withMO: false });
+    page('chatgpt.com', { 'chatgpt.com': [['set-cookie', 'oai-allow-ne', 'false']] }, { before: env.before });
+    assert.deepEqual(env.writes, []);
+    assert.equal(env.timers.length, 1);
+    assert.equal(env.timers[0].ms, 0);
+    env.flushTimers();
+    assert.deepEqual(env.writes, ['oai-allow-ne=false; path=/']);
+});
+
+test('set-cookie still flushes when no-setTimeout-if and addEventListener-defuser run on the same host', () => {
+    const env = makeCookieEnv({ documentElement: null, withMO: false, withEventTarget: true });
+    page('chatgpt.com', {
+        'chatgpt.com': [
+            ['no-setTimeout-if', '.*', '0'],
+            ['addEventListener-defuser', 'DOMContentLoaded', '.*'],
+            ['set-cookie', 'oai-allow-ne', 'false'],
+        ],
+    }, { before: env.before });
+    assert.deepEqual(env.writes, []);
+    env.flushTimers();
+    assert.deepEqual(env.writes, ['oai-allow-ne=false; path=/']);
+
+    const env2 = makeCookieEnv({ documentElement: null, withMO: false, withEventTarget: true });
+    page('chatgpt.com', {
+        'chatgpt.com': [
+            ['no-setTimeout-if', '.*', '0'],
+            ['addEventListener-defuser', 'DOMContentLoaded', '.*'],
+            ['set-cookie', 'oai-allow-ne', 'true'],
+        ],
+    }, { before: env2.before });
+    env2.fireDOMContentLoaded();
+    assert.deepEqual(env2.writes, ['oai-allow-ne=true; path=/']);
+});
+
+test('set-cookie writes immediately when documentElement already exists', () => {
+    const env = makeCookieEnv({ documentElement: {} });
+    page('chatgpt.com', { 'chatgpt.com': [['set-cookie', 'oai-allow-ne', 'false']] }, { before: env.before });
+    assert.deepEqual(env.writes, ['oai-allow-ne=false; path=/']);
+    assert.equal(env.observers.length, 0);
+    assert.equal(env.timers.length, 0);
+});
+
+test('set-cookie validates path: default /, none omits path, valid subpath kept, injected attributes rejected', () => {
+    const cases = [
+        { args: ['set-cookie', 'c1', 'false'], expected: ['c1=false; path=/'] },
+        { args: ['set-cookie', 'c2', 'false', ''], expected: ['c2=false; path=/'] },
+        { args: ['set-cookie', 'c3', 'false', 'none'], expected: ['c3=false'] },
+        { args: ['set-cookie', 'c4', 'false', '/app'], expected: ['c4=false; path=/app'] },
+        { args: ['set-cookie', 'c5', 'false', '/; domain=.evil.com'], expected: [] },
+        { args: ['set-cookie', 'c6', 'false', '/app\r\nSet-Cookie: evil=1'], expected: [] },
+        { args: ['set-cookie', 'c7', 'false', '/app\nSet-Cookie: evil=1'], expected: [] },
+        { args: ['set-cookie', 'c8', 'false', 'relative/path'], expected: [] },
+        { args: ['set-cookie', 'c9', 'false', '/a\x7fb'], expected: [] },
+        { args: ['set-cookie', 'c10', 'false', 123], expected: [] },
+    ];
+    for (const tc of cases) {
+        const env = makeCookieEnv({ documentElement: {} });
+        page('cookie.example', { 'cookie.example': [tc.args] }, { before: env.before });
+        assert.deepEqual(env.writes, tc.expected, `case ${JSON.stringify(tc.args)}`);
+    }
+});
+
+test('set-local-storage-item and set-session-storage-item defer until commit, including $remove$', () => {
+    const env = makeCookieEnv({ documentElement: null });
+    env.ls.set('old-ls', '1');
+    env.ss.set('old-ss', '1');
+    page('cookie.example', {
+        'cookie.example': [
+            ['set-local-storage-item', 'k1', 'true'],
+            ['set-local-storage-item', 'old-ls', '$remove$'],
+            ['set-session-storage-item', 's1', 'false'],
+            ['set-session-storage-item', 'old-ss', '$remove$'],
+        ],
+    }, { before: env.before });
+    assert.deepEqual(env.writes, [], 'must not touch storage before commit');
+    assert.equal(env.observers.length, 1, 'all deferred calls share one observer');
+    env.insertRoot();
+    assert.deepEqual(env.writes, [
+        'localStorage:set:k1=true',
+        'localStorage:rm:old-ls',
+        'sessionStorage:set:s1=false',
+        'sessionStorage:rm:old-ss',
+    ]);
+
+    const committed = makeCookieEnv({ documentElement: {} });
+    page('cookie.example', {
+        'cookie.example': [
+            ['set-local-storage-item', 'k2', '42'],
+            ['set-session-storage-item', 's2', 'emptyObj'],
+        ],
+    }, { before: committed.before });
+    assert.deepEqual(committed.writes, [
+        'localStorage:set:k2=42',
+        'sessionStorage:set:s2={}',
+    ]);
+});
+
+test('multiple deferred set-cookie and storage rules share one observer and run in order', () => {
+    const env = makeCookieEnv({ documentElement: null });
+    page('chatgpt.com', {
+        'chatgpt.com': [
+            ['set-cookie', 'oai-allow-ne', 'false'],
+            ['set-cookie', 'oai-allow-p2', 'false'],
+            ['set-cookie', 'oai-allow-p3', 'true'],
+            ['set-local-storage-item', 'ls-key', 'true'],
+            ['set-session-storage-item', 'ss-key', 'false'],
+        ],
+    }, { before: env.before });
+    assert.deepEqual(env.writes, []);
+    assert.equal(env.observers.length, 1);
+    assert.equal(env.timers.length, 1);
+    env.insertRoot();
+    assert.deepEqual(env.writes, [
+        'oai-allow-ne=false; path=/',
+        'oai-allow-p2=false; path=/',
+        'oai-allow-p3=true; path=/',
+        'localStorage:set:ls-key=true',
+        'sessionStorage:set:ss-key=false',
+    ]);
+});
+
+test('afterCommit isolates errors inside a deferred batch so later callbacks still run', () => {
+    const env = makeCookieEnv({ documentElement: null });
+    page('chatgpt.com', {
+        'chatgpt.com': [
+            ['set-local-storage-item', 'boom', 'true'],
+            ['set-cookie', 'after-ls-throw', 'false'],
+            ['set-session-storage-item', 'ok-ss', 'true'],
+        ],
+    }, {
+        before: context => {
+            env.before(context);
+            Object.defineProperty(context, 'localStorage', {
+                configurable: true,
+                get() { throw new Error('SecurityError'); },
+            });
+        },
+    });
+    assert.deepEqual(env.writes, []);
+    env.insertRoot();
+    assert.deepEqual(env.writes, [
+        'after-ls-throw=false; path=/',
+        'sessionStorage:set:ok-ss=true',
+    ]);
+});
+
+test('afterCommit falls back to doc.addEventListener when EventTarget is absent', () => {
+    const env = makeCookieEnv({ documentElement: null, withMO: false, withEventTarget: false });
+    page('cookie.example', {
+        'cookie.example': [['set-cookie', 'fallback-et', 'false']],
+    }, { before: env.before });
+    assert.deepEqual(env.writes, []);
+    assert.equal((env.listeners.get('DOMContentLoaded') || []).length, 1);
+    env.fireDOMContentLoaded();
+    assert.deepEqual(env.writes, ['fallback-et=false; path=/']);
+    assert.equal((env.listeners.get('DOMContentLoaded') || []).length, 0);
+});
+
+test('afterCommit survives EventTarget Symbol.hasInstance throwing without wedging commitQueue', () => {
+    const env = makeCookieEnv({ documentElement: null, withMO: false, withEventTarget: true });
+    page('cookie.example', {
+        'cookie.example': [
+            ['set-cookie', 'first', 'false'],
+            ['set-cookie', 'second', 'true'],
+        ],
+    }, {
+        before: context => {
+            env.before(context);
+            Object.defineProperty(context.EventTarget, Symbol.hasInstance, {
+                configurable: true,
+                value() { throw new TypeError('broken instanceof'); },
+            });
+        },
+    });
+    assert.deepEqual(env.writes, []);
+    env.flushTimers();
+    assert.deepEqual(env.writes, ['first=false; path=/', 'second=true; path=/']);
+});

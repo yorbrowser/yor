@@ -1375,6 +1375,8 @@ public func craShellStart(_ listener: @escaping ShellListener, _ context: Unsafe
         // Deleted profiles' folders, before Chromium opens them.
         ProfileCleanup.run()
         Shared.running = Shared { window, json in (window?.uuidString ?? "").withCString { window in json.withCString { listener(context, window, $0) } } }
+        NSApp.delegate = Shared.running?.agentsApp
+        if let shared = Shared.running { shared.updates.note(on: shared.store) }
         #if os(Linux)
         Shared.running?.startTiling()
         #endif

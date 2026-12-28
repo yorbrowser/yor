@@ -44,6 +44,8 @@ final class WebPage: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewD
     /// must not keep running off screen. WebKit then gives the popup a null `window.opener`.
     weak var opener: WebPage?
     let webKitOwnsInitialNavigation: Bool
+    /// The page that opened this tab, for as long as the tab hasn't shown one of its own (#2989).
+    private var popupOrigin: MobilePopupOrigin?
     weak var delegate: WebPageDelegate?
     private var observations: [NSKeyValueObservation] = []
     /// Where the finger was on the last drag event, to read how far it has moved since: the bar's
@@ -172,6 +174,20 @@ final class WebPage: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewD
             }
         }
     }
+    /// The room the page is shown in: the window, or its part beside the Duo's rail. The bar's own travel doesn't change
+    /// it. Where a side got shorter the page is told its size again once that has settled (`MobilePageRoom`).
+    var room: CGSize? {
+        didSet {
+            guard MobilePageRoom.tellsSizeAgain(from: oldValue, to: room ?? .zero) else { return }
+            sizeTeller?.cancel()
+            let teller = DispatchWorkItem { [weak self] in
+                self?.webView.evaluateJavaScript(MobilePageRoom.script, in: nil, in: .defaultClient)
+            }
+            sizeTeller = teller
+            DispatchQueue.main.asyncAfter(deadline: .now() + MobilePageRoom.settles, execute: teller)
+        }
+    }
+    private var sizeTeller: DispatchWorkItem?
     /// The colours the page shows under the bar and under the status icons, as hex, where no
     /// status band shows (`MobilePageColor`); nil elsewhere, or with nothing opaque there.
     private(set) var shownUnderBar: String?
@@ -215,6 +231,7 @@ final class WebPage: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewD
             appLinks = opener.appLinks
             wantsDesktopSite = opener.wantsDesktopSite
             darkWebsites = opener.darkWebsites
+            popupOrigin = MobilePopupOrigin(opener: opener.webView.url?.absoluteString, options: opener.blockingOptions)
         }
         webView.navigationDelegate = self
         webView.uiDelegate = self
@@ -315,12 +332,19 @@ final class WebPage: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewD
         }
     }
 
+    /// What is blocked on the page now showing; nil while the tab shows its site without blockers.
+    private var blockingOptions: MobileSiteOptions? { unblockedSite == nil ? siteOptions(webView.url?.host) : nil }
+
+    /// Whether this page may not open a tab at `url` (`MobilePopups`, #2989).
+    private func stopsPopup(at url: URL?) -> Bool {
+        PopupLists.shared.popups.stops(url?.absoluteString, openedBy: webView.url?.absoluteString, with: blockingOptions)
+    }
+
     /// Hides what the added block lists find by its text or surroundings (#2641) on the page that just committed, now
     /// and as it changes.
     private func runProceduralHiding() {
         let host = webView.url?.host
-        let options = unblockedSite == nil ? siteOptions(host) : nil
-        guard let script = ContentBlocker.shared.proceduralScript(for: host, with: options) else { return }
+        guard let script = ContentBlocker.shared.proceduralScript(for: host, with: blockingOptions) else { return }
         webView.evaluateJavaScript(script, in: nil, in: PageRuleScripts.world)
     }
 
@@ -513,6 +537,15 @@ final class WebPage: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewD
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, preferences: WKWebpagePreferences,
                  decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
         preferences.preferredContentMode = wantsDesktopSite ? .desktop : .mobile
+        // A tab that opened blank or at a redirect and now goes to an ad: it closes, and its opener shows again (#2989).
+        if navigationAction.targetFrame?.isMainFrame == true,
+           popupOrigin?.mayNotGo(to: navigationAction.request.url?.absoluteString, by: PopupLists.shared.popups) == true {
+            popupOrigin = nil
+            decisionHandler(.cancel, preferences)
+            // Once WebKit has its answer: closing takes the web view away.
+            DispatchQueue.main.async { self.delegate?.webPageDidClose(self) }
+            return
+        }
         if navigationAction.shouldPerformDownload {
             return decisionHandler(.download, preferences)
         }
@@ -579,6 +612,7 @@ final class WebPage: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewD
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        if MobilePopupOrigin.isPage(webView.url?.absoluteString) { popupOrigin = nil }
         blockedCount = 0
         countedHosts = []
         isTranslated = false
@@ -604,6 +638,7 @@ final class WebPage: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewD
 
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if stopsPopup(at: navigationAction.request.url) { return nil }
         return delegate?.webPage(self, createPopupWith: configuration, request: navigationAction.request)
     }
 

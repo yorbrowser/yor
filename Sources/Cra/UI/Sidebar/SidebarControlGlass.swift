@@ -1,5 +1,11 @@
 import AppKit
 
+/// The glass and its hit targets scale together, even when two controls share a capsule.
+@MainActor
+protocol SidebarGlassButton: NSView {
+    var pressGlass: SidebarControlGlass? { get set }
+}
+
 /// A decorative background. The host control owns input, accessibility and its content layers.
 @MainActor
 final class SidebarControlGlass {
@@ -12,6 +18,10 @@ final class SidebarControlGlass {
         if #available(macOS 26, *) { return true }
         #endif
         return false
+    }
+
+    static func navigation(in settings: AppSettings) -> SidebarHeaderLayout.Glass? {
+        SidebarHeaderLayout.Glass(settings: settings, supported: isSupported, reduceTransparency: ReduceTransparency.shared.isOn)
     }
 
     static func opacity(in settings: AppSettings) -> CGFloat? {
@@ -72,6 +82,62 @@ final class SidebarControlGlass {
         return "none"
     }
 
+    private weak var primary: (any SidebarGlassButton)?
+    private weak var secondary: (any SidebarGlassButton)?
+
+    /// Keep separate hit targets over one glass surface.
+    func placeNavigation(in host: NSView, behind button: (any SidebarGlassButton)?,
+                         pairedWith other: (any SidebarGlassButton)? = nil, material: SidebarHeaderLayout.Glass?, dark: Bool) {
+        guard let button, let material else { remove(); return }
+        bind(button, pairedWith: other)
+        let frame = other.map { button.frame.union($0.frame) } ?? button.frame
+        placeNavigation(in: host, behind: frame, material: material, dark: dark)
+    }
+
+    /// The Spaces rail is a backdrop only. The dock continues to own the cells and their gestures.
+    func placeNavigation(in host: NSView, behind frame: NSRect, material: SidebarHeaderLayout.Glass, dark: Bool) {
+        show(in: host, opacity: CGFloat(material.opacity), dark: dark, cornerRadius: frame.height / 2, regular: material.style == .tinted)
+        // The header places these controls. Stretching the glass with the sidebar also triggers the history animation.
+        background?.autoresizingMask = []
+        fit(to: frame)
+    }
+
+    func bind(_ button: any SidebarGlassButton, pairedWith other: (any SidebarGlassButton)?) {
+        guard primary !== button || secondary !== other else { return }
+        unbind()
+        primary = button
+        secondary = other
+        button.pressGlass = self
+        other?.pressGlass = self
+    }
+
+    /// AppKit's glass NSButton adds 2.5 pt to its width, scaling both axes about the same centre.
+    func setPressed(_ pressed: Bool, animated: Bool) {
+        guard let glass = background, glass.frame.width > 0 else { return }
+        let scale = pressed ? 1 + 2.5 / glass.frame.width : 1
+        let spring = pressed ? CASpringAnimation(perceptualDuration: 0.21, bounce: 0.35) : nil
+        let views: [NSView?] = [glass, primary, secondary]
+        for case let view? in views {
+            guard let layer = view.layer else { continue }
+            SidebarPressFill.scaleButton(layer, to: scale, animated: animated,
+                                         centreOffset: glass.frame.midX - view.frame.midX, spring: spring)
+        }
+    }
+
+    private func unbind() {
+        guard primary != nil || secondary != nil else { return }
+        setPressed(false, animated: false)
+        primary?.pressGlass = nil
+        secondary?.pressGlass = nil
+        primary = nil
+        secondary = nil
+    }
+
+    var navigationReadout: String {
+        guard let frame = background?.frame else { return "none" }
+        return "\(Int(frame.width))x\(Int(frame.height))@\(styleReadout)"
+    }
+
     func fit(to frame: CGRect) {
         guard let background, background.frame != frame else { return }
         CATransaction.begin()
@@ -81,6 +147,7 @@ final class SidebarControlGlass {
     }
 
     func remove() {
+        unbind()
         background?.removeFromSuperview()
         background = nil
     }

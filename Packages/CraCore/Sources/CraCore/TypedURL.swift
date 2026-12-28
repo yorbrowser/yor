@@ -32,6 +32,16 @@ public enum TypedURL {
         return host.contains { $0.isLetter } ? host.lowercased() : nil
     }
 
+    /// A dotted name only the local network answers for ("nas.local", "router.lan:8080/admin"): no public certificate
+    /// exists for one, and Chromium's omnibox never adds HTTPS to it (autocomplete_input.cc ShouldUpgradeToHttps).
+    /// "app.localhost" isn't one: it opens over HTTPS (#1248).
+    private static func isLocalName(_ t: String) -> Bool {
+        guard t.range(of: "^" + dottedHost + #"(:\d+)?([/?#].*)?$"#, options: .regularExpression) != nil else { return false }
+        var host = t.prefix { !"/:?#".contains($0) }.lowercased()
+        if host.hasSuffix(".") { host.removeLast() }
+        return LinkSummaryPolicy.hasLocalNetworkSuffix(host)
+    }
+
     /// The one-word hosts whose address was entered in the command bar in `profile`, from history's typed counts:
     /// `looksLikeURL`'s `typedHosts`. Clearing history forgets them.
     public static func typedHosts(in history: some Sequence<HistoryEntry>, on profile: UUID?) -> Set<String> {
@@ -75,8 +85,9 @@ public enum TypedURL {
         }
         if t.range(of: #"^[a-zA-Z][a-zA-Z0-9+.\-]*://"#, options: .regularExpression) != nil { return t }
         // Before the bare-scheme check: "localhost:3000" is a host and port, not a "localhost:" URL.
-        // A one-word host answers on the local network or to an extension, over HTTP (#2344).
-        if isLocalhost(t) || oneWordHost(t) != nil || isIPv4(t) {
+        // A one-word host answers on the local network or to an extension, over HTTP (#2344), and so
+        // does a name on it ("nas.local", #2958).
+        if isLocalhost(t) || oneWordHost(t) != nil || isIPv4(t) || isLocalName(t) {
             return "http://" + t
         }
         // Before the bare-scheme check: a dotted host and port opens over HTTPS (#1191).

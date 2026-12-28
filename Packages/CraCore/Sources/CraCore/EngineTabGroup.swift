@@ -55,6 +55,8 @@ public enum EngineTabGroup {
         public var color: GroupColor?
         /// What the engine and the sidebar last agreed on; nil while the engine takes no edits, so nothing is sent.
         public var shared: Shared?
+        /// What the sidebar group was made in, as it was before (`LinkGroupFolder.released`).
+        public var around: SidebarItem?
 
         public init(group: UUID, tabs: [UUID], placed: Set<UUID>, title: String?, color: GroupColor?) {
             self.group = group; self.tabs = tabs; self.placed = placed; self.title = title; self.color = color

@@ -8,6 +8,8 @@ protocol TabSwitcherDelegate: AnyObject {
     func tabSwitcher(_ switcher: TabSwitcherView, didClose id: UUID)
     /// A tap on the row's background, away from the cards.
     func tabSwitcherDidTapOutside(_ switcher: TabSwitcherView)
+    /// A favorite in the row over the cards was tapped (Discussion #781).
+    func tabSwitcher(_ switcher: TabSwitcherView, didPickFavorite site: MobileFavorites.Site)
 }
 
 /// The tab switcher: every open tab as a card in one row (`MobileTabCarousel` places them).
@@ -26,6 +28,8 @@ final class TabSwitcherView: UIView, UIGestureRecognizerDelegate {
     /// page's own colour while a card fills the screen: the bar's material must not show the row's
     /// backdrop there mid-transition.
     private let bottomFill = UIView()
+    /// The favorites over the cards, under them as one is thrown or grows (`MobileSwitcherFavorites`).
+    private let favorites = SwitcherFavoritesRow()
     private(set) var position: CGFloat = 0
     private var dragStart: CGFloat = 0
     private var draggedCard: TabCardView?
@@ -74,6 +78,9 @@ final class TabSwitcherView: UIView, UIGestureRecognizerDelegate {
         bottomFill.isUserInteractionEnabled = false
         bottomFill.alpha = 0
         addSubview(bottomFill)
+        favorites.isHidden = true
+        favorites.picked = { [weak self] site in self.map { $0.delegate?.tabSwitcher($0, didPickFavorite: site) } }
+        addSubview(favorites)
         applyColors()
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: TabSwitcherView, _) in view.applyColors() }
 
@@ -110,6 +117,19 @@ final class TabSwitcherView: UIView, UIGestureRecognizerDelegate {
         var band: UIColor?
         /// Its space is locked (Discussion #929): `snapshot` is a blur, and a lock stands where its icon and title were.
         var isLocked = false
+    }
+
+    /// The favorites over the cards; none hides the row.
+    func setFavorites(_ sites: [(site: MobileFavorites.Site, icon: UIImage?)]) {
+        favorites.show(sites)
+        setNeedsLayout()
+    }
+
+    /// The row in the strip over the cards, gone while a card fills the screen, and where the strip can't hold it.
+    private func layoutFavorites() {
+        let frame = MobileSwitcherFavorites.frame(in: bounds.size, safeTop: bandHeight, sideInsets: sideInsets, page: cardPage)
+        if let frame { favorites.frame = frame }
+        favorites.alpha = frame == nil ? 0 : 1 - min(1, expansion * 2)
     }
 
     /// Draws a card again after its space locked or opened.
@@ -179,6 +199,7 @@ final class TabSwitcherView: UIView, UIGestureRecognizerDelegate {
         background.frame = bounds
         CATransaction.commit()
         layoutCards()
+        layoutFavorites()
         let bottom = pageBottom ?? bounds.height
         bottomFill.frame = CGRect(x: 0, y: bottom, width: bounds.width, height: max(0, bounds.height - bottom))
     }
@@ -327,6 +348,8 @@ final class TabSwitcherView: UIView, UIGestureRecognizerDelegate {
 
     override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
         guard let pan = gesture as? UIPanGestureRecognizer else { return true }
+        // A drag along the favorites scrolls them, not the cards.
+        if !favorites.isHidden, favorites.alpha > 0, favorites.frame.contains(pan.location(in: self)) { return false }
         let velocity = pan.velocity(in: self)
         if abs(velocity.y) > abs(velocity.x) {
             // A vertical drag takes hold of the card under the finger: up to throw it away, down only for the feel.

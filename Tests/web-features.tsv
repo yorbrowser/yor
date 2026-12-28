@@ -143,7 +143,7 @@ feature	HTTP sign-in	scenarios page-dialog-sign-in,page-dialog-sign-in-tab-close
 feature	password save	scenarios page-save-password	"Save password?" after a sign-in form
 feature	select menu	scenarios page-pickers	<select>
 feature	date picker	scenarios page-pickers	<input type=date>
-feature	print preview	scenarios page-print-button,page-print-frame	window.print()
+feature	print preview	scenarios page-print-button,page-print-frame,page-print-size	window.print()
 feature	HTML-only page export	scenarios save-page-as-html	File ▸ Save Page As ▸ Web Page, HTML Only
 feature	USB chooser	scenarios page-device-chooser,extension-window-tab-chooser	navigator.usb.requestDevice
 feature	HID chooser	scenarios page-device-choosers	navigator.hid.requestDevice

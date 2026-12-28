@@ -653,6 +653,8 @@
 "The sidebar and window turn to glass." = "サイドバーとウインドウがガラスのように透けます。";
 "Liquid Glass sidebar controls" = "サイドバーの項目をLiquid Glassで表示";
 "Tinted or Clear glass on Favorites, the address field and the player; Tinted also on the open tab. macOS 26+." = "お気に入り、アドレス欄、プレーヤーをガラス風に表示します。“色合い調整”では、選択中のタブもガラス風になります。macOS 26以降。";
+"Liquid Glass sidebar buttons" = "サイドバーのボタンをLiquid Glassで表示";
+"The same glass on back, forward, reload, Library, the row of spaces and +." = "戻る、進む、再読み込み、ライブラリ、+のボタンと、スペースのアイコンの並びも、同じようにガラス風に表示します。";
 "Tinted" = "色合い調整";
 "Clear glass" = "クリア";
 "Glass on active items only" = "選択中の項目だけをガラス風にする";
@@ -789,6 +791,8 @@
 "Site searches, like YouTube’s, take the site’s color." = "YouTubeなどのサイト内検索で、サイトの色を使います。";
 "Past searches in site search" = "サイト内検索に過去の検索を表示";
 "List what you searched for on the site before." = "そのサイトで以前に検索した言葉を表示します。";
+"Dialogs in the space’s color" = "ダイアログをスペースの色にする";
+"Dialogs and permission cards take your space’s color." = "ダイアログと、許可を求めるカードがスペースの色になります。";
 "Liquid Glass command bar" = "コマンドバーをLiquid Glassで表示";
 "The command bar is drawn in Liquid Glass. macOS 26 or later." = "コマンドバーがガラス風になります。macOS 26以降。";
 "Recent tabs" = "最近使ったタブ";
@@ -798,6 +802,14 @@
 "Results listed as you type." = "入力中に表示する候補の数です。";
 "Only this space’s tabs" = "このスペースのタブだけ";
 "Find open tabs in this space only." = "このスペースで開いているタブだけを探します。";
+"Excluded sites" = "候補から除外するサイト";
+"Hide sites from command bar suggestions without removing history." = "履歴を残したまま、サイトをコマンドバーの候補に表示しないようにします。";
+"Manage…" = "管理…";
+"Sites and their subdomains stay in your history and can still be opened." = "除外したサイトとそのサブドメインも履歴に残り、これまでどおり開けます。";
+"Domain or URL" = "ドメインまたはURL";
+"No excluded sites." = "除外したサイトはありません。";
+"Enter a valid website domain." = "ウェブサイトの有効なドメインを入力してください。";
+"This site is already excluded." = "このサイトはすでに除外されています。";
 "Quick Actions" = "クイックアクション";
 "Edit…" = "編集…";
 "Aliases that open URLs or run JavaScript from the command bar." = "コマンドバーにエイリアスを入力すると、URLを開いたりJavaScriptを実行したりできます。";
@@ -891,6 +903,7 @@
 "Drag it past the left or right edge. Click the strip to bring it back." = "画面の左端か右端の外へドラッグすると、細い帯を残して隠れます。帯をクリックすると元に戻ります。";
 "Enable Picture in Picture when you leave a video tab" = "動画のタブを離れたらピクチャインピクチャを有効にする";
 "Also when you switch to another space" = "別のスペースに切り替えたときも有効にする";
+"Also when you minimize the window" = "ウインドウをしまったときも有効にする";
 
 /* Settings ▸ Tabs & Links: websites that open links, and sites installed as apps */
 "Sites you let open email and other links, instead of an app on your Mac." = "Macのアプリの代わりに、メールなどのリンクを開くことを許可したサイトです。";
@@ -1548,7 +1561,7 @@
 "Copy the Cra version" = "Craのバージョンをコピー";
 "Updates" = "アップデート";
 "Automatically update Cra" = "Craを自動的にアップデート";
-"Download updates in the background and install them on restart." = "アップデートをバックグラウンドでダウンロードし、Craの再起動時にインストールします。";
+"Download updates in the background and restart Cra while you’re away." = "アップデートをバックグラウンドでダウンロードし、Macを使っていない間にCraを再起動します。";
 "Development builds don’t update." = "開発用ビルドはアップデートできません。";
 "Not checked yet." = "まだ確認していません。";
 "Last checked %@." = "%@に確認しました。";
@@ -1614,7 +1627,7 @@
 "Tabs playing sound, recording or holding text you typed stay in memory." = "音が出ているタブ、録音や録画をしているタブ、入力した文字が残っているタブは、メモリに残ります。";
 "Power" = "電源";
 "Power saving mode" = "省電力モード";
-"Windows drop their shadow to save power, like Arc’s Battery Saver." = "ウインドウの影をなくして消費電力を抑えます。Arcのバッテリーセーバーと同じような機能です。";
+"Windows are drawn flat, without blur, to save power." = "ウインドウの透過とぼかしをなくして消費電力を抑えます。";
 "At 20%% battery" = "バッテリー残量20%%以下";
 "On battery" = "バッテリー使用中";
 
@@ -1797,8 +1810,8 @@
 "CleanBrowsing (Family Filter)" = "CleanBrowsing（ファミリーフィルター）";
 "DNS4EU (Protective)" = "DNS4EU（保護）";
 
-/* Settings ▸ Privacy: passkeys, translation and data */
-"Passkeys" = "パスキー";
+/* Settings ▸ Privacy: passkeys, verification codes, translation and data */
+"Passkeys and verification codes" = "パスキーと確認コード";
 "Passkeys saved on this Mac" = "このMacに保存されたパスキー";
 "Allow Cra to Use Passkeys…" = "Craにパスキーの使用を許可…";
 "Open System Settings" = "システム設定を開く";
@@ -1807,6 +1820,8 @@
 "Let websites use the passkeys saved on this Mac." = "このMacに保存されたパスキーを、ウェブサイトで使えるようにします。";
 "Websites can use the passkeys saved on this Mac." = "このMacに保存されたパスキーを、ウェブサイトで使えます。";
 "Allow Cra in Privacy & Security ▸ Passkeys Access for Web Browsers." = "“プライバシーとセキュリティ” ▸ “ウェブブラウザのパスキーへのアクセス”で、Craを許可してください。";
+"Show the verification code bar" = "確認コードのバーを表示";
+"Offers to fill a code when you click into a code field." = "確認コードの入力欄をクリックしたときに、自動入力を提案します。";
 "Translation" = "翻訳";
 "Translate with Google" = "Googleで翻訳";
 "Faster, but sends the page’s text to Google." = "翻訳が速くなりますが、ページの文章がGoogleに送信されます。";
@@ -2013,6 +2028,30 @@
 "Show the side panel’s name above its page" = "サイドパネルの名前をページの上に表示";
 "The side panel’s name sits above its page, as in Dia." = "Diaのように、サイドパネルのページの上に名前を表示します。";
 
+/* Settings ▸ Extensions: an unpacked extension that reloads when its files change. "Watching %@" names its folder */
+"Auto-reload" = "自動再読み込み";
+"Auto-reload %@" = "“%@”の自動再読み込み";
+"Reload automatically when source files change" = "ソースファイルが変更されたら自動的に再読み込み";
+"Watching %@" = "“%@”の変更を監視中";
+"Watching for changes" = "変更を監視中";
+"Reloading…" = "再読み込み中…";
+"Reloaded" = "再読み込みしました";
+/* %@ is why it didn't reload: one of the texts below, or what macOS or Chromium says */
+"Kept the last version: %@" = "以前のバージョンを使用中: %@";
+"This engine version does not support live unpacked reloads." = "このバージョンのエンジンは、パッケージ化されていない拡張機能の自動再読み込みに対応していません。";
+"Could not watch this folder. Check folder access and try again." = "このフォルダーの変更を監視できませんでした。フォルダーのアクセス権を確認してから、もう一度試してください。";
+"The extension was removed." = "拡張機能が削除されました。";
+"The source folder is no longer available." = "ソースフォルダーが見つからなくなりました。";
+"manifest.json is missing." = "manifest.jsonがありません。";
+"manifest.json is not valid JSON." = "manifest.jsonが正しいJSON形式ではありません。";
+"manifest_version must be 2 or 3." = "manifest_versionには2または3を指定してください。";
+"manifest.json has no name." = "manifest.jsonに名前（name）がありません。";
+"manifest.json has no version." = "manifest.jsonにバージョン（version）がありません。";
+"Symlink “%@” points outside the extension folder." = "シンボリックリンク“%@”が拡張機能のフォルダーの外を指しています。";
+"Symlink “%@” forms a folder loop." = "シンボリックリンク“%@”でフォルダーの参照が循環しています。";
+"The extension folder has too many files to copy safely." = "拡張機能のフォルダー内のファイルが多すぎるため、コピーできません。";
+"The extension folder is too large to copy safely." = "拡張機能のフォルダーのサイズが大きすぎるため、コピーできません。";
+
 /* Adding an extension, and extensions in the command bar */
 "Add the “%@” extension to Cra?" = "拡張機能“%@”をCraに追加しますか?";
 "This extension requires no special permissions." = "この拡張機能に特別な権限は必要ありません。";
@@ -2037,6 +2076,32 @@
 "This plugin can load pages from these sites signed in as you, with the profile of the Space its folder is in, and can send what it reads to any of them:\n\n%@\n\nOnly add plugins from people you trust." = "このプラグインは、フォルダーがあるスペースのプロファイルを使い、あなたがログインした状態で次のサイトのページを読み込めます。また、読み取った内容をこれらのサイトに送信できます。\n\n%@\n\n信頼できる人が作ったプラグインだけを追加してください。";
 "Add “%@”?" = "“%@”を追加しますか?";
 "Add Plugin" = "プラグインを追加";
+"Update “%@” to %@?" = "“%@”をバージョン%@にアップデートしますか?";
+"Its folders and settings stay." = "フォルダーと設定はそのまま残ります。";
+"This version can also load pages from these sites signed in as you, with the profile of the Space its folders are in, and can send what it reads to any of them:\n\n%@\n\nIts folders and settings stay. Only update plugins from people you trust." = "このバージョンは、フォルダーがあるスペースのプロファイルを使い、あなたがログインした状態で次のサイトのページも読み込めます。また、読み取った内容をこれらのサイトに送信できます。\n\n%@\n\nフォルダーと設定はそのまま残ります。信頼できる人が作ったプラグインだけをアップデートしてください。";
+"Update Plugin" = "プラグインをアップデート";
+"Can’t update “%@”" = "“%@”をアップデートできません";
+"“%@” comes with Cra and can’t be replaced." = "“%@”はCraに内蔵されているため、置き換えられません。";
+"Version %@ of “%@” is already installed." = "“%2$@”のバージョン%1$@は、すでにインストールされています。";
+"Version %@ of “%@” is already installed, which is newer. To use version %@ instead, remove the plugin, then add this version." = "“%2$@”の新しいバージョン%1$@が、すでにインストールされています。代わりにバージョン%3$@を使うには、プラグインを削除してから、このバージョンを追加してください。";
+"Cra can’t tell whether version %@ of “%@” is newer than the installed %@. To use it anyway, remove the plugin, then add this version." = "“%2$@”のバージョン%1$@が、インストール済みのバージョン%3$@より新しいかどうかを判断できません。それでも使うには、プラグインを削除してから、このバージョンを追加してください。";
+"Version %@ sets up its folders differently, so your current “%@” folders wouldn’t work with it. To use it, delete those folders, remove the plugin, add version %@, and create the folders again." = "バージョン%1$@はフォルダーの設定方法が異なるため、“%2$@”の既存のフォルダーをそのまま使うことはできません。このバージョンを使うには、既存のフォルダーとプラグインを削除し、バージョン%3$@を追加してから、フォルダーを作成し直してください。";
+"Version %@ can’t use one or more current “%@” folders because their setup address is missing or invalid. Fix or delete those folders, then add the plugin again." = "“%2$@”の既存のフォルダーの中に、アドレスが設定されていないか正しくないため、バージョン%1$@では使えないものがあります。そのフォルダーを修正または削除してから、もう一度プラグインを追加してください。";
+"One or more current plugin folders have a missing or invalid setup address. Fix or delete those folders, then add the plugin again." = "プラグインの既存のフォルダーの中に、アドレスが設定されていないか、正しくないものがあります。そのフォルダーを修正または削除してから、もう一度プラグインを追加してください。";
+"A plugin update is already in progress. Wait for it to finish, then try again." = "プラグインのアップデートがすでに進行中です。完了してから、もう一度試してください。";
+"This plugin can no longer be updated. Add the plugin again." = "このプラグインをアップデートできなくなりました。もう一度プラグインを追加してください。";
+"Only installed user plugins can be updated." = "アップデートできるのは、インストールしたプラグインだけです。";
+"The plugin or one of its folders changed after confirmation. Add the plugin again." = "確認した後に、プラグインまたはそのフォルダーが変更されました。もう一度プラグインを追加してください。";
+"The updated plugin couldn’t be loaded." = "アップデートしたプラグインを読み込めませんでした。";
+"The plugin update can’t access the current folders." = "プラグインのアップデート中に、既存のフォルダーにアクセスできませんでした。";
+"The plugin update couldn’t save its folders." = "プラグインのアップデート中に、フォルダーの情報を保存できませんでした。";
+"The plugin update couldn’t restore its folders." = "フォルダーの情報を、プラグインのアップデート前の状態に復元できませんでした。";
+"The old plugin couldn’t be loaded during recovery." = "復元中に、以前のバージョンのプラグインを読み込めませんでした。";
+"The pending plugin update has invalid recovery information." = "完了していないプラグインのアップデートがありますが、復元用の情報が正しくありません。";
+"The update failed (%@), and its recovery information could not be removed (%@). Recovery information remains at %@." = "アップデートできませんでした: %@\n復元用の情報も削除できませんでした: %@\n復元用の情報は“%@”に残っています。";
+"The update failed (%@), and the old plugin could not be restored (%@). Recovery information remains at %@." = "アップデートできませんでした: %@\n以前のバージョンのプラグインも復元できませんでした: %@\n復元用の情報は“%@”に残っています。";
+"The update failed (%@), and the old plugin could not be restored (%@). The backup remains at %@." = "アップデートできませんでした: %@\n以前のバージョンのプラグインも復元できませんでした: %@\nバックアップは“%@”に残っています。";
+"The old plugin could not be restored (%@). The backup remains at %@." = "以前のバージョンのプラグインを復元できませんでした: %@\nバックアップは“%@”に残っています。";
 "The plugin will move to the Trash. Its existing folders and tabs will stay in the sidebar." = "プラグインをゴミ箱に移動します。既存のフォルダーとタブはサイドバーに残ります。";
 "Remove Plugin" = "プラグインを削除";
 "Create folders from the sidebar’s Live Folders menu. Disabling or removing a plugin keeps its existing folders and tabs." = "フォルダーはサイドバーの“ライブフォルダー”メニューから作成します。プラグインをオフにしても削除しても、既存のフォルダーとタブは残ります。";
@@ -2437,10 +2502,9 @@
 "Apple Intelligence, loading" = "Apple Intelligence、読み込み中";
 "Drop a PNG or SVG here" = "PNGまたはSVGをここにドロップ";
 "Choose Another…" = "ほかの画像を選択…";
-"Tint with theme" = "テーマの色を付ける";
 "That file isn't a picture Cra can read." = "このファイルは、Craで読み込める画像ではありません。";
 "Drawn in the theme's colour, as the symbols are." = "記号と同じように、テーマの色で表示します。";
-"Shown in full colour when the space is open, faded when it isn't." = "スペースを開いているときは元の色で、開いていないときは薄く表示します。";
+"Shown in full colour when the space is open, in the theme's colour when it isn't." = "スペースを開いているときは元の色で、開いていないときはテーマの色で表示します。";
 "Choose a PNG or SVG for this space's icon" = "このスペースのアイコンに使うPNGまたはSVGを選択してください";
 "Choose" = "選択";
 
@@ -2623,6 +2687,7 @@
 "Clear Cache" = "キャッシュを消去";
 "Clear Site Data" = "サイトデータを消去";
 "All Site Settings" = "サイトの設定をすべて表示";
+"Never Suggest" = "候補に表示しない";
 "New Boost…" = "新規Boost…";
 "Manage Boosts…" = "Boostを管理…";
 "Secure" = "保護された接続";
@@ -2739,6 +2804,8 @@
 "NOT FOUND" = "見つかりません";
 "%@/%@" = "%@/%@";
 "To exit full screen, press ⎋." = "フルスクリーンを解除するには、⎋を押してください。";
+"again to exit fullscreen" = "をもう一度押すとフルスクリーンを解除";
+"again to %@" = "をもう一度押すと“%@”を実行";
 "Your cursor is hidden. Press 'esc' to show cursor." = "ポインターが非表示になっています。表示するには、escキーを押してください。";
 
 /* The page's menu */
@@ -3395,6 +3462,8 @@
 "Send Tabs to Your Mac" = "タブをMacに送る";
 "Tabs you leave go to Today on your Mac" = "離れたタブをMacの“今日”に追加します";
 "Auto-Open Keyboard" = "起動時にキーボードを表示";
+"Favorites in Tab Switcher" = "タブ一覧にお気に入りを表示";
+"Your favorite sites above your tabs" = "お気に入りのサイトをタブの上に並べます";
 "Light-only sites turn dark in Dark Mode" = "明るいサイトも暗く表示します";
 "Duo Layout" = "Duoのレイアウト";
 "Buttons beside the camera, or a bar at the bottom" = "ボタンをカメラの横か画面下部に表示";
@@ -3504,6 +3573,9 @@
 "Today in %@" = "%@の“今日”";
 "Today tab group" = "今日のタブ";
 "Incognito tab" = "シークレットタブ";
+"Locked tab" = "ロックされたタブ";
+"Locked" = "ロック中";
+"This space is locked" = "このスペースはロックされています";
 "New tab" = "新規タブ";
 "Show Bottom Bar" = "下部のバーを表示";
 "Downloaded %@" = "“%@”をダウンロードしました";
@@ -3691,6 +3763,7 @@
 /* iPhone: what iOS shows when Cra asks for access */
 "Cra opens the camera when a page asks you to take a photo or video, such as for an upload." = "アップロードなどのために、ページから写真やビデオの撮影を求められたときに、カメラを使用します。";
 "Cra listens when you search by voice." = "声で検索するときに、音声を聞き取ります。";
+"Cra opens the spaces you locked on your Mac with Face ID." = "Macでロックしたスペースを開くときに、Face IDを使用します。";
 "Cra saves the pictures you choose to save from a page to your photos." = "ページで保存を選んだ画像を、写真ライブラリに保存します。";
 "Cra turns what you say into a search, on this device." = "話した内容を、このデバイス上で検索語に変換します。";
 

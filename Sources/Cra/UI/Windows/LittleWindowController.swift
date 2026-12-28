@@ -169,21 +169,58 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     var browser: CraBrowser?
     /// The window's notification observers, removed when it goes.
     let observers = ObserverBag()
-    /// The page's view this window hid as Cra hid, shown again as Cra unhides (#1912).
+    /// The page's view this window hid as Cra hid or displays slept, shown again once both clear (#1912).
     private weak var pageHiddenWithApp: NSView?
+    private var appHiddenForPage = NSApp?.isHidden == true
+    private var displaysAsleepForPage = DisplaySleepMonitor.shared.isAsleep
+    private var pulsedPopupHidden = false
+    var pageHealthGeneration = 0
 
-    /// Hides the page's view as Cra hides, so it stops drawing and its document is hidden, and shows it again as Cra
-    /// unhides; a view something else hid in between stays as it is (AppHiddenPages, #1912).
+    var isPageHiddenForAppOrSleep: Bool {
+        AppHiddenPages.viewHidden(appHidden: appHiddenForPage, displaysAsleep: displaysAsleepForPage, inOwnSpace: false)
+    }
+
+    /// Hides the page's view while Cra is hidden or every online display sleeps, so it stops drawing and its document is
+    /// hidden, and shows it again once both clear; a view something else hid in between stays as it is (AppHiddenPages, #1912).
     private func appHiddenChanged(_ hidden: Bool) {
-        if hidden {
-            guard let v = browser?.containerView, !v.isHidden,
-                  AppHiddenPages.viewHidden(appHidden: true, inOwnSpace: false) else { return }
-            v.isHidden = true
+        guard hidden != appHiddenForPage else { return }
+        appHiddenForPage = hidden
+        syncPageVisibility()
+    }
+
+    private func displaySleepChanged(_ asleep: Bool) {
+        guard asleep != displaysAsleepForPage else { return }
+        displaysAsleepForPage = asleep
+        syncPageVisibility()
+    }
+
+    func syncPageVisibility() {
+        if isPageHiddenForAppOrSleep {
+            pageHealthGeneration &+= 1
+            pageCheck?.cancel()
+            pageCheck = nil
+            guard let v = browser?.containerView, !v.isHidden else { return }
+            HiddenPageFocusMemory.shared.hidePageView(v)
             pageHiddenWithApp = v
         } else if let v = pageHiddenWithApp {
             pageHiddenWithApp = nil
-            if v === browser?.containerView { v.isHidden = false }
+            pulsedPopupHidden = false
+            if v === browser?.containerView {
+                HiddenPageFocusMemory.shared.showPageView(v)
+                if window?.isVisible == true, !isCard, !isParked, !closingPeek {
+                    checkPageDraws("after page shown again")
+                }
+            }
         }
+    }
+
+    /// One-shot pulse so Chromium registers hidden on popups created by `window.open` while displays sleep or Cra hides.
+    func pulsePopupHiddenIfNeeded() {
+        guard isPageHiddenForAppOrSleep, isPopupHost, !pulsedPopupHidden,
+              let v = browser?.containerView, v.isHidden,
+              EmbeddedPages.webContentsView(in: v) != nil else { return }
+        pulsedPopupHidden = true
+        HiddenPageFocusMemory.shared.pulseHiddenView(v)
     }
     var handoff: AgentHandoffSession?
     private(set) var isHandoff = false
@@ -200,6 +237,8 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     /// What the page asked for and nobody answered yet, the first one's card up while the page is in sight (#371).
     var permissionRequests: [PermissionRequest] = []
     var favicon: NSImage?
+    /// The address of the page's visit in Cra's history, until the page sends the window on (HistoryVisits, #2928).
+    var savedVisit: String?
     var promoted = false
     /// The Peek goes because it expands into a tab: the page bounces in its card as it lands (#1827).
     var expandsIntoTab = false
@@ -548,6 +587,11 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
                 MainActor.assumeIsolated { self?.appHiddenChanged(hidden) }
             }
         }
+        // Displays asleep: stop drawing even on macOS 27+ where Chromium's occlusion checker is shut off.
+        observers.observe(DisplaySleepMonitor.didChangeNotification, object: DisplaySleepMonitor.shared, queue: nil) { [weak self] _ in
+            MainActor.assumeIsolated { self?.displaySleepChanged(DisplaySleepMonitor.shared.isAsleep) }
+        }
+        displaysAsleepForPage = DisplaySleepMonitor.shared.isAsleep
         commandBar.onNoticeSettings = { [weak self] in self?.app.showSettingsWindow(on: SettingsPlace(.profiles)) }
         commandBar.onNoticeLearnMore = { [weak self] in self?.app.openInNormalWindow(MainWindowController.privacyPage) }
 
@@ -583,6 +627,8 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
             } else {
                 let sid = state.targetSpaceID
                 state.profileID = app.store.isIncognito(space: sid) ? nil : app.store.profile(app.store.space(sid)?.profileID)?.id
+                // Its space's default container, as the link gets when it opens in a tab (Discussion #1749).
+                if !isPeek { state.containerID = app.store.freshPageContainer(inSpace: sid) }
             }
             if !isPeek {
                 refreshTarget()
@@ -614,6 +660,13 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     required init?(coder: NSCoder) { fatalError() }
 
     func attach(_ b: CraBrowser) {
+        if let old = browser?.containerView, old !== b.containerView {
+            HiddenPageFocusMemory.shared.invalidate(pageRoot: old)
+        }
+        pageHealthGeneration &+= 1
+        pageCheck?.cancel()
+        pageCheck = nil
+        pulsedPopupHidden = false
         browser = b
         // Embedded hosting: the page's view lives inside the page area.
         // Chrome-style hosting delivers a window later (-browser:didCreateHostWindow:).
@@ -629,6 +682,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         }
         finder.pageChanged()
         if let w = b.hostWindow { attachHostWindow(w) }
+        syncPageVisibility()
         headerOverridesChanged()
     }
 
@@ -649,7 +703,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         w.isOpaque = false
         w.backgroundColor = .clear
         ChromiumChildFullscreen.attach(w)
-        w.contentView?.isHidden = false   // a background tab's page (MainWindowController hides it)
+        w.contentView?.isHidden = isPageHiddenForAppOrSleep   // a background tab's page (MainWindowController hides it)
         // CEF handed the page window over at its own small frame: shown during a Peek's open it
         // flashed as a black block in the corner.
         // A Peek waiting on its tab shows it when it is back (unparkPeek).
@@ -779,6 +833,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
             self?.browsersBehind.putBack(clickedIfKey: true)
             self?.browsersBehind = .none
+            self?.app.putWindowsBackInStrip()
         }
     }
 
@@ -967,7 +1022,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         notePlacedSize()
         for w in pageWindows {
             w.ignoresMouseEvents = false
-            w.contentView?.isHidden = false
+            w.contentView?.isHidden = isPageHiddenForAppOrSleep
         }
         // A bar still open (the page navigated on its own) goes back to the browser window's look.
         if commandBar.isOpen { commandBar.close() }

@@ -4,7 +4,7 @@ import Testing
 /// A live folder plugin removed right after it was turned off stayed in Settings: the folder wasn't read again.
 @MainActor
 @Suite struct OneAtATimeTests {
-    @Test func whoAsksAsTheWorkEndsHasItDone() async {
+    @Test(.bug("https://github.com/crabrowser/cra/issues/2933")) func whoAsksAsTheWorkEndsHasItDone() async {
         let one = OneAtATime()
         var done = 0
         var late: Task<Void, Never>?
