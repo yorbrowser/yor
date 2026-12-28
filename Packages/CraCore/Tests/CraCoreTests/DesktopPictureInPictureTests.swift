@@ -228,14 +228,28 @@ struct DesktopPictureInPictureTests {
             }
         }
         let away = try #require(PictureInPictureTuck(dropping: CGRect(x: 1500, y: 300, width: 400, height: 225), start: held, pointer: nil, displays: [main]))
-        for x in [1636.0, 1620, 1600, 1300, 900, -200] {
-            let at = CGRect(x: x, y: 500, width: 400, height: 225)
-            let end = switch away.dropped(at: at, pointer: nil, displays: [main]) {
+        func ended(_ end: PictureInPictureTuck.Outcome) -> String {
+            switch end {
             case .tucked(let t): "PictureTuck::End::kTucked, \(tuck(t))"
             case .back(let home): "PictureTuck::End::kBack, (PictureTuck{true, Box\(up(away.frame)), Box\(up(home))})"
             case .free: "PictureTuck::End::kFree, \(tuck(away))"
             }
-            text += "PULLED(\(tuck(away)), (Box\(up(at))), \(end))\n"
+        }
+        for x in [1636.0, 1620, 1600, 1300, 900, -200] {
+            let at = CGRect(x: x, y: 500, width: 400, height: 225)
+            text += "PULLED(\(tuck(away)), (Box\(up(at))), \(ended(away.dropped(at: at, pointer: nil, displays: [main]))))\n"
+        }
+        // The video changes size while its strip is dragged, and while it is tucked away (#534).
+        for size in [CGSize(width: 480, height: 270), CGSize(width: 300, height: 300), CGSize(width: 400, height: 170)] {
+            for x in [1630.0, 1600] {
+                let at = CGRect(x: x, y: 500, width: size.width, height: size.height)
+                text += "PULLED(\(tuck(away)), (Box\(up(at))), \(ended(away.dropped(at: at, pointer: nil, displays: [main]))))\n"
+            }
+        }
+        let right = PictureInPictureLayout.Display(id: "3", frame: CGRect(x: 1728, y: 0, width: 1200, height: 1117), visible: CGRect(x: 1728, y: 0, width: 1200, height: 1117))
+        for size in [CGSize(width: 1920, height: 1080), CGSize(width: 640, height: 640), CGSize(width: 1080, height: 1920), CGSize(width: 2560, height: 1080), CGSize(width: 32, height: 18)] {
+            text += "RESIZED(1, \(tuck(away)), \(size.width), \(size.height), \(ended(away.resized(to: size, displays: [main]))))\n"
+            text += "RESIZED(3, \(tuck(away)), \(size.width), \(size.height), \(ended(away.resized(to: size, displays: [main, right]))))\n"
         }
         let file = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appending(path: "desktop/tests/picture_samples.inc")

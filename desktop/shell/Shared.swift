@@ -44,6 +44,9 @@ final class Shared {
     @ObservationIgnored var soundTurns = 0
     /// Tabs put to sleep (Shell+Sleep.swift), how short of memory the computer is, and what each profile's Chrome was told.
     @ObservationIgnored var sleep = DesktopTabSleep()
+    /// Which containers have had no page open, and since when; whether the engine has yet to say it (Shell+Containers.swift).
+    @ObservationIgnored var containerRest = ContainerRest()
+    @ObservationIgnored var asksContainers = false
     @ObservationIgnored var pressure = PerfSystemSample.Pressure.normal
     @ObservationIgnored var reclaims = 0
     /// What agents drive (Shell+Agents.swift): the app as their server knows it, the tab whose page opened each page, each page's

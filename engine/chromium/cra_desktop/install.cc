@@ -364,6 +364,7 @@ void Install() {
   };
   g_navigation_throttles = [](content::NavigationThrottleRegistry& registry) {
     AddListsThrottle(registry);
+    AddWakingThrottle(registry);
     if (!CraView::TabAnywhere(registry.GetNavigationHandle().GetWebContents()).empty()) {
       registry.AddThrottle(std::make_unique<LinkThrottle>(registry));
     } else {
