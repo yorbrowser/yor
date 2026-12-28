@@ -94,6 +94,10 @@ struct DesktopPlayerTests {
         #expect(player.entry(song)?.call == nil)
         player.navigated(song, audible: true)
         #expect(player.entries.count == 1)
+        // #2878: in the quiet between two songs the page's session plays on.
+        player.navigated(song, audible: false)
+        #expect(player.entries.count == 1)
+        _ = player.session(song, .suspended, controllable: true)
         player.navigated(song, audible: false)
         #expect(player.entries.isEmpty)
         _ = player.session(song, .active, controllable: true)

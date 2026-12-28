@@ -151,9 +151,10 @@ public struct DesktopPlayer: Equatable, Sendable {
         settle()
     }
 
-    /// A quiet page that goes elsewhere leaves the player; a playlist moving on keeps its card.
+    /// A quiet page that goes elsewhere leaves the player; a playlist moving on keeps its card, in the quiet between two songs
+    /// too (PlayerCardSession.keepsCard, #2878).
     public mutating func navigated(_ id: UUID, audible: Bool) {
-        if !audible, entry(id) != nil { remove(id) }
+        if !sessions[id, default: .init()].keepsCard(atNewAddressWhileAudible: audible), entry(id) != nil { remove(id) }
     }
 
     /// The page is no more.

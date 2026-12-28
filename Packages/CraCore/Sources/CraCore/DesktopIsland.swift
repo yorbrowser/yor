@@ -10,17 +10,10 @@ public enum DesktopIsland {
     /// A read within this of where the clock had it is no news.
     static let drift = 0.75
 
-    /// Skips by `by`, or goes to `to`, in the element NowPlayingMedia.choose picks; "none" without one.
+    /// Skips by `by`, or goes to `to`, inside the song NowPlayingMedia.song finds (#2878); "none" without an element.
     public static func seek(by: Double, to: Double?) -> String? {
         guard by.isFinite, to?.isFinite ?? true else { return nil }
-        return """
-        ((by, to) => {
-          const list = [...document.querySelectorAll('video,audio')], m = list[\(NowPlayingMedia.choose)(list)];
-          if (!m) return 'none';
-          m.currentTime = Math.max(0, Math.min(isFinite(m.duration) ? m.duration : Infinity, to ?? m.currentTime + by));
-          return 'seeked';
-        })(\(by), \(to.map { "\($0)" } ?? "null"))
-        """
+        return NowPlayingMedia.seekScript(by: by, to: to)
     }
 
     public struct Button: Encodable, Equatable, Sendable {

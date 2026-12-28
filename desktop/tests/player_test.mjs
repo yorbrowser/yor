@@ -18,7 +18,14 @@ Object.assign(pages, {
   "/song": `<title>Song</title><h1>Song</h1><audio src=/tone.wav loop autoplay></audio><script>
     let went = 0; const audio = document.querySelector("audio");
     navigator.mediaSession.setActionHandler("nexttrack", () => { document.title = "Next " + ++went; });</script>`,
-  "/aria": `<title>Tab</title><h1>Aria</h1><audio src=/tone.wav loop autoplay></audio><script>
+  // `join`: from there on it is a second song in the same element, as YouTube Music joins them, whose slider alone says where it is.
+  // Its sound is in the page: the server gives no part of a file, without which a page can't move in it.
+  "/aria": `<title>Tab</title><h1>Aria</h1><audio src="data:audio/wav;base64,${tone().toString("base64")}" loop autoplay></audio><ytmusic-player-bar></ytmusic-player-bar><script>
+    function join(at, from) {
+      const audio = document.querySelector("audio"), bar = document.createElement("i");
+      const tell = () => { bar.setAttribute("aria-valuenow", Math.floor(audio.currentTime - from)); bar.setAttribute("aria-valuemax", 5); };
+      bar.id = "progress-bar"; document.querySelector("ytmusic-player-bar").append(bar); audio.currentTime = at; tell(); setInterval(tell, 100);
+    }
     navigator.mediaSession.metadata = new MediaMetadata({ title: "Aria", artist: "Someone", artwork: [{ src: "/cover.svg", sizes: "128x128", type: "image/svg+xml" }] });</script>`,
   "/cover.svg": { type: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><rect width="128" height="128" fill="#c03"/><rect x="64" width="64" height="128" fill="#07c"/></svg>` },
   "/call": `<title>Call</title><h1>Call</h1><script>
@@ -114,8 +121,21 @@ test("player_test", async () => {
   await sleep(300);
   picture("island open");
   await aria.eval("document.querySelector('audio').currentTime = 5");
+  await until("five seconds in", async () => (await aria.eval("document.querySelector('audio').currentTime")) >= 5);
   await ui.eval(`document.querySelector(".island .full .previous").click()`);
   await until("back 15 seconds is its start", async () => (await aria.eval("document.querySelector('audio').currentTime")) < 3);
+  // #2878: a song joined to the last one, from 0:05 of the element to its end.
+  await aria.eval("join(7, 5)");
+  await ui.eval(`document.querySelector(".island .full .previous").click()`);
+  await until("back to the joined song's own start", async () => (await aria.eval("document.querySelector('audio').currentTime")) >= 4.9);
+  let times;
+  await until("whose own time and length it has", async () => {
+    // The pointer is where the machine's own is again once something moves under it.
+    await point(true);
+    times = await ui.eval(`document.querySelector(".player.open .times")?.textContent`);
+    const [, at, left] = /^0:(\d\d)-0:(\d\d)$/.exec(times ?? "") ?? [];
+    return Number(at) + Number(left) <= 5;
+  }).catch((e) => { throw new Error(`${e.message}: ${times}`); });
   await ui.eval(`document.querySelector(".island .full .shut").click()`);
   await until("closed", async () => !(await cards()).length);
   await setting("Player with artwork", "nowPlayingStyle");
