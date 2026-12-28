@@ -28,7 +28,12 @@ export function blursPage(on: () => boolean, corner: () => number, send: (c: Com
     tell();
     const sized = globalThis.ResizeObserver && new ResizeObserver(tell);
     sized?.observe(node);
+    // A panel that only moves has the size it had: the site controls go across the window as Developer Mode is turned off in them.
+    const moved = new MutationObserver(tell);
+    moved.observe(node, { attributes: true, attributeFilter: ["style", "class"] });
+    // It opens a little smaller than it is.
+    node.addEventListener("introend", tell);
     addEventListener("resize", tell);
-    return () => { sized?.disconnect(); removeEventListener("resize", tell); panels.delete(key); say(); };
+    return () => { sized?.disconnect(); moved.disconnect(); node.removeEventListener("introend", tell); removeEventListener("resize", tell); panels.delete(key); say(); };
   };
 }

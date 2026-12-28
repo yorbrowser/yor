@@ -179,6 +179,17 @@ describe("the Site Control Center is a glass [SiteControlCenterView, its popover
     expect(show(SiteControls, from)).toEqual([]);
     expect(box().classList.contains("glass")).toBe(false);
   });
+  it("its blur goes where it goes, and is as big as it once it is open", async () => {
+    const sent = show(SiteControls, { controls, sidebar: false, width: 0, at: [30, 10, 20, 20], blurs: true }), last = () => sent.at(-1);
+    const placed = (x: number, y: number, width: number, height: number) => { box().getBoundingClientRect = () => ({ x, y, width, height }) as DOMRect; };
+    placed(8, 38, 236, 338);
+    box().dispatchEvent(new CustomEvent("introend"));
+    expect(last()).toMatchObject({ do: "glassPanels", at: [[8, 38, 236, 338]] });
+    // Developer Mode turned off in it: the button it hangs from is at the other end of the window.
+    placed(780, 38, 236, 338);
+    box().style.left = "780px";
+    await vi.waitFor(() => expect(last()).toMatchObject({ do: "glassPanels", at: [[780, 38, 236, 338]] }));
+  });
   it("its glyphs are cut out of their circles [NSImage.circle(_:fill:cutting:)]", () => {
     show(SiteControls, { controls: { ...controls, tiles: [{ id: "x", name: "X", pinned: true }], boosts: [{ id: "b", name: "B", on: false }], settings: ["developerMode", "autoPictureInPicture", "darkWebsite", "contentBlocker"].map((id) => ({ id, title: id, detail: "", on: true })) }, sidebar: true, width: 300 });
     const discs = [...document.querySelectorAll("svg.disc")];

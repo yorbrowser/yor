@@ -23,6 +23,35 @@ test("developer_test", async () => {
   await real("tap Escape");
   await until("closed", () => ui.eval(`!document.querySelector("[role=dialog][aria-label=Extensions]")`));
 
+  // Its switch hangs from the bar's left, and from the other end of the window once it is off. This screen has no graphics card to
+  // blur the page with, so the window is told it has; its engine draws the blur all the same.
+  await ui.eval(`(() => { const send = craEngine.send; craEngine.send = (json) => { const c = JSON.parse(json); if (c.do === "glassPanels") globalThis.blurred = c.at; send.call(craEngine, json); }; craEngine.onWindow(JSON.stringify({ active: true, maximized: false, hovered: "", pressed: "", blurs: true })); })()`);
+  const card = () => ui.eval(`(() => { const r = document.querySelector(".popover")?.getBoundingClientRect(); return r && [r.x, r.y, r.width, r.height].map(Math.round); })()`);
+  const under = async () => { const [is, blur] = [await card(), await ui.eval("(globalThis.blurred ?? []).map((r) => r.map(Math.round))")]; if (!is || JSON.stringify([is]) !== JSON.stringify(blur)) throw new Error(`the card ${is}, its blur ${JSON.stringify(blur)}`); return true; };
+  await ui.eval(`craEngine.send(JSON.stringify({ do: "setSetting", title: "addressBarPlacement", url: "toolbar" }))`);
+  await real("tap Control_L+s");
+  await until("without the sidebar", () => ui.eval(`!document.querySelector("aside")`));
+  await sleep(400);
+  await real(`click ${await at("[data-bar-sites]")}`);
+  await until("the site controls open, as wide as they are", async () => (await card())?.[2] === 236);
+  const left = (await card())[0];
+  await until("their blur under all of them", under);
+  picture("site-controls");
+  const flip = (on) => ui.eval(`document.querySelector("[role=switch][aria-label^='Developer Mode']").click()`).then(() => until(`Developer Mode is ${on ? "on" : "off"}`, () => ui.eval(`!!document.querySelector("[role=switch][aria-label^='Developer Mode'][aria-checked=${on}]") && !!document.querySelector("[data-glyph=info]") === ${on}`)));
+  await flip(false);
+  await until("they go to the page's own button", async () => { const x = (await card())?.[0]; if (!(x > left + 300)) throw new Error(`${left}, now ${x}`); return true; });
+  await sleep(300);
+  picture("site-controls-moved");
+  await until("and their blur with them", under);
+  await flip(true);
+  await until("back, both", async () => (await card())[0] === left && under());
+  await real("tap Escape");
+  await until("closed, no blur is left", () => ui.eval(`!document.querySelector(".popover") && blurred.length === 0`));
+  await real("tap Control_L+s");
+  await ui.eval(`craEngine.send(JSON.stringify({ do: "setSetting", title: "addressBarPlacement", url: "sidebar" }))`);
+  await until("the sidebar again", () => ui.eval(`!!document.querySelector("aside")`));
+  await sleep(400);
+
   await real(`click ${await at('[data-bar] [aria-label="Address"]')}`);
   await until("a click edits the address", () => ui.eval(`document.activeElement?.matches("[data-bar] input")`));
   await real("tap End");
