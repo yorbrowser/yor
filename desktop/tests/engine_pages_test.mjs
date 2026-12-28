@@ -1,14 +1,16 @@
 // How the engine draws pages, with the Mac's own patches and the Mac's own pages for them: a fade shows as it starts (#2818), Dark websites
-// leaves no page flashing and keeps the look of an app whose mail scrolls (#2326), a Boost colours an emoji too, and Chromium's own
-// pages have Yor's mark. Every part is tried, and those that fail are said at the end; PART=<name> tries one.
+// leaves no page flashing and keeps the look of an app whose mail scrolls (#2326), a Boost colours an emoji too, Chromium's own
+// pages have Yor's mark, print preview is as large as its page, and what comes before a page's scripts leaves the network alone. Every part is tried, and those that fail are said at the end; PART=<name> tries one.
 import { readFileSync, writeFileSync } from "node:fs";
-import { go, out, page, pages, picture, real, site, sleep, start, target, test, until } from "./browser.mjs";
+import { go, out, page, pages, picture, real, settled, site, sleep, start, target, test, until } from "./browser.mjs";
 
 const file = (name) => ({ type: "text/html", body: readFileSync(new URL(`../../Tests/Fixtures/Pages/${name}.html`, import.meta.url), "utf8") });
 const serve = (name, query = "") => { pages[`/${name}${query}`] = file(name); return `/${name}${query}`; };
 // A font of one colour glyph, U+1F534 as a red square: the test's computer may have no emoji.
 const RED = "AAEAAAAMAIAAAwBAQ09MUgADACUAAALcAAAAGENQQUznABoqAAAC9AAAABJPUy8yRN5IrwAAAUgAAABgY21hcAAe6xsAAAGwAAAAUGdseWZGTav1AAACCAAAAE5oZWFkMatkKAAAAMwAAAA2aGhlYQduA4YAAAEEAAAAJGhtdHgD6AAAAAABqAAAAAhsb2NhABoANAAAAgAAAAAIbWF4cAAFAAYAAAEoAAAAIG5hbWXcCyN2AAACWAAAAFRwb3N0B+LU0gAAAqwAAAAwAAEAAAABAAD4PlJHXw889QADA+gAAAAA51YQFAAAAADnVhAUAAD/nAPoA4QAAAADAAIAAAAAAAAAAQAAA4T/nAAAA+gAAAAAA+gAAQAAAAAAAAAAAAAAAAAAAAEAAQAAAAMABAABAAAAAAACAAAAAAAAAAAAAAAAAAAAAAADA+gBkAAFAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAA/Pz8/AAD/////A4QAAAAAA4QAZAAAAAAAAAAAAAAAAAAAACAAAAPoAAAAAAAAAAAAAwAAAAMAAAAcAAMAAQAAABwAAwAKAAAANAAEABgAAAACAAIAAAAA//8AAP//AAEAAAAMAAAAAAAcAAAAAAAAAAEAAfU0AAH1NAAAAAEAAAANABoAJwABAAD/nAPoA4QAAwAAFREhEQPoZAPo/BgAAAEAAP+cA+gDhAADAAAVESERA+hkA+j8GAAAAQAA/5wD6AOEAAMAABURIRED6GQD6PwYAAAAAAAABAA2AAEAAAAAAAEAAwAAAAEAAAAAAAIABwADAAMAAQQJAAEABgAKAAMAAQQJAAIADgAQUmVkUmVndWxhcgBSAGUAZABSAGUAZwB1AGwAYQByAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAAAQIBAwNyZWQDaW5rAAAAAQAAAA4AAAAUAAEAAQAAAAEAAgAAAAAAAQABAAEAAAAOAAAaGub/AAA=";
 writeFileSync(`${out}/data/boosts.json`, JSON.stringify([{ id: "7B1E0D2C-6A43-4F0A-9E3B-60202D000603", host: "localhost", name: "TintEmoji", enabled: true, hue: 0.7, strength: 0.6, invert: false, contrast: 50, brightness: 50, saturation: 50, textScale: 1, textCase: "none", zapped: [], css: "", js: "" }]));
+
+writeFileSync(`${out}/data/settings.json`, JSON.stringify({ ...settled, personalBlockFilters: "127.0.0.1##+js(set-cookie, cra-ds, 1)" }));
 
 test("engine_pages_test", async () => {
   const ui = await start();
@@ -96,6 +98,24 @@ test("engine_pages_test", async () => {
         await sleep(300);
         picture(where);
       }
+    },
+    // A script of ours before the page's own may write a cookie, in its frames too: Chromium's network process goes on. And ours that no page sees
+    // run in a frame whose own scripts are off.
+    // promise: #2995
+    async documentStart() {
+      for (const name of ["cookie", "subframe", "noscript"]) pages[`/document-start-${name}.html`] = file(`document-start-${name}`);
+      pages["/start.html"] = file("document-start-cookie");
+      const tab = await open("/start.html"), worlds = [];
+      await until("the page and its frames ran", async () => { const said = await tab.eval("__summary()"); if (said.includes("pending")) throw new Error(said); return true; });
+      const cookies = await tab.eval("__summary()");
+      console.log(cookies);
+      need(/main=page:cookie sub=page:cookie/.test(cookies), "the filter's cookie is there before the scripts of the page and of its frame");
+      need(await tab.eval("__noscript()") === "page:off isolated:off", "a frame runs no scripts of its own");
+      tab.socket.addEventListener("message", ({ data }) => { const { method, params } = JSON.parse(data); if (method === "Runtime.executionContextCreated") worlds.push(params.context.auxData); });
+      const { frameTree } = await tab.send("Page.getFrameTree");
+      const quiet = frameTree.childFrames.find(({ frame }) => frame.url.includes("noscript")).frame.id;
+      await tab.send("Runtime.enable");
+      await until("but has ours", () => worlds.some((world) => world.frameId === quiet && world.type === "isolated"));
     },
     // The button for a side panel of Chrome's that the page's window hasn't.
     // promise: crash-new-tab-page-customize
