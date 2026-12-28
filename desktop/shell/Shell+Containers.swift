@@ -135,6 +135,22 @@ extension Shared {
         for folder in loadedContainers { settle(container: folder) }
     }
 
+    /// ExtensionStore.restEmptyContainers: the extensions of containers with no page open for a while stop, and start again before
+    /// the container's next page (ContainerRest, #3000). Only the engine knows every page: a Little Window's, an agent's.
+    func restEmptyContainers(now: Date) {
+        let folders = loadedContainers
+        guard !folders.isEmpty, !asksContainers, let text = try? String(decoding: JSONEncoder().encode(folders), as: UTF8.self) else { return }
+        asksContainers = true
+        tellEngine("containersLoaded", text: text, title: awaits { [weak self] told in
+            guard let self else { return }
+            asksContainers = false
+            guard let loaded = try? JSONDecoder().decode([String: Bool].self, from: Data(told.utf8)) else { return }
+            for folder in containerRest.due(loaded: loaded, now: now) {
+                tellEngine("restExtensions", title: awaits { _ in }, profile: folder)
+            }
+        })
+    }
+
     /// ExtensionStore.reconcileContainer.
     private func settle(container folder: String) {
         guard let holds = containerExtensionList.found[folder] else { return }

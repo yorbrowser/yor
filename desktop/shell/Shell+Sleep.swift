@@ -30,6 +30,7 @@ extension Shared {
 
     private func sleepPass() {
         guard sleep.passes(now: sleepNow) else { return }
+        restEmptyContainers(now: sleepNow)
         vote()
         for ids in heldPages().values {
             if store.settings.tabSleepTimerEnabled { sleep(.timer(store.settings.tabSleepAfter), in: ids) }

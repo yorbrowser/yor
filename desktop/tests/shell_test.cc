@@ -2701,6 +2701,7 @@ int main(int argc, char** argv) {
       Kept();
     } else if (mode == "sleep") {
       TabSleep();
+      ContainersRest();
       ExtensionTabs();
       DeletedInChromium();
     } else if (mode == "panels") {

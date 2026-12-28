@@ -1,5 +1,6 @@
 #include "cra_desktop/profile_extensions.h"
 
+#include <algorithm>
 #include <map>
 #include <memory>
 #include <optional>
@@ -17,6 +18,9 @@
 #include "base/one_shot_event.h"
 #include "base/scoped_observation.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/supports_user_data.h"
+#include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/cra_engine_hooks.h"
 #include "extensions/browser/crx_installer.h"
@@ -26,14 +30,26 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_observer.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "content/public/browser/cra_live_connection.h"
+#include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/navigation_throttle.h"
+#include "content/public/browser/navigation_throttle_registry.h"
+#include "content/public/browser/render_view_host.h"
+#include "content/public/browser/render_widget_host.h"
+#include "content/public/browser/render_widget_host_iterator.h"
 #include "content/public/browser/web_contents.h"
 #include "cra_desktop/blocking.h"
 #include "cra_desktop/extensions.h"
 #include "cra_desktop/page_orders.h"
 #include "cra_desktop/save_file.h"
 #include "cra_desktop/shell_library.h"
+#include "extensions/browser/api/storage/session_storage_manager.h"
 #include "extensions/browser/crx_file_info.h"
 #include "extensions/browser/disable_reason.h"
+#include "extensions/browser/extension_host.h"
 #include "extensions/browser/extension_registrar.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_system.h"
@@ -41,7 +57,9 @@
 #include "extensions/browser/install/crx_install_error.h"
 #include "extensions/browser/install_approval.h"
 #include "extensions/browser/management_policy.h"
+#include "extensions/browser/process_manager.h"
 #include "extensions/browser/uninstall_reason.h"
+#include "extensions/browser/view_type_utils.h"
 #include "extensions/browser/webstore_installer.h"
 #include "extensions/common/constants.h"
 #include "extensions/common/extension.h"
@@ -49,7 +67,9 @@
 #include "extensions/common/extension_set.h"
 #include "extensions/common/manifest.h"
 #include "extensions/common/manifest_constants.h"
+#include "extensions/common/manifest_handlers/background_info.h"
 #include "extensions/common/manifest_handlers/icons_handler.h"
+#include "extensions/common/mojom/view_type.mojom.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/image/image.h"
 
@@ -240,7 +260,8 @@ void List(const std::string& token, Profile* profile) {
     if (const std::string* description = one->manifest()->FindStringPath(extensions::manifest_keys::kDescription)) {
       row.Set("description", *description);
     }
-    row.Set("on", registry->enabled_extensions().Contains(one->id()));
+    // One at rest is on.
+    row.Set("on", registry->enabled_extensions().Contains(one->id()) || registry->terminated_extensions().Contains(one->id()));
     row.Set("store", one->from_webstore());
     if (extensions::Manifest::IsUnpackedLocation(one->location())) {
       row.Set("folder", one->path().AsUTF8Unsafe());
@@ -414,7 +435,153 @@ void InstallFolder(const std::string& token, base::WeakPtr<Profile> profile, con
   installer->Load(folder);
 }
 
+// --- Those of a container with no page open (#3000) ---
+
+constexpr char kRestKey[] = "cra_desktop_extensions_rest";
+// How long a page waits for extensions that come back.
+constexpr base::TimeDelta kWakes = base::Seconds(3);
+
+// They rest as crashed ones do, in Chromium's terminated list: no setting changes, and nothing hears of one turned off.
+struct Rest : public base::SupportsUserData::Data {
+  std::vector<scoped_refptr<const Extension>> resting;
+  // Back, with a background page that is still loading: a blocker listens to requests from there, and Chromium holds none for a
+  // listener still to come.
+  std::vector<std::string> waking;
+  base::TimeTicks until;
+};
+Rest* RestOf(Profile* profile) {
+  return static_cast<Rest*>(profile->GetUserData(kRestKey));
+}
+
+// A page of the person's, or one that is read for them: not a window's blank one, nor an extension's background.
+bool IsPage(content::WebContents* contents) {
+  const auto type = extensions::GetViewType(contents);
+  return !contents->GetUserData(content::CraSparePageKey()) && type != extensions::mojom::ViewType::kExtensionBackgroundPage &&
+         type != extensions::mojom::ViewType::kOffscreenDocument;
+}
+
+bool HasPages(Profile* profile) {
+  bool found = false;
+  GlobalBrowserCollection::GetInstance()->ForEach([&](BrowserWindowInterface* browser) {
+    TabStripModel* tabs = browser->GetProfile()->GetOriginalProfile() == profile ? browser->GetTabStripModel() : nullptr;
+    for (int i = 0; tabs && i < tabs->count(); ++i) {
+      found = found || IsPage(tabs->GetWebContentsAt(i));
+    }
+    return !found;
+  });
+  // An agent's, a live card's, a mailbox: in no window.
+  const std::unique_ptr<content::RenderWidgetHostIterator> widgets = content::RenderWidgetHost::GetRenderWidgetHosts();
+  while (content::RenderWidgetHost* widget = found ? nullptr : widgets->GetNextHost()) {
+    content::RenderViewHost* view = content::RenderViewHost::From(widget);
+    content::WebContents* contents = view ? content::WebContents::FromRenderViewHost(view) : nullptr;
+    found = contents && Profile::FromBrowserContext(contents->GetBrowserContext())->GetOriginalProfile() == profile &&
+            contents->GetLastCommittedURL().SchemeIsHTTPOrHTTPS() && IsPage(contents);
+  }
+  return found;
+}
+
+base::ListValue RestExtensions(Profile* profile) {
+  base::ListValue ids;
+  if (!profile || HasPages(profile)) {
+    return ids;
+  }
+  std::vector<scoped_refptr<const Extension>> found;
+  extensions::SessionStorageManager* sessions = extensions::SessionStorageManager::GetForBrowserContext(profile);
+  for (const scoped_refptr<const Extension>& one : ExtensionRegistry::Get(profile)->enabled_extensions()) {
+    // Chrome's own have no process without a page, and Yor's network rules are one of them.
+    if (one->is_extension() && !extensions::Manifest::IsComponentLocation(one->location()) && (!sessions || sessions->GetKeys(one->id()).empty())) {
+      found.push_back(one);
+    }
+  }
+  if (found.empty()) {
+    return ids;
+  }
+  if (!RestOf(profile)) {
+    profile->SetUserData(kRestKey, std::make_unique<Rest>());
+  }
+  std::vector<scoped_refptr<const Extension>>& resting = RestOf(profile)->resting;
+  for (const scoped_refptr<const Extension>& one : found) {
+    std::erase_if(resting, [&](const auto& before) { return before->id() == one->id(); });
+    resting.push_back(one);
+    extensions::ExtensionRegistrar::Get(profile)->TerminateExtension(one->id());
+    ids.Append(one->id());
+  }
+  return ids;
+}
+
+// The same ones, added as at launch. One that was removed, updated or turned off meanwhile stays as it is now.
+void Wake(Profile* profile) {
+  Rest* rest = RestOf(profile);
+  if (!rest || rest->resting.empty()) {
+    return;
+  }
+  ExtensionRegistry* registry = ExtensionRegistry::Get(profile);
+  for (const scoped_refptr<const Extension>& one : std::exchange(rest->resting, {})) {
+    if (registry->terminated_extensions().GetByID(one->id()) != one.get()) {
+      continue;
+    }
+    registry->RemoveTerminated(one->id());
+    extensions::ExtensionRegistrar::Get(profile)->AddExtension(one);
+    if (extensions::BackgroundInfo::HasPersistentBackgroundPage(one.get())) {
+      rest->waking.push_back(one->id());
+    }
+  }
+  rest->until = base::TimeTicks::Now() + kWakes;
+}
+
+bool AreWaking(Profile* profile) {
+  Rest* rest = RestOf(profile);
+  if (!rest || rest->waking.empty()) {
+    return false;
+  }
+  std::erase_if(rest->waking, [&](const std::string& id) {
+    extensions::ExtensionHost* host = extensions::ProcessManager::Get(profile)->GetBackgroundHostForExtension(id);
+    return !ExtensionRegistry::Get(profile)->enabled_extensions().Contains(id) || (host && host->has_loaded_once());
+  });
+  if (base::TimeTicks::Now() >= rest->until) {
+    rest->waking.clear();
+  }
+  return !rest->waking.empty();
+}
+
+class WakingThrottle : public content::NavigationThrottle {
+ public:
+  explicit WakingThrottle(content::NavigationThrottleRegistry& registry) : content::NavigationThrottle(registry) {}
+
+  ThrottleCheckResult WillStartRequest() override {
+    if (!Waits()) {
+      return PROCEED;
+    }
+    looks_.Start(FROM_HERE, base::Milliseconds(20), base::BindRepeating(&WakingThrottle::Look, base::Unretained(this)));
+    return DEFER;
+  }
+  const char* GetNameForLogging() override { return "CraWakingThrottle"; }
+
+ private:
+  bool Waits() { return AreWaking(Profile::FromBrowserContext(navigation_handle()->GetWebContents()->GetBrowserContext())->GetOriginalProfile()); }
+  void Look() {
+    if (!Waits()) {
+      looks_.Stop();
+      Resume();
+    }
+  }
+
+  base::RepeatingTimer looks_;
+};
+
 }  // namespace
+
+void AddWakingThrottle(content::NavigationThrottleRegistry& registry) {
+  content::NavigationHandle& handle = registry.GetNavigationHandle();
+  if (!handle.IsInPrimaryMainFrame() || !IsPage(handle.GetWebContents())) {
+    return;
+  }
+  Profile* profile = Profile::FromBrowserContext(handle.GetWebContents()->GetBrowserContext())->GetOriginalProfile();
+  if (RestOf(profile)) {
+    Wake(profile);
+    registry.AddThrottle(std::make_unique<WakingThrottle>(registry));
+  }
+}
 
 bool RunProfileExtensions(const base::DictValue& run) {
   const std::string& verb = *run.FindString("do");
@@ -437,6 +604,16 @@ bool RunProfileExtensions(const base::DictValue& run) {
     WithExtensions(folder, base::BindOnce(&Drop, *text, token));
   } else if (verb == "switchExtension" && text) {
     WithExtensions(folder, base::BindOnce(&Switch, *text, run.FindInt("n").value_or(0) == 1));
+  } else if (verb == "containersLoaded" && text) {
+    base::DictValue loaded;
+    for (const base::Value& each : base::JSONReader::ReadList(*text, base::JSON_PARSE_RFC).value_or(base::ListValue())) {
+      if (Profile* profile = each.is_string() ? Loaded(each.GetString()) : nullptr) {
+        loaded.Set(each.GetString(), HasPages(profile));
+      }
+    }
+    Answer("", token, base::Value(std::move(loaded)));
+  } else if (verb == "restExtensions" && folder) {
+    Answer("", token, base::Value(RestExtensions(Loaded(*folder))));
   } else if (verb == "shareExtensions" && text) {
     Share(base::JSONReader::ReadDict(*text, base::JSON_PARSE_RFC).value_or(base::DictValue()));
   } else {

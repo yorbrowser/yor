@@ -76,6 +76,36 @@ void ContainerExtensionsAre() {
   Expect(Ordered("\"do\":\"loadExtension\",\"profile\":\"" + folder + "\",\"text\":\"/tmp/mine\""), "is run from it in the container too");
 }
 
+// A container with no page open for five minutes has its extensions rest (ContainerRest, #3000), in seconds here (CRA_SLEEP_SPEED).
+void ContainersRest() {
+  const std::string folder = std::string("Container ") + kWork, named = "\"profile\":\"" + folder + "\"";
+  const auto says = [&](bool open) {
+    Until([] { return !Token("containersLoaded", "").empty(); }, "the engine is asked which containers have a page open");
+    Expect(Ordered(folder) && AnswerTo("containersLoaded", "", "{\\\"" + folder + "\\\":" + (open ? "true" : "false") + "}"), "and says it");
+  };
+  orders.clear();
+  for (int i = 0; i < 6; ++i) Settle();
+  Expect(!Ordered("containersLoaded"), "none has loaded, none is asked about");
+  Expect(Act(Loaded("Dock", "https://dock.test/"), "moveToContainer", Quoted("url", kWork)) && Send("{\"do\":\"profileSettings\"," + named + ",\"on\":true}"), "one loads, for a tab");
+  for (int i = 0; i < 8; ++i) {
+    says(true);
+    orders.clear();
+    Settle();
+  }
+  Expect(!Ordered("restExtensions"), "with a page open its extensions stay");
+  says(false);
+  Expect(!Ordered("restExtensions"), "and for a while once it has none");
+  Until([&] {
+    if (!Token("containersLoaded", "").empty()) {
+      const std::string text = "{\\\"" + folder + "\\\":false}";
+      AnswerTo("containersLoaded", "", text);
+    }
+    const bool rests = orders.find("\"do\":\"restExtensions\"," + named) != std::string::npos;
+    if (!rests) orders.clear();
+    return rests;
+  }, "then they rest");
+}
+
 void Containers() {
   Expect(Send(R"({"do":"paneArea","x":900,"y":700})"), "a window");
   MoveToContainer();
