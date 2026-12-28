@@ -333,14 +333,14 @@ public enum DesktopSettings {
         case .environment: [(nil, ["soundEffects", "showLaunchAnimation", "swipeBetweenSpaces"]), (L10n.tr("Memory"), ["tabSleepTimerEnabled", "tabSleepAfter", "tabSleepForMemory", "tabSleepMemoryLevel", "keepActiveSites"]), (L10n.tr("Power"), ["powerSavingMode"])]
         case .pages: [(nil, ["pageEdges", "edgeToEdgeRoundedCorners", "windowButtons", "autoHideToolbar", "revealToolbarAtOnce", "darkenWebsites", "lightWebsites", "showReaderButton"]), (nil, ["shareThemeWithWebsites", "boostsEnabled"]), (nil, ["notifyMe", "watchedPages"])]
         case .addressBar: [(nil, ["editAddressInPlace", "suggestionsUnderToolbarAddress", "toolbarShowsFullURL"])]
-        case .sidebar: [(nil, ["spaceHeader", "translucentSidebar", "sidebarFollowsPage", "sidebarSide", "floatingSidebarOutline", "libraryClickBesideCloses"]), (L10n.tr("Tabs"), ["tabSize", "tabColors", "selectedTabGlow", "tabHoverCard"]),
+        case .sidebar: [(nil, ["spaceHeader", "translucentSidebar", "sidebarFollowsPage", "sidebarSide", "floatingSidebarOutline"]), (L10n.tr("Tabs"), ["tabSize", "tabColors", "selectedTabGlow", "tabHoverCard"]),
                         (L10n.tr("Favorites"), ["favoriteLogoOutline", "favoritesPerRow", "stretchLastFavoritesRow", "narrowSidebar"]),
                         (L10n.tr("Folders"), ["folderCards", "siteIconsOnFolders", "showLoadedTabsInClosedFolders", "moreFolderIcons"]),
                         (L10n.tr("Player"), ["sidebarPlayer", "nowPlayingTint", "nowPlayingStyle", "nowPlayingArtworkGradient"])]
         case .commandBar: [(nil, ["commandBarSiteColor", "siteSearchHistory", "commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"]), (nil, ["quickActions"])]
         case .previews: [(nil, ["folderPreviews", "calendarHoverPreview", "favoritePreviews", "outlookCalendarPreviews", "outlookMailPreviews", "recentPagesPreviews", "notionCalendarPreviews", "pullRequestPreviews"])]
         case .behavior: [(nil, ["reuseExistingTabs", "tidyTabs", "manualTabHeaders", "sharedFavorites", "favoritesInDraggedOutWindows", "openPinnedTabsInToday", "autoArchiveToast", "followSidebarOrderOnClose", "sidebarCloseDirection", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
-                                "recentTabsInCurrentSpace", "tabSwitcherRingsAcrossSpaces", "fadeUnloadedTabs", "resetPinnedTabsOnLaunch", "loadPinnedTabsOnLaunch", "renamedPinnedTabsShowPage"]),
+                                "recentTabsInCurrentSpace", "tabSwitcherRingsAcrossSpaces", "fadeUnloadedTabs", "resetPinnedTabsOnLaunch", "loadPinnedTabsOnLaunch", "renamedPinnedTabsShowPage", "libraryClickBesideCloses"]),
                          (L10n.tr("Links"), ["routes", "linkHandlers", "installedApps", "appLinks"]),
                          (L10n.tr("Videos"), ["pictureInPictureTucksAway", "autoPictureInPicture", "autoPictureInPictureOnSpaceSwitch"])]
         case .newTabs: [(nil, ["newTabsAtTop", "newFoldersAtTop", "newTabButtonAtTop", "openLinksInForeground", "backgroundTabsBelowCurrent", "groupCommandClickedLinks", "optionShiftClickOpensTabInGroup", "linksStayInPinnedFolders"])]

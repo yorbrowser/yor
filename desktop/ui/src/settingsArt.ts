@@ -187,8 +187,6 @@ const all: Record<string, [Tint, (value: Values) => string]> = {
   sidebarSide: [peach, () => win(peach, 9, 5, { right: true }, text())],
   floatingSidebarOutline: [slate, () => win(slate, 9, 5, { sidebar: false }, text(5, 36, 24)) + floating("#292929", 0.32, 0.14, `<rect x="11.4" y="7.4" width="19.2" height="41.2" rx="2.6" fill="none" stroke="#fff" stroke-opacity="0.9" stroke-width="0.8"/>`)],
   pictureInPictureTucksAway: [sky, () => win(sky, 8, 9, { w: 60, h: 40 }, text(5, 28)) + lift(box(77, 17, 40, 24, 3, black) + glyph("chevron.left", 82.5, 29, 6, white))],
-  libraryClickBesideCloses: [lavender, () => win(lavender, 9, 5, {}, text(5, 36, 26)) + card(11, 13, 30, 40, glyph("chevron.left", 16, 18, 3.6, lavender.ink) + bar(19, 17, 12, 2, black, o(0.4))
-    + times(9, (i) => box(14 + (i % 3) * 8, 23 + Math.floor(i / 3) * 8, 6.4, 6.4, 1, [lavender.theme, mint.theme, peach.theme][(Math.floor(i / 3) + i % 3) % 3]!, o(0.8)))) + `<circle cx="61" cy="32" r="4.1" fill="none" stroke="${lavender.ink}" stroke-width="0.8"/>` + cursor(58, 29)],
   tabSize: [mint, sizes], selectedTabGlow: [mint, sizes],
   tabColors: [mint, (value) => { const tinted = (c: string) => value("tabColors", 0) ? { fill: c } : {}; return side(mint, 18, [row(green, 0.6, { open: true }), row(red, 0.5, tinted(red)), row(yellow, 0.8), row(green, 0.45, tinted(purple)), row(purple, 0.65), row(blue, 0.55, tinted(yellow))]); }],
   tabHoverCard: [peach, () => side(peach, 6, ([[blue, 0.6], [red, 0.5], [green, 0.8], [yellow, 0.45], [purple, 0.65]] as const).map(([c, w], i) => row(c, w, { w: 34, h: 7, open: !i })), 40)
