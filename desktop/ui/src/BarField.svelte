@@ -1,6 +1,7 @@
 <!-- What the command bar is typed in (CommandTextField), in its own panel or on the home page. -->
 <script lang="ts">
   import { t } from "./l10n";
+  import { addressWords } from "./addressWord";
   import type { Bar, Command } from "./host";
 
   let { bar, placeholder = bar.placeholder, send }: { bar: Bar; placeholder?: string; send: (c: Command) => void } = $props();
@@ -70,7 +71,7 @@
   const focus = (node: HTMLInputElement): void => { node.focus(); };
 </script>
 
-<input bind:this={field} {@attach focus} oninput={edited} onkeydown={key} spellcheck="false" autocomplete="off" role="combobox" aria-expanded={!!bar.rows.length} aria-controls="suggestions" aria-autocomplete="both" aria-activedescendant={bar.rows[bar.selected] ? `suggestion-${bar.selected}` : undefined} aria-label={t("Search or address")} {placeholder} />
+<input bind:this={field} {@attach focus} {@attach addressWords} oninput={edited} onkeydown={key} spellcheck="false" autocomplete="off" role="combobox" aria-expanded={!!bar.rows.length} aria-controls="suggestions" aria-autocomplete="both" aria-activedescendant={bar.rows[bar.selected] ? `suggestion-${bar.selected}` : undefined} aria-label={t("Search or address")} {placeholder} />
 
 <style>
   input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; user-select: text; }

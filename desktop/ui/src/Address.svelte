@@ -4,6 +4,7 @@
   import { t } from "./l10n";
   import { shownAddress } from "./address";
   import AddressEdit from "./AddressEdit.svelte";
+  import { pressedAddress } from "./addressWord";
   import BoostSparks from "./BoostSparks.svelte";
   import type { Command, Row, ShellState } from "./host";
   import CopyLink from "./CopyLink.svelte";
@@ -37,7 +38,8 @@
   const leaves = (node: HTMLElement) => (Object.assign(node.style, { position: "absolute", left: "11px" }),
     { duration: moves() && !shell.page?.insecure ? 55 : 0, css: (t: number, u: number) => `opacity: ${1 - quadIn(u)}; translate: ${-21 * quadOut(u)}px 0` });
   const editing = $derived(shell.editAddress !== undefined && !!tab && edits === tab.id);
-  function press() {
+  function press(event: MouseEvent) {
+    if (tab?.url && !shell.ring) pressedAddress(words?.querySelector("i") ?? words, event);
     if (shell.editAddress !== undefined && tab?.url) edits = tab.id;
     else send({ do: "address" });
   }

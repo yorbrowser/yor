@@ -190,6 +190,22 @@ describe("the address edited in place", () => {
     field()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); flushSync();
     expect([sent.at(-1), field()]).toEqual([{ do: "address", id: "t1", title: "" }, null]);
   });
+  it("a double click takes a part of the host, in the field and from the address shown", () => {
+    const host = { ...tab, url: "https://beta.site.test/a" } as Row;
+    const twice = (on: Element) => on.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, detail: 2 }));
+    // Ten points a character, from 0.
+    const box = vi.spyOn(Range.prototype, "getBoundingClientRect").mockImplementation(function (this: Range) { return new DOMRect(10 * this.startOffset, 0, 10, 10); });
+    show(Address, { shell: shell({ editAddress: host.url }), tab: host, open: () => {} });
+    document.querySelector("[data-address]")!.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1, clientX: 62 })); flushSync();
+    twice(field()!);
+    expect([field()!.selectionStart, field()!.selectionEnd]).toEqual([13, 17]);
+    field()!.setSelectionRange(9, 9);
+    field()!.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    field()!.setSelectionRange(8, 22);
+    twice(field()!);
+    expect([field()!.selectionStart, field()!.selectionEnd]).toEqual([8, 12]);
+    box.mockRestore();
+  });
   it("without the setting, and without a page, it opens its panel", () => {
     show(Address, { shell: shell(), tab, open: () => {} });
     document.querySelector<HTMLElement>("[data-address]")!.click(); flushSync();
