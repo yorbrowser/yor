@@ -14,8 +14,8 @@ podman run --rm --init --network none --userns=keep-id -e HOME=/tmp -v "$REPO":/
   clang -O1 -Wall -Wextra -Werror -Idesktop/plugin-engine/include desktop/plugin-host/main.c "$out"/*.o -lm -o "$out/YorPluginHost"
   clang -O1 -Wall -Wextra -Werror -D_GNU_SOURCE -Idesktop/plugin-engine/include desktop/tests/plugin_apart_test.c "$out/engine.o" "$out/quickjs.o" -lm -o "$out/apart_test"
   "$out/apart_test" "$out/YorPluginHost"
-  # The last test is of the Mac sandbox.
-  sed "s/try sandboxed(executable: executable)/try PluginEngineTests.run()/; /    private static func sandboxed/,/^    }/d" Tests/LiveFolderPluginProcessTests.swift > "$out/Main.swift"
+  # The last three are of the Mac sandbox and of the process its Quick Actions share: here each one has its own.
+  sed "s/try sandboxed(executable: executable)/try PluginEngineTests.run(executable: executable)/; /^ *try persistentWorker(/d; /^ *try processIsolation(/d; /    private static func sandboxed/,/^    }/d; /    private static func persistentWorker/,/^    }/d; /    private static func processIsolation/,/^    }/d" Tests/LiveFolderPluginProcessTests.swift > "$out/Main.swift"
   swiftc -O -wmo -parse-as-library -static -emit-library -emit-module -module-name Compression -module-link-name Compression -emit-module-path "$out/Compression.swiftmodule" Packages/CraCore/Sources/Compression/*.swift -o "$out/libCompression.a"
   swiftc -swift-version 5 -wmo -parse-as-library -I"$out" -L"$out" -module-name CraCore -suppress-warnings -DCRA_DESKTOP -Xcc -fmodule-map-file=desktop/plugin-engine/include/module.modulemap -Idesktop/plugin-engine/include \
     $(find Packages/CraCore/Sources/CraCore -name "*.swift") desktop/shell/PluginEngine.swift desktop/tests/PluginEngineTests.swift "$out/Main.swift" Tests/LiveFolderProviderTests.swift Tests/QuickActionScriptProcessTests.swift \

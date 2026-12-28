@@ -3,7 +3,7 @@ import Foundation
 /// What the shell's plugin engine (desktop/shell/PluginEngine.swift) promises in place of the Mac's sandboxed process; run by
 /// Tests/LiveFolderPluginProcessTests.swift's main (scripts/test-desktop-plugins.sh).
 enum PluginEngineTests {
-    static func run() throws {
+    static func run(executable: URL) throws {
         let origin = try LiveFolderSessionOrigin("https://example.test")
         func invoke(_ body: String, timeout: TimeInterval = 5, answer: String = "", fetched: () -> Void = {}) throws -> String {
             String(decoding: try LiveFolderPluginProcess.invoke(executable: URL(fileURLWithPath: "/none"), script: "return {run(input) { \(body) }};", method: "run",
@@ -32,6 +32,18 @@ enum PluginEngineTests {
         // Many at once, on a queue's threads and their small stacks, as LiveFolderPluginStore runs them.
         DispatchQueue.concurrentPerform(iterations: 32) { n in
             precondition(try! invoke("let s = 0; for (let i = 0; i < 1e5; i++) s += i; return JSON.parse(JSON.stringify([s, \(n)]))") == "[4999950000,\(n)]")
+        }
+        // Quick Actions, in a process apart: what one leaves behind, its error or its endless loop never reaches the next.
+        func action(_ script: String, _ word: String = "", timeout: TimeInterval = 30) -> String? {
+            QuickActions(scripts: ["qa": script]).invocation(for: "qa \(word)", currentURL: nil)!.resolve(executable: executable, timeout: timeout)
+        }
+        precondition(action("globalThis.leaked = 42; Object.prototype.polluted = 1; return 'https://example.test/set';") == "https://example.test/set")
+        let clean = "return 'https://example.test/' + typeof globalThis.leaked + '/' + typeof ({}).polluted;"
+        for bad in ["(syntax error", "throw new Error('boom');", "return Promise.resolve(1);"] { precondition(action(bad) == nil, bad) }
+        precondition(action("while (true) {}", timeout: 0.2) == nil)
+        precondition(action(clean) == "https://example.test/undefined/undefined")
+        DispatchQueue.concurrentPerform(iterations: 8) { n in
+            precondition(action("return 'https://example.test/' + args[0];", "reply-\(n)") == "https://example.test/reply-\(n)")
         }
         print("The shell's plugin engine: ok")
     }

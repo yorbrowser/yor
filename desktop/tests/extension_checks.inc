@@ -121,6 +121,8 @@ void Plugins(const std::string& zips) {
   Until([] { return Has(R"("id":"cra.rss","name":"RSS Feed","on":true,"own":true)"); }, "lists the plugins that come with it");
   Expect(Has("\"adds\":true"), "and offers to add one");
   const auto add = [&](const char* zip) {
+    // One at a time: the next is taken once the last one has ended.
+    Until([] { return Has("\"adds\":true") && !Has("\"adds\":true,\"busy\""); }, "nothing is being added");
     orders.clear();
     Expect(Send(R"({"do":"plugins","title":"add"})") && Ordered("\"do\":\"pickFile\"") && Send("{\"do\":\"filePicked\",\"path\":\"" + zips + "/" + zip + "\"}"), zip);
   };
