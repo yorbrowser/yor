@@ -28,7 +28,7 @@ extension CraBrowser {
     var agentFocus: MCPPageFocus { state.focus }
     var hasCommittedDocument: Bool { hasCommittedLoad || state.committed }
     func mainDocumentCommitted() { state.committed = true }
-    /// The Mac holds a picture over a page while a capture resizes it; Chromium's own views don't resize here.
+    /// The picture held over a page while a capture resizes it is the engine's (held_page.cc), which knows when to let go.
     func endCaptureFreeze() {}
 
     private func captureRejection() -> String? {

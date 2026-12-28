@@ -1,45 +1,9 @@
 // An agent in the real browser, through yor-mcp as Claude Code or Codex starts it: a page with no window that it reads, types in,
 // clicks and pictures; what a watched page shows of it; Take Over; request headers; a page handed over; and who stays out.
-import { spawn } from "node:child_process";
-import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { createInterface } from "node:readline";
+import { existsSync, lstatSync, readFileSync } from "node:fs";
+import { Agent, helper, place, wine } from "./agent.mjs";
 import { asked, go, headers, list, opened, out, page, pages, picture, quit, real, site, sleep, start, test, until } from "./browser.mjs";
 
-const folder = dirname(process.argv[2]);
-// In Wine, the program for Windows, which finds Yor by a named pipe. Yor asks whose it is: what started it, which Wine has only of its own.
-const wine = process.argv[2].endsWith("yor-in-wine"), inWindows = (path) => (wine ? `Z:${path.replaceAll("/", "\\")}` : path);
-const helper = wine ? "/tmp/Yor/yor/yor-mcp.exe" : readdirSync(folder, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => join(folder, d.name, "yor-mcp")).find((f) => existsSync(f));
-const place = `${out}/data/mcp.sock`;
-
-class Agent {
-  constructor(name = "Claude Code") {
-    this.name = name;
-    this.n = 0;
-    this.waiting = new Map();
-    this.process = spawn(wine ? "wine" : helper, [...(wine ? ["cmd.exe", "/c", helper.replaceAll("/", "\\")] : []), "--mcp", inWindows(place)], { stdio: ["pipe", "pipe", "inherit"], env: { ...process.env, CRA_DATA_DIR: inWindows(`${out}/data`) } });
-    createInterface({ input: this.process.stdout }).on("line", (line) => { const m = JSON.parse(line); this.waiting.get(m.id)?.(m); this.waiting.delete(m.id); });
-    this.gone = new Promise((done) => this.process.once("exit", done));
-  }
-  ask(method, params = {}) {
-    const id = ++this.n;
-    this.process.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`);
-    return new Promise((done, fail) => { this.waiting.set(id, done); setTimeout(() => fail(new Error(`${method} ${params.name ?? ""}: no answer`)), 45000).unref(); });
-  }
-  async begin() {
-    const { result } = await this.ask("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: this.name, version: "1" } });
-    this.process.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`);
-    return result;
-  }
-  /** The tool's text; with `fails`, of its refusal. */
-  async call(name, args = {}, fails = false) {
-    const { result, error } = await this.ask("tools/call", { name, arguments: args });
-    const text = error?.message ?? result.content.map((c) => c.text ?? `[${c.mimeType}]`).join("\n");
-    if (!!(error || result.isError) !== fails) throw new Error(`${name} ${JSON.stringify(args)}: ${text.slice(0, 400)}`);
-    this.last = result;
-    return text;
-  }
-}
 const is = (what, ok, found) => { if (!ok) throw new Error(`${what}: ${JSON.stringify(found)?.slice(0, 500)}`); console.log(`ok: ${what}`); };
 
 Object.assign(pages, {
@@ -50,7 +14,7 @@ Object.assign(pages, {
 });
 
 test("agents_test", async () => {
-  is("the helper is beside the library", helper && existsSync(helper), folder);
+  is("the helper is beside the library", helper && existsSync(helper), helper);
   const ui = await start();
   const send = (command) => ui.eval(`craEngine.send(${JSON.stringify(JSON.stringify(command))})`);
   const has = (selector) => ui.eval(`!!document.querySelector(${JSON.stringify(selector)})`);

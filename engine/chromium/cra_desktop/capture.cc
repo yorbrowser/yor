@@ -29,6 +29,7 @@
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
 #include "cra_desktop/decisions.h"
+#include "cra_desktop/held_page.h"
 #include "cra_desktop/save_file.h"
 #include "cra_desktop/shell_library.h"
 #include "third_party/skia/include/core/SkBitmap.h"
@@ -80,7 +81,7 @@ Png Encode(const SkBitmap& bitmap) {
 class Screenshot : public content::DevToolsAgentHostClient {
  public:
   Screenshot(content::WebContents* contents, const std::string& window, int n, bool whole)
-      : host_(content::DevToolsAgentHost::GetOrCreateFor(contents)), window_(window), n_(n), whole_(whole) {}
+      : host_(content::DevToolsAgentHost::GetOrCreateFor(contents)), contents_(contents->GetWeakPtr()), window_(window), n_(n), whole_(whole) {}
 
   void Start() {
     if (!host_->AttachClient(this)) {
@@ -117,7 +118,13 @@ class Screenshot : public content::DevToolsAgentHostClient {
       clip.Set("width", width);
       clip.Set("height", std::min(height, kTallest));
       clip.Set("scale", 1);
-      Send(2, "Page.captureScreenshot", base::DictValue().Set("format", "png").Set("captureBeyondViewport", true).Set("clip", std::move(clip)));
+      if (!contents_) {
+        End(nullptr);
+        return;
+      }
+      held_ = true;
+      HoldPage(contents_.get(), base::BindOnce(&Screenshot::Send, weak_factory_.GetWeakPtr(), 2, "Page.captureScreenshot",
+                                               base::DictValue().Set("format", "png").Set("captureBeyondViewport", true).Set("clip", std::move(clip))));
     } else if (*id == 2) {
       const std::string* data = result ? result->FindString("data") : nullptr;
       std::optional<std::vector<uint8_t>> bytes = data ? base::Base64Decode(*data) : std::nullopt;
@@ -134,12 +141,18 @@ class Screenshot : public content::DevToolsAgentHostClient {
 
  private:
   void Send(int id, const std::string& method, base::DictValue params) {
+    if (closed_) {
+      return;
+    }
     const std::string message = base::WriteJson(base::DictValue().Set("id", id).Set("method", method).Set("params", std::move(params))).value_or("");
     host_->DispatchProtocolMessage(this, base::as_byte_span(message));
   }
 
   void End(Png png) {
     done_ = true;
+    if (std::exchange(held_, false) && contents_) {
+      LetPageGo(contents_.get());
+    }
     // Not while the host is still in its own call.
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce(
         [](Screenshot* self, Png png) {
@@ -153,11 +166,15 @@ class Screenshot : public content::DevToolsAgentHostClient {
   }
 
   scoped_refptr<content::DevToolsAgentHost> host_;
+  const base::WeakPtr<content::WebContents> contents_;
   const std::string window_;
   const int n_;
   const bool whole_;
   bool done_ = false;
   bool closed_ = false;
+  // Its page is held as it was meanwhile.
+  bool held_ = false;
+  base::WeakPtrFactory<Screenshot> weak_factory_{this};
 };
 
 void CaptureView(content::WebContents* contents, const std::string& window, int n) {

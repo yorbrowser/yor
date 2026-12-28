@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <set>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -21,6 +22,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/no_destructor.h"
 #include "base/scoped_observation.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_view_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
@@ -51,6 +53,7 @@
 #include "content/public/browser/web_contents_user_data.h"
 #include "cra_desktop/blocking.h"
 #include "cra_desktop/decisions.h"
+#include "cra_desktop/held_page.h"
 #include "cra_desktop/shell_library.h"
 #include "extensions/browser/api/declarative_net_request/rules_monitor_service.h"
 #include "extensions/browser/extension_registry.h"
@@ -142,6 +145,7 @@ class Talk : public content::DevToolsAgentHostClient {
     }
   }
   ~Talk() override {
+    LetGo();
     if (host_) {
       std::exchange(host_, nullptr)->DetachClient(this);
     }
@@ -162,19 +166,34 @@ class Talk : public content::DevToolsAgentHostClient {
     }
     if (message.find(R"("method":"Page.captureScreenshot")") != std::string::npos) {
       LetDraw(contents_.get());
+      // PageCaptureFreeze.capturesBeyondViewport.
+      const std::optional<int> id = message.find(R"("captureBeyondViewport":true)") == std::string::npos ? std::nullopt : Id(message);
+      if (id && held_.insert(*id).second) {
+        HoldPage(contents_.get(), base::BindOnce(&Talk::Dispatch, weak_factory_.GetWeakPtr(), message));
+        return;
+      }
     }
-    host_->DispatchProtocolMessage(this, base::as_byte_span(message));
+    Dispatch(message);
   }
 
   // content::DevToolsAgentHostClient:
   void DispatchProtocolMessage(content::DevToolsAgentHost* host, base::span<const uint8_t> message) override {
     const std::string_view text = base::as_string_view(message);
+    if (!held_.empty() && text.starts_with(R"({"id":)")) {
+      // A picture is long, and its number comes first.
+      int id = 0;
+      base::StringToInt(text.substr(6, text.find_first_of(",}") - 6), &id);
+      if (held_.erase(id) > 0 && contents_) {
+        LetPageGo(contents_.get());
+      }
+    }
     if (events_ || text.starts_with(R"({"id":)")) {
       Tell(id_, "said", base::DictValue().Set("text", text));
     }
   }
   void AgentHostClosed(content::DevToolsAgentHost* host) override {
     host_ = nullptr;
+    LetGo();
     // Whatever waits for an answer is told by the page's own end. This may be inside a call of ours.
     Later(base::BindOnce([](const std::string& id) {
       if (const auto found = Talks().find(id); found != Talks().end() && !found->second->host_) {
@@ -185,9 +204,24 @@ class Talk : public content::DevToolsAgentHostClient {
   std::string GetTypeForMetrics() override { return "Other"; }
 
  private:
-  void Refuse(const std::string& message) {
+  static std::optional<int> Id(const std::string& message) {
     const std::optional<base::DictValue> asked = base::JSONReader::ReadDict(message, base::JSON_PARSE_RFC);
-    if (const std::optional<int> id = asked ? asked->FindInt("id") : std::nullopt) {
+    return asked ? asked->FindInt("id") : std::nullopt;
+  }
+  void Dispatch(const std::string& message) {
+    if (!host_) {
+      Refuse(message);
+      return;
+    }
+    host_->DispatchProtocolMessage(this, base::as_byte_span(message));
+  }
+  void LetGo() {
+    for (size_t n = std::exchange(held_, {}).size(); n > 0 && contents_; --n) {
+      LetPageGo(contents_.get());
+    }
+  }
+  void Refuse(const std::string& message) {
+    if (const std::optional<int> id = Id(message)) {
       Tell(id_, "said", base::DictValue().Set("text", base::WriteJson(base::DictValue().Set("id", *id).Set(
           "error", base::DictValue().Set("message", "no DevTools session for this page"))).value_or("{}")));
     }
@@ -198,6 +232,9 @@ class Talk : public content::DevToolsAgentHostClient {
   scoped_refptr<content::DevToolsAgentHost> host_;
   bool events_ = false;
   double zoom_ = 0;
+  // The captures the page is held for.
+  std::set<int> held_;
+  base::WeakPtrFactory<Talk> weak_factory_{this};
 };
 
 Talk& TalkTo(const std::string& id, content::WebContents* contents) {

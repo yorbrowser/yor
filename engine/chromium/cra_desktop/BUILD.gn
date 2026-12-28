@@ -69,6 +69,8 @@ source_set("cra_desktop") {
     "glass.h",
     "growth.cc",
     "growth.h",
+    "held_page.cc",
+    "held_page.h",
     "hidden_pages.cc",
     "hidden_pages.h",
     "graphics_fallback.cc",
