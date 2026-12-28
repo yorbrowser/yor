@@ -1021,7 +1021,7 @@ void Pages() {
   Expect(Send(R"({"do":"findFound","id":")" + source + R"(","n":0,"x":0,"on":true})") && Has("\"none\":true"), "for nothing");
   orders.clear();
   Expect(Send(R"({"do":"page","title":"findPrevious"})") && orders.find("\"n\":0") != std::string::npos, "backwards");
-  Expect(Send(R"({"do":"selectTab","id":")" + before + "\"}") && !Has("\"query\":") && Send(R"({"do":"selectTab","id":")" + source + "\"}") && Has("\"query\":\"crabs\""), "it stays with its tab");
+  Expect(Send(R"({"do":"selectTab","id":")" + before + "\"}") && !Has("\"query\":") && Send(R"({"do":"selectTab","id":")" + source + "\"}") && Has("\"query\":\"crabs\"") && !told("findStop", source), "it stays with its tab, on its match");
   Expect(Send(R"({"do":"pageChanged","id":")" + source + R"(","url":"https://source.test/next"})") && !Has("\"query\":") && told("findStop", source), "and closes as its page is left");
   orders.clear();
   Expect(Key('J', kCtrl, kAfter) == 1 && told("showSelection", source), "Ctrl+J, Jump to Selection");
