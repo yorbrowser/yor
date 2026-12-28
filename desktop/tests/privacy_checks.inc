@@ -257,7 +257,11 @@ void BehindTheLock() {
     if ((acts && id != "pauseAllMedia") || !hidden() || Has("\"profileDialog\":{\"change\":true") || Has("\"renaming\":\"")) touched += " " + id;
     tidy();
     unlock();
-    if (things() != before) {
+    if (const std::string now = things(); now != before) {
+      if (id != "collapseAllFolders" && id != "collapsePinned" && id != "expandAllFolders") {
+        const size_t from = std::mismatch(now.begin(), now.end(), before.begin(), before.end()).first - now.begin(), start = from > 60 ? from - 60 : 0;
+        std::fprintf(stderr, "%s: %s\n  was %s\n", id.c_str(), now.substr(start, 160).c_str(), before.substr(start, 160).c_str());
+      }
       changed += " " + id;
       before = things();
     }

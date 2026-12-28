@@ -55,7 +55,8 @@ final class LiveScheduler: Scheduler {
         // A fire already queued on the main actor when the work is cancelled does not run. The
         // handle is weak so it isn't kept alive by its own timer, and a handle nobody kept still
         // runs: only cancel() stops the work (a dropped `after` used to never fire).
-        let made = Timer(timeInterval: interval, repeats: repeats) { [weak handle] _ in
+        // With its first time given: off Apple's systems, Timer(timeInterval:) fires at once.
+        let made = Timer(fire: Date(timeIntervalSinceNow: interval), interval: interval, repeats: repeats) { [weak handle] _ in
             MainActor.assumeIsolated { if handle?.isCancelled != true { work() } }
         }
         made.tolerance = repeats ? min(interval * 0.2, 10) : min(interval * 0.1, 1)
