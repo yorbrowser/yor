@@ -609,6 +609,15 @@ try:
     value(input_tool("page_fill", "#clear-hour", text="11"))
     check("a clear field over its text takes input",
           value(evaluate(client, tab, "document.querySelector('#clear-hour').value"))["result"]["value"] == "11")
+    # A number field that writes 9 as 09, or keeps it only in aria-valuenow, took it; one that caps it at 12 didn't.
+    value(input_tool("page_fill", "#padded-hour", text="9"))
+    check("a number field may write its number another way",
+          value(evaluate(client, tab, "document.querySelector('#padded-hour').value"))["result"]["value"] == "09")
+    value(input_tool("page_fill", "#aria-hour", text="9"))
+    check("a number field may keep its number in aria-valuenow",
+          value(evaluate(client, tab, "document.querySelector('#aria-hour').getAttribute('aria-valuenow')"))["result"]["value"] == "9")
+    capped = input_tool("page_fill", "#capped-hour", text="45")["result"]
+    check("a number field that holds another number is reported", capped["isError"] and "differs from the requested edit" in json.dumps(capped), capped)
     refusal = input_tool("page_click", "#clear-button")["result"]
     check("a clear button over text is refused", refusal["isError"]
           and refusal["structuredContent"]["input"]["reason"] == "not_visible"
