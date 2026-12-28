@@ -110,7 +110,7 @@ struct ShellCommand: Decodable {
         /// keys in a field. Then Essential Keyboard Shortcuts' window, closed or with `title` "all".
         case windowMade, clipboard, newTabPaste, essentials, address
         /// Shell+Routes.swift.
-        case routes, quickActions
+        case routes, quickActions, excludedSites
         /// Shell+AppIcon.swift.
         case appIcon
         /// Shell+Member.swift.
@@ -637,6 +637,8 @@ final class Shell {
     /// The tab the switcher brought from another space [TabSwitcherRing], while it is the open one.
     var switcherRing: UUID?
     var showsQuickActions = false
+    /// Its sheet, while it is open.
+    var excludedSites: DesktopExcludedSites?
     var showsRoutes = false
     var quickActionProblem: String?
     var quickActionsTaken = 0
@@ -1250,6 +1252,7 @@ final class Shell {
         case .translate, .pageLanguage, .translatePage, .translateText, .translator: return run(translate: command)
         case .routes: return run(routes: command)
         case .quickActions: return run(quickActions: command)
+        case .excludedSites: return run(excludedSites: command)
         case .appIcon: return run(appIcon: command)
         case .memberCard: return run(memberCard: command)
         case .shareCra: return run(shareCra: command)

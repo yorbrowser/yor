@@ -3095,6 +3095,14 @@
 "This action is permanent." = "Cette action est définitive.";
 
 "Past searches in site search" = "Recherches passées dans la recherche sur un site";
+"Excluded sites" = "Sites exclus";
+"Hide sites from command bar suggestions without removing history." = "Masquez des sites des suggestions de la barre de commande, sans effacer l’historique.";
+"Sites and their subdomains stay in your history and can still be opened." = "Les sites et leurs sous-domaines restent dans votre historique et peuvent toujours être ouverts.";
+"Domain or URL" = "Domaine ou adresse";
+"No excluded sites." = "Aucun site exclu.";
+"Enter a valid website domain." = "Saisissez un domaine de site valide.";
+"This site is already excluded." = "Ce site est déjà exclu.";
+"Manage…" = "Gérer…";
 "List what you searched for on the site before." = "Affiche ce que vous avez déjà cherché sur le site.";
 "Open pinned tabs in Today" = "Ouvrir les onglets épinglés dans Aujourd’hui";
 "Clicking a pinned tab opens its saved page in a new Today tab. The pin stays unchanged." = "Un clic sur un onglet épinglé ouvre sa page enregistrée dans un nouvel onglet d’Aujourd’hui. L’épingle ne change pas.";

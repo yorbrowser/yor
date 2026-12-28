@@ -773,6 +773,9 @@ void SiteControls() {
   Expect(placed("sidebar"), "and back in the sidebar");
   Expect(Send(R"({"do":"siteAct","title":"allSiteSettings"})") && Has("\"peek\":{") && Has("chrome://settings/content/siteDetails?site="), "its settings open over the page");
   Expect(Send(R"({"do":"perform","title":"closeTab"})") && !Has("\"peek\":{") && Selected() == tab && Send(R"({"do":"siteControls","on":true})"), "which stays");
+  // Never Suggest (Discussion #1550): once, then it is ticked and off.
+  Expect(Has(R"({"action":"neverSuggest","tip":"Hide sites from command bar suggestions without removing history.","title":"Never Suggest"})") && Send(R"({"do":"siteAct","title":"neverSuggest"})") && !Has("siteControls") && Send(R"({"do":"siteControls","on":true})"), "its menu hides the site from the bar");
+  Expect(Has(R"({"action":"","on":true,"tip":"Hide sites from command bar suggestions without removing history.","title":"Never Suggest"})") && !Send(R"({"do":"siteAct","title":"neverSuggest"})") && Send(R"({"do":"siteControls","on":true})"), "once");
   Expect(Send(R"({"do":"siteAct","title":"clearCookies"})") && orders.find("Storage.clearDataForOrigin") != std::string::npos && orders.find("https://") != std::string::npos, "clears the site's cookies");
   // Its bar goes with the last tab: the pinned are at the window's top then.
   const std::string first = window;

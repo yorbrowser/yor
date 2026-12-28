@@ -8,6 +8,7 @@ import type { Bar, Command, PaneState, RoutesState, Row, ShellState } from "../s
 import { appMenu, type MenuItem } from "../src/menus";
 import PaneBar from "../src/PaneBar.svelte";
 import QuickActions from "../src/QuickActions.svelte";
+import ExcludedSites from "../src/ExcludedSites.svelte";
 import Routes from "../src/Routes.svelte";
 
 const sent: Command[] = [], send = (c: Command) => void sent.push(c);
@@ -143,6 +144,30 @@ describe("Air Traffic Control", () => {
   it("without a route it says what one is for", () => {
     show(Routes, { routes: state({ routes: [] }), spaces });
     expect(by("Air Traffic Control").textContent).toContain("Add a route to open matching links");
+  });
+});
+
+describe("Excluded sites", () => {
+  it("adds, edits and takes out a site", () => {
+    show(ExcludedSites, { list: { sites: ["reef.test"], taken: 0 } });
+    const add = [...document.querySelectorAll("button")].find((b) => b.textContent === "Add")!;
+    expect(add.disabled).toBe(true);
+    type(by("Domain or URL"), "shoal.test");
+    press("Add");
+    expect(sent.at(-1)).toEqual({ do: "excludedSites", title: "save", url: "shoal.test" });
+    by("Edit reef.test").click(); flushSync();
+    expect(by<HTMLInputElement>("Domain or URL").value).toBe("reef.test");
+    type(by("Domain or URL"), "atoll.test");
+    press("Save");
+    expect(sent.at(-1)).toEqual({ do: "excludedSites", title: "save", url: "atoll.test", name: "reef.test" });
+    by("Remove reef.test").click(); flushSync();
+    expect(sent.at(-1)).toEqual({ do: "excludedSites", title: "remove", name: "reef.test" });
+    expect(by<HTMLInputElement>("Domain or URL").value).toBe("");
+  });
+  it("says why one wasn't taken, and that there are none", () => {
+    show(ExcludedSites, { list: { sites: [], problem: "Enter a valid website domain.", taken: 0 } });
+    expect(document.querySelector("[role=alert]")!.textContent).toBe("Enter a valid website domain.");
+    expect(document.body.textContent).toContain("No excluded sites.");
   });
 });
 

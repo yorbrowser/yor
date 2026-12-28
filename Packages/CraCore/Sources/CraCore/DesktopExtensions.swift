@@ -61,7 +61,9 @@ public struct DesktopExtensions: Sendable {
         public var title: String
         public var on: Bool?
         public var under: [[MenuItem]]?
-        public init(action: String, title: String, on: Bool? = nil, under: [[MenuItem]]? = nil) { (self.action, self.title, self.on, self.under) = (action, title, on, under) }
+        /// What the pointer resting on it reads.
+        public var tip: String?
+        public init(action: String, title: String, on: Bool? = nil, under: [[MenuItem]]? = nil, tip: String? = nil) { (self.action, self.title, self.on, self.under, self.tip) = (action, title, on, under, tip) }
     }
 
     /// What starts the action of one of the extension's own rows, and of a choice of its access.
@@ -170,8 +172,13 @@ public struct DesktopExtensions: Sendable {
         }
     }
 
-    /// The "…" menu. New Boost… is off without a page that takes a boost.
-    public static func more(boosts: Bool) -> [[MenuItem]] {
-        SiteMoreMenu.groups.map { $0.map { .init(action: $0 == .newBoost && !boosts ? "" : "\($0)", title: $0.title) } }
+    /// The "…" menu. New Boost… is off without a page that takes a boost, and Never Suggest ticked and off on a site hidden already:
+    /// Settings ▸ Design ▸ Command Bar ▸ Excluded sites brings it back.
+    public static func more(boosts: Bool, neverSuggest: DesktopExcludedSites.Offer? = nil) -> [[MenuItem]] {
+        SiteMoreMenu.groups(offersNeverSuggest: neverSuggest != nil).map { $0.map { row in
+            guard row == .neverSuggest else { return .init(action: row == .newBoost && !boosts ? "" : "\(row)", title: row.title) }
+            return .init(action: neverSuggest == .never ? "\(row)" : "", title: row.title, on: neverSuggest == .hidden ? true : nil,
+                         tip: L10n.tr("Hide sites from command bar suggestions without removing history."))
+        } }
     }
 }

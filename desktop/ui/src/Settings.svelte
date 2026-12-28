@@ -14,6 +14,7 @@
   import Translations from "./Translations.svelte";
   import LinkHandlers from "./LinkHandlers.svelte";
   import QuickActions from "./QuickActions.svelte";
+  import ExcludedSites from "./ExcludedSites.svelte";
   import Routes from "./Routes.svelte";
   import Icon from "./Icon.svelte";
   import { moves } from "./motion";
@@ -335,6 +336,7 @@
     {#if settings.watches}<Watches watches={settings.watches} {send} />{/if}
     {#if settings.linkHandlers}<LinkHandlers sites={settings.linkHandlers} {send} />{/if}
     {#if settings.routes}<Routes routes={settings.routes} {spaces} {send} />{/if}
+    {#if settings.excludedSites}<ExcludedSites list={settings.excludedSites} {send} />{/if}
     {#if settings.quickActions}<QuickActions actions={settings.quickActions} {send} />{/if}
     {#if settings.blockLists}<BlockLists lists={settings.blockLists} {send} />{/if}
     {#if settings.keepActive}<KeepActive list={settings.keepActive} {send} />{/if}

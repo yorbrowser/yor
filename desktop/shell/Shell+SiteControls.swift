@@ -48,7 +48,7 @@ extension Shell {
     var siteControlsState: SiteControlsState? {
         guard siteControls, !developerExtensions else { return nil }
         let theme = store.space(store.focusedSpaceID)?.theme.resolved(systemDark: shownDark)
-        return .init(tiles: extensions.tiles, more: DesktopExtensions.more(boosts: canBoost),
+        return .init(tiles: extensions.tiles, more: DesktopExtensions.more(boosts: canBoost, neverSuggest: DesktopExcludedSites.offer(shownURL, incognito: incognito, sites: store.settings.commandBarExcludedSites)),
                      settings: siteSettings, canBoost: canBoost, boosts: canBoost ? DesktopBoosts.onSite(shownURL, BoostStore.shared.boosts) : [],
                      secure: ConnectionSecurity.isSecure(url: shownURL, status: shownPage.flatMap { connections[$0] }),
                      certificate: shownPage.flatMap { connections[$0] }?.secureConnection == true ? true : nil,
@@ -182,6 +182,9 @@ extension Shell {
         case "manageBoosts": openLibrary(.boosts, toggle: false)
         case "manageExtensions": store.createTab(url: DesktopExtensions.managePage)
         case "addExtension": store.createTab(url: DesktopExtensions.webStore)
+        case "neverSuggest":
+            guard !incognito, let sites = CommandBarExclusions.adding(shownURL, to: store.settings.commandBarExcludedSites) else { return false }
+            store.settings.commandBarExcludedSites = sites
         case "allSiteSettings":
             guard let page = SiteSettingsPage.url(for: shownURL) else { break }
             // Over the page; a Peek's own waits on its tab (#1815).

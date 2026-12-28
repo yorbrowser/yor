@@ -245,6 +245,9 @@ public enum DesktopSettings {
                     return Row(id: id, title: L10n.tr("Choose where links open inside Cra."), detail: L10n.tr("Send links from other apps to the space you choose, by what their address contains.")
                                    + (settings.linkRoutes.isEmpty ? "" : settings.linkRoutes.count == 1 ? L10n.tr(" 1 route set.") : L10n.tr(" \(settings.linkRoutes.count) routes set.")), value: "", button: L10n.tr("Air Traffic Control…"))
                 }
+                if id == "excludedSites" {
+                    return Row(id: id, title: L10n.tr("Excluded sites"), detail: L10n.tr("Hide sites from command bar suggestions without removing history."), value: "", button: L10n.tr("Manage…"))
+                }
                 if id == "quickActions" {
                     return Row(id: id, title: L10n.tr("Quick Actions"), detail: L10n.tr("Aliases that open URLs or run JavaScript from the command bar."), value: "", button: L10n.tr("Edit…"))
                 }
@@ -337,7 +340,7 @@ public enum DesktopSettings {
                         (L10n.tr("Favorites"), ["favoriteLogoOutline", "favoritesPerRow", "stretchLastFavoritesRow", "narrowSidebar"]),
                         (L10n.tr("Folders"), ["folderCards", "siteIconsOnFolders", "showLoadedTabsInClosedFolders", "moreFolderIcons"]),
                         (L10n.tr("Player"), ["sidebarPlayer", "nowPlayingTint", "nowPlayingStyle", "nowPlayingArtworkGradient"])]
-        case .commandBar: [(nil, ["commandBarSiteColor", "siteSearchHistory", "commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"]), (nil, ["quickActions"])]
+        case .commandBar: [(nil, ["commandBarSiteColor", "siteSearchHistory", "commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"]), (nil, ["excludedSites", "quickActions"])]
         case .previews: [(nil, ["folderPreviews", "calendarHoverPreview", "favoritePreviews", "outlookCalendarPreviews", "outlookMailPreviews", "recentPagesPreviews", "notionCalendarPreviews", "pullRequestPreviews"])]
         case .behavior: [(nil, ["reuseExistingTabs", "tidyTabs", "manualTabHeaders", "sharedFavorites", "favoritesInDraggedOutWindows", "openPinnedTabsInToday", "autoArchiveToast", "followSidebarOrderOnClose", "sidebarCloseDirection", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
                                 "recentTabsInCurrentSpace", "tabSwitcherRingsAcrossSpaces", "fadeUnloadedTabs", "resetPinnedTabsOnLaunch", "loadPinnedTabsOnLaunch", "renamedPinnedTabsShowPage"]),
