@@ -24,9 +24,11 @@
 #include "components/history/core/browser/history_service_observer.h"
 #include "components/history/core/browser/history_types.h"
 #include "components/history/core/browser/url_row.h"
+#include "components/history/core/browser/visit_database.h"
 #include "components/keyed_service/core/service_access_type.h"
 #include "components/query_parser/query_parser.h"
 #include "cra_desktop/shell_library.h"
+#include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
 
 namespace cra_desktop {
@@ -50,10 +52,15 @@ class SearchTask : public history::HistoryDBTask {
     if (!db || search_ != g_latest_search.load()) {
       return true;
     }
-    rows_ = db->GetTextMatchesWithAlgorithm(text_, query_parser::MatchingAlgorithm::ALWAYS_PREFIX_SEARCH);
-    std::ranges::sort(rows_, std::greater(), &history::URLRow::last_visit);
-    if (rows_.size() > max_count_) {
-      rows_.resize(max_count_);
+    history::URLRows rows = db->GetTextMatchesWithAlgorithm(text_, query_parser::MatchingAlgorithm::ALWAYS_PREFIX_SEARCH);
+    std::ranges::sort(rows, std::greater(), &history::URLRow::last_visit);
+    for (history::URLRow& row : rows) {
+      if (rows_.size() >= max_count_) {
+        break;
+      }
+      if (!SendsOn(db, row.id())) {
+        rows_.push_back(std::move(row));
+      }
     }
     return true;
   }
@@ -72,6 +79,18 @@ class SearchTask : public history::HistoryDBTask {
   }
 
  private:
+  // The address only sends on to another page: a mail's tracked link, a search engine's, a sign-in's step (#2928). At least half of its
+  // latest visits went on to another address in the same navigation; a site's own address that sends on now and then is kept.
+  static bool SendsOn(history::HistoryDatabase* db, history::URLID url) {
+    constexpr int kLatestVisits = 20;
+    history::VisitVector visits;
+    if (!db->GetMostRecentVisitsForURL(url, kLatestVisits, history::VisitQuery404sPolicy::kInclude404s, &visits) || visits.empty()) {
+      return false;
+    }
+    const auto passed = std::ranges::count_if(visits, [](const history::VisitRow& visit) { return !(visit.transition & ui::PAGE_TRANSITION_CHAIN_END); });
+    return passed * 2 >= static_cast<ptrdiff_t>(visits.size());
+  }
+
   const std::u16string text_;
   const size_t max_count_;
   const uint64_t search_;

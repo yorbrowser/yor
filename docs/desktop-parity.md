@@ -210,7 +210,7 @@ Sans objet hors du Mac : l'iPhone, Mission Control, Liquid Glass, les espaces du
 
 | Sur Mac | État | Ce qui manque | C++ | Taille | Lot | Où |
 |---|---|---|---|---|---|---|
-| Onglets, historique, archives, recherche, commandes, espaces, dossiers | fait |  |  |  |  | `Shell+Bar.swift`, `search_test` |
+| Onglets, historique, archives, recherche, commandes, espaces, dossiers | fait | Sans les adresses de l'historique de Chromium qui n'ont fait que renvoyer ailleurs (#2928) |  |  |  | `Shell+Bar.swift`, `history.cc`, `search_test`, `redirects_test` |
 | Symbole de chaque commande, glyphe devant le texte, « Tab or Space » | fait |  |  |  |  | `RowGlyph.svelte`, `command-look.test.ts` |
 | Recherche dans un site (Tab), un espace, les onglets | fait |  |  |  |  | `SuggestionEngine.swift` |
 | Ouvrir en arrière-plan ou à côté depuis la barre | fait |  |  |  |  | `BarField.svelte` |
