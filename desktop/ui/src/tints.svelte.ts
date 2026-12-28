@@ -1,3 +1,4 @@
+import { drawn } from "./picture";
 import { mainColour, sample } from "./tints";
 
 /** The colours of the icons asked for so far, by address [FaviconCache.mainColor, selectionColors]. */
@@ -29,4 +30,14 @@ export function tintOf(source: string | undefined) {
     image.src = source;
   }
   return known[source];
+}
+
+/** The same of an emoji a split has for its icon [FavoritesGridView.splitIcon]. */
+const emojis = $state<Record<string, string>>({});
+export function tintOfEmoji(emoji: string) {
+  if (!asked.has(emoji)) {
+    asked.add(emoji);
+    void drawn({ emoji }).then((png) => { emojis[emoji] = `data:image/png;base64,${png}`; });
+  }
+  return tintOf(emojis[emoji]);
 }

@@ -29,8 +29,8 @@ export function clickTab(e: MouseEvent, row: Row, open: boolean, send: Send): vo
 /** `lent`: it lives in another window, and opens as a tab of this one. `open`: its page is the one in the window. */
 export function clickFavorite(e: MouseEvent, row: Row, send: Send, lent = false, open = false): void {
   if (!lent && e.ctrlKey && !e.shiftKey && !e.altKey) return send({ do: "act", id: row.id, title: "separateFavorite" });
-  // The pane whose cell it is [FavoriteTileView.cell(at:)].
-  const pane = row.split && (e.target as Element | null)?.closest<HTMLElement>("[data-pane]")?.dataset.pane;
+  // The pane whose cell it is, or with an icon of its own the one that had focus last [FavoriteTileCells.pressedPane].
+  const pane = row.split && (row.split.emoji || row.split.symbol ? row.split.last ?? row.children[0]?.id : (e.target as Element | null)?.closest<HTMLElement>("[data-pane]")?.dataset.pane);
   if (!lent && e.altKey && !e.ctrlKey && !e.shiftKey && !e.metaKey && !open && hand.canSplit) {
     // The second of two quick ones leaves the split the first one made.
     if (e.detail < 2) send({ do: "act", id: pane || row.id, title: "openInSplit" });
