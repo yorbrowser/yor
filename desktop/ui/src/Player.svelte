@@ -5,7 +5,8 @@
   import { fade } from "svelte/transition";
   import Favicon from "./Favicon.svelte";
   import type { Command, PlayerCard, PlayerState } from "./host";
-  import { places, speaker } from "./player";
+  import { rides } from "./motion";
+  import { drawer, places, speaker } from "./player";
   import Glyph from "./PlayerGlyph.svelte";
   import Wash from "./Wash.svelte";
 
@@ -70,7 +71,7 @@
         </div>
       </div>
       {#if volume === card.id && !card.call}
-        <div class="slider" role="slider" tabindex="0" aria-label={t("Volume")} aria-valuemin="0" aria-valuemax="1" aria-valuenow={loud(card)} aria-valuetext="{Math.round(loud(card) * 100)}%" style:--at={loud(card)}
+        <div class="slider" in:rides={{ by: drawer }} out:rides={{ by: drawer, out: true }} role="slider" tabindex="0" aria-label={t("Volume")} aria-valuemin="0" aria-valuemax="1" aria-valuenow={loud(card)} aria-valuetext="{Math.round(loud(card) * 100)}%" style:--at={loud(card)}
           onkeydown={(e) => key(e, card)} onpointerdown={(e) => { e.currentTarget.setPointerCapture?.(e.pointerId); held = { id: card.id, at: card.volume }; slide(card, along(e)); }}
           onpointermove={(e) => { if (held) slide(card, along(e)); }} onpointerup={() => (held = undefined)} onpointercancel={() => (held = undefined)}><i></i><b></b></div>
       {/if}
@@ -93,7 +94,7 @@
   /* A card behind has its controls out of the way, but the second's, whose tops show (NowPlayingGhostRow). */
   .player:not(.open) .behind .controls { opacity: 0; pointer-events: none; transition: opacity 0s 0.2s, translate 0s 0.2s; }
   .player:not(.open) .second .controls { opacity: 0.15; translate: 0 -7.25px; }
-  button:not(.title, .icon) { position: absolute; top: 5px; display: grid; place-items: center; width: 24px; height: 23px; margin-left: -12px; border-radius: 6px; color: var(--glyph); }
+  button:not(.title, .icon) { position: absolute; top: 5px; display: grid; place-items: center; width: 24px; height: 23px; margin-left: -12px; border-radius: round(6 * var(--cornerUnit), 1px); color: var(--glyph); }
   button:not(.title, .icon):enabled:hover { background: var(--over); }
   button:disabled { opacity: 0.3333; }
   .pip { left: calc(100% - 45.5px); }
