@@ -31,6 +31,8 @@ WHOLE = [
     "page-live-connections",
     # Settings ▸ Privacy ▸ Fingerprinting protection.
     "cra-prefs", "fingerprinting-protection",
+    # Print preview is as high as its page lets it be: that page may be half of a split, or another profile's.
+    "cra-print-preview-size",
     # What nobody uses: parts Chrome downloads for itself, and a file of figures that go nowhere.
     "cra-prune-component-updater", "cra-no-persistent-histograms",
     # Extensions: Manifest V2, and those shared between profiles (cra_desktop/profile_extensions.cc has the hooks' part).

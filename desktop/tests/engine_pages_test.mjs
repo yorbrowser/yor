@@ -116,6 +116,30 @@ test("engine_pages_test", async () => {
       need(await ui.eval("1 + 1") === 2, "and Yor goes on there too");
       picture("customize");
     },
+    // Print preview is as high as the page has room for.
+    // promise: #3008
+    async print() {
+      pages["/sheet"] = "<title>Sheet</title><h1>Sheet</h1><p>To print</p>";
+      const preview = async (tab, what, closes = true) => {
+        const [wide, tall] = await tab.eval("[innerWidth, innerHeight]");
+        await tab.eval("setTimeout(() => print(), 0); 1");
+        const shown = await until(`${what}: the preview opens`, () => target((url) => url.startsWith("chrome://print")));
+        await sleep(1500);
+        const [w, h] = await shown.eval("[innerWidth, innerHeight]");
+        picture(`print-${what.replaceAll(" ", "-")}`);
+        console.log(`${what}: the page is ${wide} by ${tall}, its preview ${w} by ${h}`);
+        if (closes) await real("tap Escape");
+        if (closes) await until("Escape closes it", async () => !(await target((url) => url.startsWith("chrome://print"))));
+        // Chrome's 25 on each side, and as high as there is room for.
+        need(w <= wide - 50 && h > 480 && h <= tall, `${what}: its preview is as large as the page lets it be`);
+      };
+      await preview(await open("/sheet"), "a page");
+      pages["/sheet-boxed"] = pages["/sheet"];
+      await open("/sheet-boxed");
+      await send({ do: "act", id: await ui.eval(`document.querySelector("nav [aria-current=page]").closest("[data-row]").dataset.row`), title: "moveToContainer", url: "C0A7A1E5-0000-4000-8000-000000000002" });
+      await sleep(2500);
+      await preview(await page("/sheet-boxed"), "another profile's page", false);
+    },
   };
   const failed = [];
   for (const [name, steps] of Object.entries(parts)) {
