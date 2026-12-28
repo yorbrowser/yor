@@ -182,6 +182,39 @@ class Gestures : public views::WidgetObserver {
     held_.Start(FROM_HERE, kHeld, base::BindRepeating(&Gestures::LookAtButton, base::Unretained(this)));
   }
 
+  // The video changed size (#534). Chromium would put the window inside the screen, as large as it likes.
+  std::optional<gfx::Rect> Resized(const gfx::Size& video) {
+    if (!tuck_ || !widget_) {
+      return std::nullopt;
+    }
+    auto [end, tuck] = tuck_->Resized(video.width(), video.height(), AllScreens());
+    if (end == PictureTuck::End::kBack) {
+      Untuck();
+      flight_.reset();
+      flies_.Stop();
+      rest_ = tuck.home;
+      return Of(rest_);
+    }
+    if (!flight_) {
+      // As much of it in sight as the window manager keeps there.
+      const double more = tuck_->shown - tuck.shown;
+      tuck.shown += more;
+      tuck.frame.x += tuck.right ? -more : more;
+      tuck_ = tuck;
+      if (!pressed_ && !fingers_) {
+        return Of(tuck.frame);
+      }
+    }
+    // In the person's hand, or on its way: it goes on from where it is.
+    Box now = Of(widget_->GetWindowBoundsInScreen());
+    now.width = frame_.width = tuck.frame.width;
+    now.height = frame_.height = tuck.frame.height;
+    if (flight_) {
+      TuckAway(tuck, now);
+    }
+    return Of(now);
+  }
+
   std::optional<gfx::Rect> Home() const { return tuck_ ? std::optional(Of(tuck_->home)) : std::nullopt; }
 
  private:
@@ -420,6 +453,7 @@ Gestures& TheGestures() {
 
 void InstallPictureGestures() {
   g_picture_event = [](views::Widget* widget, const ui::Event& event) { return TheGestures().Takes(widget, event); };
+  g_picture_resized = [](const gfx::Size& video) { return TheGestures().Resized(video); };
 }
 
 void SetPictureTucks(bool on) {

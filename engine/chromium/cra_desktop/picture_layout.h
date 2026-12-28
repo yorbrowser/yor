@@ -93,14 +93,17 @@ inline SkipRing SkipRingFor(bool ahead) {
   return {.sweep = ahead ? -308.0 : 308.0};
 }
 
+// A window of the video's shape, as wide as `width` but for Arc's limits on a screen with this free part.
+inline Box PictureSized(double width, double aspect, const Box& free) {
+  const double least = std::max(kPictureMinWidth, kPictureMinHeight * aspect);
+  const double w = std::round(std::min({std::max(width, least), std::max(kPictureMinWidth, std::floor(free.width)),
+                                        std::max(kPictureMinHeight, std::floor(free.height)) * aspect}));
+  return {0, 0, w, std::round(w / aspect)};
+}
+
 // Where the window opens on a screen's free part: where it was left, else Arc's top right corner.
 inline Box PictureFrame(double aspect, const Box& free, const std::optional<Box>& left) {
-  const double least = std::max(kPictureMinWidth, kPictureMinHeight * aspect);
-  const auto sized = [&](double width) {
-    const double w = std::round(std::min({std::max(width, least), std::max(kPictureMinWidth, std::floor(free.width)),
-                                          std::max(kPictureMinHeight, std::floor(free.height)) * aspect}));
-    return Box{0, 0, w, std::round(w / aspect)};
-  };
+  const auto sized = [&](double width) { return PictureSized(width, aspect, free); };
   if (left && left->width > 0 && left->height > 0 && left->x < free.right() && left->right() > free.x && left->y < free.bottom() &&
       left->bottom() > free.y) {
     Box frame = sized(left->width);

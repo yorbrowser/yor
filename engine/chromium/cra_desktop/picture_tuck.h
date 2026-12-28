@@ -98,8 +98,10 @@ struct PictureTuck {
 
   enum class End { kTucked, kBack, kFree };
   // The strip was dragged and the window let go at `at`: pulled in by a strip's width it comes back, wholly on the screen it stays
-  // there, and otherwise it is tucked away still, or on the other side.
-  std::pair<End, PictureTuck> Dropped(const Box& at, std::optional<Spot> pointer, const Screens& screens) const {
+  // there, and otherwise it is tucked away still, or on the other side. The video may have changed size meanwhile (#534).
+  std::pair<End, PictureTuck> Dropped(const Box& let_go, std::optional<Spot> pointer, const Screens& screens) const {
+    const Box size = Kept(let_go.width, let_go.height);
+    const Box at{let_go.x, let_go.bottom() - size.height, size.width, size.height};
     if (const auto other = Dropping(at, home, pointer, screens); other && other->right != right) {
       return {End::kTucked, *other};
     }
@@ -120,7 +122,26 @@ struct PictureTuck {
     return {End::kBack, *this};
   }
 
+  // The video is of another size now, `width` by `height`: the window keeps its own width in that shape, and its strip (#534). Back
+  // when the edge is gone, as another screen is beyond it now: to `home`.
+  std::pair<End, PictureTuck> Resized(double width, double height, const Screens& screens) const {
+    const PictureScreen* d = ScreenHolding(home, screens);
+    if (!d || width <= 0 || height <= 0) {
+      return {End::kBack, *this};
+    }
+    const Box kept = Kept(width, height), size = PictureSized(kept.width, kept.width / std::max(kept.height, 1.0), d->visible);
+    if (const auto again = At(right, frame.bottom() - size.height, home, size, *d, screens)) {
+      return {End::kTucked, *again};
+    }
+    PictureTuck back = *this;
+    back.home = Back(home, right, {frame.x, frame.y, size.width, size.height}, *d, screens);
+    return {End::kBack, back};
+  }
+
  private:
+  // The window's width in the shape of `width` by `height`.
+  Box Kept(double width, double height) const { return {0, 0, frame.width, std::round(frame.width * height / std::max(width, 1.0))}; }
+
   static std::optional<PictureTuck> At(bool right, double y, const Box& home, const Box& size, const PictureScreen& d, const Screens& screens) {
     // From the free part, so a bar on that side doesn't cover the strip.
     const Box& v = d.visible;

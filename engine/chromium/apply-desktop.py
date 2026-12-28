@@ -469,7 +469,10 @@ EDITS = mac_patches.edits() + glass_edits.edits() + [
     (PICTURE + ".cc", "  UpdateMaxSize(work_area);\n\n  const gfx::Rect bounds = GetBounds();\n",
      "  UpdateMaxSize(work_area);\n\n  if (cra_desktop::g_picture_frame && !has_been_shown_ && !natural_size_.IsEmpty()) {\n"
      "    const gfx::Rect frame = cra_desktop::g_picture_frame(natural_size_, work_area);\n"
-     "    UpdateLayerBoundsWithLetterboxing(frame.size());\n    return frame;\n  }\n\n  const gfx::Rect bounds = GetBounds();\n"),
+     "    UpdateLayerBoundsWithLetterboxing(frame.size());\n    return frame;\n  }\n"
+     "  if (cra_desktop::g_picture_resized && has_been_shown_ && !natural_size_.IsEmpty()) {\n"
+     "    if (const std::optional<gfx::Rect> frame = cra_desktop::g_picture_resized(natural_size_)) {\n"
+     "      UpdateLayerBoundsWithLetterboxing(frame->size());\n      return *frame;\n    }\n  }\n\n  const gfx::Rect bounds = GetBounds();\n"),
     # Arc's is there at once; Chrome's fades in for half a second, but on Windows (#2889).
     (PICTURE + ".cc", "#if BUILDFLAG(IS_WIN)\n  views::Widget::ShowInactive();\n#else\n  if (!fade_animator_) {\n",
      "#if BUILDFLAG(IS_WIN)\n  views::Widget::ShowInactive();\n#else\n  if (cra_desktop::g_picture_controls) {\n    views::Widget::ShowInactive();\n  } else {\n  if (!fade_animator_) {\n"),

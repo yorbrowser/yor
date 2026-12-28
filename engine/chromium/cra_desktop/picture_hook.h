@@ -4,6 +4,7 @@
 #define CRA_DESKTOP_PICTURE_HOOK_H_
 
 #include <memory>
+#include <optional>
 
 #include "base/functional/callback.h"
 #include "ui/gfx/geometry/rect.h"
@@ -42,6 +43,8 @@ inline void (*g_picture_left)(const gfx::Rect& frame) = nullptr;
 inline bool (*g_picture_event)(views::Widget* window, const ui::Event& event) = nullptr;
 // Tucked away past the screen's edge, its strip takes every press itself.
 inline bool g_picture_tucked = false;
+// Where it goes when its video turns to this size; none when it isn't tucked away.
+inline std::optional<gfx::Rect> (*g_picture_resized)(const gfx::Size& video) = nullptr;
 
 }  // namespace cra_desktop
 

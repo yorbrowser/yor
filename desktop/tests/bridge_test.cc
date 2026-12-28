@@ -188,8 +188,8 @@ int main() {
     const Box is = PicturePinch(frame, ax, ay).Magnify(by, min_width, min_height, max_width, max_height, free), at = to; \
     Expect(is.x == at.x && std::abs(is.y - at.y) <= 1 && is.width == at.width && is.height == at.height, "pinched: " #frame " " #by); \
   }
-  const PictureScreen first{{0, 0, 1728, 1117}, {0, 33, 1660, 1044}}, second{{-1200, 0, 1200, 1117}, {-1200, 0, 1200, 1117}};
-  const auto screens = [&](int n) { return n == 1 ? Screens{first} : Screens{first, second}; };
+  const PictureScreen first{{0, 0, 1728, 1117}, {0, 33, 1660, 1044}}, second{{-1200, 0, 1200, 1117}, {-1200, 0, 1200, 1117}}, third{{1728, 0, 1200, 1117}, {1728, 0, 1200, 1117}};
+  const auto screens = [&](int n) { return n == 1 ? Screens{first} : Screens{first, n == 2 ? second : third}; };
   const auto same = [&](const std::optional<PictureTuck>& a, const std::optional<PictureTuck>& b) {
     return a.has_value() == b.has_value() && (!a || (a->right == b->right && near(a->frame, b->frame) && near(a->home, b->home)));
   };
@@ -199,6 +199,12 @@ int main() {
   {                                                                                                         \
     const std::pair is = std::optional(from)->Dropped(at, std::nullopt, screens(1));                        \
     Expect(is.first == end && same(is.second, to), "its strip is dragged: " #at);                           \
+  }
+#define RESIZED(n, from, width, height, end, to)                                                            \
+  {                                                                                                         \
+    const std::pair is = std::optional(from)->Resized(width, height, screens(n));                           \
+    Expect(is.first == end && (end == PictureTuck::End::kBack ? near(is.second.home, std::optional(to)->home) : same(is.second, to)), \
+           "the video's size changes: " #n " " #width " by " #height);                                      \
   }
   auto more = *PictureTuck::Dropping({1500, 592, 400, 225}, {700, 492, 400, 225}, std::nullopt, screens(1));
   more.Held({1586, 592, 400, 225});
