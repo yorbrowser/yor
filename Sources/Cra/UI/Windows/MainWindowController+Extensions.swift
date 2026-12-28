@@ -889,7 +889,7 @@ extension MainWindowController {
         let sidebar = shell.sidebarHost as? SidebarView
         switch step {
         case "line":
-            CraLog.note("translate line: " + (sidebar?.debugTranslateLine ?? "none"))
+            CraLog.note("translate line: " + (sidebar?.debugTranslateLine ?? "none") + (sidebar?.debugTranslateShines == true ? " shining" : ""))
         case "layout":
             // #942: the field keeps 36 pt, the address dims and moves up, the line underlines on hover.
             guard let sidebar, let layout = sidebar.debugTranslateLayout else { return CraLog.note("translate layout: none") }

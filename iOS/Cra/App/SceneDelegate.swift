@@ -109,6 +109,9 @@ enum LaunchOptions {
     /// `-CraOpenLink <address>`: launches as another app's link does ("open in default browser"), not as a test's start page.
     static var openLink: URL? { LaunchOptions.value("CraOpenLink").flatMap(URL.init(string:)) }
     static var typedText: String? { LaunchOptions.value("CraType") }
+    /// `-CraTouchClaimDelay 0.25` hears that late what a page does itself with a touch, as from a game busy drawing.
+    static var touchClaimDelay: Double? { LaunchOptions.value("CraTouchClaimDelay").flatMap(Double.init) }
+
     static var homeButton: Bool { LaunchOptions.value("CraHomeButton") == "YES" }
     static var skipsSearch: Bool { LaunchOptions.value("CraSearch") == "NO" }
     /// `-CraOpenTo spaces` (or `search`): App Settings ▸ Open To for this launch, for a test.

@@ -33,6 +33,17 @@ struct FolderIconLookTests {
         #expect(IconPickerWidth.tabs(labels: [51.2, 48], standard: 108) == 134, "a folder's two tabs")
     }
 
+    /// Tabs of one width need three times "Изображение", 327 pt, in a picker of 303.
+    @Test func eachTabIsAsWideAsItsWordNeedsAndTogetherTheyFillTheirRoom() {
+        for (labels, standard) in [([34.6, 26.8, 38.7], 160.0), ([51.2, 48, 92], 160), ([51.2, 48], 108)] {
+            let total = IconPickerWidth.tabs(labels: labels, standard: standard)
+            let segments = IconPickerWidth.segments(labels: labels, total: total)
+            #expect(abs(segments.reduce(0, +) + Double(labels.count - 1) - total) < 0.001, "with the lines between them")
+            for (segment, label) in zip(segments, labels) { #expect(segment >= label + 16, "room on both sides of the word") }
+        }
+        #expect(IconPickerWidth.segments(labels: [], total: 160).isEmpty)
+    }
+
     @Test func theSwitchIsOffUntilTurnedOn() throws {
         let old = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"folderCards": true}"#.utf8))
         #expect(!old.moreFolderIcons)

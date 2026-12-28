@@ -3778,6 +3778,21 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
             show(pane.id, focus: true)
             return host
         }
+        return popupTabHost(url, from: source, opener: browser, inBackground: background, agentsBehind: agentsBehind)
+    }
+
+    /// The tab for a page a Peek's page made with window.open and holds on to (#3020). It goes where a Peek's new-tab
+    /// link goes (openLinkTab from `source`, the tab under the Peek, #202) and shows the page Chromium made, so that
+    /// keeps its opener.
+    func peekPopupTabHost(_ url: String, from source: UUID?, opener browser: CraBrowser) -> CraBrowser? {
+        let agentsBehind = agentKeepsBehind(tabsOf: source)
+        return popupTabHost(url, from: source, opener: browser, inBackground: agentsBehind, agentsBehind: agentsBehind, fromPeek: true)
+    }
+
+    /// The tab that takes the page `browser`'s page opened, placed from `source`; nil when a tab shows its address already
+    /// or it belongs in another profile. `fromPeek`: `browser` is a Peek's over `source`.
+    private func popupTabHost(_ url: String, from source: UUID?, opener browser: CraBrowser, inBackground background: Bool,
+                              agentsBehind: Bool, fromPeek: Bool = false) -> CraBrowser? {
         let sourceSpace = source.flatMap { store.spaceID(ofItem: $0) }
         let effectiveSourceSpace = sourceSpace ?? store.focusedSpaceID(window: windowID)
         let standalone = browser.isIncognito || store.isStandalone(window: windowID) || store.isStandalone(space: effectiveSourceSpace)
@@ -3821,9 +3836,9 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
         var grouped: LinkTabPlacement.Slot?
         var slot: LinkTabPlacement.Slot?
         if let source {
-            (slot, grouped) = firstLinkTabSlot(from: source, space: effectiveSourceSpace, trying: LinkTabPlacement.popupSlots(
-                background: background, backgroundTabsBelowCurrent: store.settings.backgroundTabsBelowCurrent, standalone: standalone,
-                pinnedFolderLinks: store.settings.linksStayInPinnedFolders))
+            (slot, grouped) = firstLinkTabSlot(from: source, space: effectiveSourceSpace, trying: LinkTabPlacement.linkTabSlots(
+                pagesNewTab: !fromPeek, background: background, backgroundTabsBelowCurrent: store.settings.backgroundTabsBelowCurrent,
+                standalone: standalone, pinnedFolderLinks: store.settings.linksStayInPinnedFolders))
         }
         let tab = store.createTab(url: url, in: sourceSpace, select: !background, parent: slot?.parent, index: slot?.index,
                                   window: windowID, referrer: source)
@@ -3832,6 +3847,11 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
             beginRedirectRouting(for: tab.id, space: effectiveSourceSpace)
         }
         if background { store.markUnread(tab.id, true) }
+        // The tab under the Peek moved to another profile while the Peek kept its page: the tab loads the address (#868).
+        if fromPeek, !standalone, store.profilePath(item: tab.id) != browser.profilePath {
+            if background { loadBehind(tab.id); delegate?.browserManagerOpenedInBackground(tab.id) } else { show(tab.id, focus: true) }
+            return nil
+        }
         let host = makePopupHost(for: tab.id, opener: browser)
         if background { delegate?.browserManagerOpenedInBackground(tab.id) } else { show(tab.id, focus: true) }
         return host

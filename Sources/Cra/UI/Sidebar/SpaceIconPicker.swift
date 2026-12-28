@@ -46,11 +46,12 @@ struct SpaceIconPicker: View {
 
     private var tabTitles: [String] { [L10n.tr("Emoji"), L10n.tr("Icon")] + (showsImage ? [L10n.tr("Image")] : []) }
 
-    private var tabsWidth: CGFloat {
+    private var tabWords: [Double] {
         let font = NSFont.systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
-        return IconPickerWidth.tabs(labels: tabTitles.map { ($0 as NSString).size(withAttributes: [.font: font]).width },
-                                    standard: showsImage ? 160 : 108)
+        return tabTitles.map { ($0 as NSString).size(withAttributes: [.font: font]).width }
     }
+
+    private var tabsWidth: CGFloat { IconPickerWidth.tabs(labels: tabWords, standard: showsImage ? 160 : 108) }
 
     @State private var tab = 0
     @State private var query = ""
@@ -82,12 +83,8 @@ struct SpaceIconPicker: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: Self.trashGap) {
-                Picker("", selection: $tab) {
-                    ForEach(Array(tabTitles.enumerated()), id: \.offset) { Text($0.element).tag($0.offset) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: tabsWidth)
+                IconPickerTabs(titles: tabTitles, widths: IconPickerWidth.segments(labels: tabWords, total: tabsWidth), selection: $tab)
+                    .frame(width: tabsWidth)
                 Button(action: onRemove) {
                     Image(systemName: "trash").font(.system(size: 14, weight: .regular))
                 }
@@ -266,6 +263,37 @@ private struct EmojiToneStrip: View {
     }
 }
 
+/// Emoji | Icon | Image, each tab in the width it is given (`IconPickerWidth.segments`). SwiftUI's segmented picker makes
+/// them one width, which macOS 27.0.1 doesn't squeeze into its frame.
+private struct IconPickerTabs: NSViewRepresentable {
+    let titles: [String]
+    let widths: [Double]
+    @Binding var selection: Int
+
+    final class Coordinator: NSObject {
+        var selection: Binding<Int>
+        init(selection: Binding<Int>) { self.selection = selection }
+        @objc func select(_ sender: NSSegmentedControl) { selection.wrappedValue = sender.selectedSegment }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(selection: $selection) }
+
+    func makeNSView(context: Context) -> NSSegmentedControl {
+        NSSegmentedControl(labels: titles, trackingMode: .selectOne,
+                           target: context.coordinator, action: #selector(Coordinator.select(_:)))
+    }
+
+    func updateNSView(_ control: NSSegmentedControl, context: Context) {
+        context.coordinator.selection = $selection
+        control.segmentCount = titles.count
+        for (index, (title, width)) in zip(titles, widths).enumerated() {
+            control.setLabel(title, forSegment: index)
+            control.setWidth(width, forSegment: index)
+        }
+        control.selectedSegment = selection
+    }
+}
+
 /// Esc closes the icon picker it sits in, as Arc's does (IconPickerEscape): a space's, a split's, a tab's or a folder's.
 struct IconPickerEscapeWatch: NSViewRepresentable {
     /// What the search field shows: "" on the Image tab, which has none.
@@ -346,22 +374,36 @@ final class IconPickerEscapeView: NSView {
 
     /// `cra://debug?iconPicker=`: "shown search=<text>" while a picker is on screen, else "closed".
     static var readout: String {
-        guard let open = all.allObjects.first(where: { $0.window?.isVisible == true }) else { return "closed" }
+        guard let open = shownPicker else { return "closed" }
         return "shown search=\(open.searchText)"
     }
 
     /// `cra://debug?iconPickerSize=`: the open popover's content size, the picker's in it, and the first and last point
     /// across that Emoji | Icon | Image takes.
     static var sizeReadout: String {
-        guard let open = all.allObjects.first(where: { $0.window?.isVisible == true }) else { return "closed" }
+        guard let open = shownPicker else { return "closed" }
         func size(_ view: NSView) -> String { "\(Int(view.bounds.width.rounded()))x\(Int(view.bounds.height.rounded()))" }
+        guard let (content, tabs) = parts(of: open) else { return "no tabs" }
+        let across = tabs.convert(tabs.bounds, to: open)
+        return "popover=\(size(content)) picker=\(size(open)) tabs=\(Int(across.minX.rounded()))-\(Int(across.maxX.rounded()))"
+    }
+
+    /// `cra://debug?iconPickerTab=<n>`: the nth of Emoji | Icon | Image, as picked there.
+    static func pickTab(_ n: Int) -> Bool {
+        guard let tabs = shownPicker.flatMap(parts(of:))?.tabs, (0..<tabs.segmentCount).contains(n) else { return false }
+        tabs.selectedSegment = n
+        return tabs.sendAction(tabs.action, to: tabs.target)
+    }
+
+    private static var shownPicker: IconPickerEscapeView? { all.allObjects.first { $0.window?.isVisible == true } }
+
+    private static func parts(of open: IconPickerEscapeView) -> (content: NSView, tabs: NSSegmentedControl)? {
         func tabs(under view: NSView) -> NSSegmentedControl? {
             (view as? NSSegmentedControl) ?? view.subviews.lazy.compactMap { tabs(under: $0) }.first
         }
         guard let content = sequence(first: open as NSView, next: \.superview).first(where: { $0.nextResponder is NSViewController }),
-              let tabs = tabs(under: content) else { return "no tabs" }
-        let across = tabs.convert(tabs.bounds, to: open)
-        return "popover=\(size(content)) picker=\(size(open)) tabs=\(Int(across.minX.rounded()))-\(Int(across.maxX.rounded()))"
+              let tabs = tabs(under: content) else { return nil }
+        return (content, tabs)
     }
 
     /// The open picker's window: `cra://debug?key=…&target=iconPicker` types into its search field.

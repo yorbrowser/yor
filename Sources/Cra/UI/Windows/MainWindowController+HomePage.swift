@@ -303,15 +303,64 @@ extension MainWindowController {
     func openHomeSite(_ site: FrequentSites.Site, modifiers: NSEvent.ModifierFlags) {
         if commandBar.isOpen { commandBar.close() }
         if modifiers.contains(.command) {
-            store.createTab(url: site.url, select: false, window: windowID, fresh: true)
+            let route = typedRoute(site.url).flatMap { store.isLocked(space: $0) ? nil : $0 }
+            store.createTab(url: site.url, in: route, select: false, window: windowID, fresh: true)
             return
         }
+        // An empty split pane was asked to be filled; the home page's New Tab, or a window without a tab, follows the rules.
+        if selectedTabID == nil || onEmptyHomeTab, opensHomeSiteByRule(site.url) { return }
         if selectedTab?.isEmptyTab == true {
+            let onHomePage = onEmptyHomeTab
             if selectedTabID == homeTabID { homeTabID = nil }
             loadInSelectedTab(site.url)
+            if onHomePage, let id = selectedTabID { browsers.beginRedirectRouting(for: id, space: focusedSpaceID) }
             return
         }
         store.createTab(url: site.url, window: windowID, fresh: true)
+    }
+
+    /// The tab in front is the New Tab ⌘T made for the home page, still empty: a new tab like any other to Air Traffic
+    /// Control, not an empty pane someone asked to fill (#3024).
+    var onEmptyHomeTab: Bool { selectedTabID != nil && selectedTabID == homeTabID && selectedTab?.isEmptyTab == true }
+
+    /// The empty New Tab goes when its address opened in a Little Window, as Escape closes it. One left for another tab
+    /// closes by itself (syncHomePage).
+    func closeEmptyHomeTab() {
+        guard onEmptyHomeTab, let id = homeTabID else { return }
+        homeTabID = nil
+        closeTab(id)
+    }
+
+    /// The space Air Traffic Control sends an address opened from the command bar or the home page to (#421); nil when no
+    /// rule names one that exists, and in a window that stands alone.
+    func typedRoute(_ url: String) -> UUID? {
+        guard !isStandalone, let id = store.settings.space(forTypedURL: url) else { return nil }
+        return store.orderedSpaces.contains(where: { $0.id == id }) ? id : nil
+    }
+
+    /// A page opened from the home page goes where its Air Traffic Control rule says, as an address typed there does
+    /// (handleCommit, #3024): a Little Window, or another space with the window going along. False without such a rule.
+    private func opensHomeSiteByRule(_ url: String) -> Bool {
+        if !isStandalone, case .littleWindow(let space)? = store.settings.littleWindow(forTypedURL: url) {
+            app.openLittleWindow(url: url, space: app.openableSpace(space))
+            closeEmptyHomeTab()
+            return true
+        }
+        guard let space = typedRoute(url), space != focusedSpaceID else { return false }
+        let open = { [weak self] in
+            guard let self else { return }
+            if let existing = store.reusableTab(for: url, in: space, fresh: true, window: windowID) {
+                store.selectTab(existing, in: space, window: windowID)
+            } else {
+                store.createTab(url: url, in: space, window: windowID, fresh: true)
+            }
+        }
+        // Behind the lock the page would open unseen: macOS asks first, and it opens once the space has.
+        guard store.isLocked(space: space) else { open(); return true }
+        app.unlockSpace(space) { [weak self] in
+            if self?.store.isLocked(space: space) == false { open() }
+        }
+        return true
     }
 
     /// cra://debug?homePage=<label> (scenario home-page): whether the window shows the page, on what, the bar and

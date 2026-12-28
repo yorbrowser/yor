@@ -85,9 +85,11 @@ public struct PageTranslation: Equatable, Sendable {
 
     /// The line under the address in the sidebar's URL field (the toolbar hidden), nil while the
     /// page offers nothing. Arc 1.17x, from #942's screenshots: "Translation Available" while the
-    /// page can be translated, "Translated" once it is (Arc's narrow-sidebar title is "Translate").
+    /// page can be translated, "Translated" once it is (Arc's narrow-sidebar title is "Translate"). Not in
+    /// Arc: "Translating…" while Cra works, with a soft light crossing the word (#2991).
     public func urlLine(narrow: Bool) -> String? {
         guard offersTranslation else { return nil }
+        if pending { return L10n.tr("Translating…") }
         if translated { return L10n.tr("Translated") }
         return narrow ? L10n.tr("Translate") : L10n.tr("Translation Available")
     }
@@ -178,6 +180,10 @@ public enum TranslateURLLine {
     public static let lineInk: Double = 0.8
     /// The line is underlined only on hover; its colour stays.
     public static func underlined(hovering: Bool) -> Bool { hovering }
+    /// While Cra translates (#2991, not in Arc): the light crosses "Translating…" in this time, and the toolbar's
+    /// button fades out, or back in, in this one.
+    public static let shineDuration: Double = 1.4
+    public static let pulseDuration: Double = 0.7
     /// The line's popover hangs from the whole field, its body as wide as the field (236 pt from 1 pt
     /// in, in #942's screenshot), not from the line.
     public static let popoverHangsFromField = true

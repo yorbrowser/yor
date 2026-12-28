@@ -41,6 +41,8 @@ final class SidebarView: NSView {
     var blockedPopupsFrameOnScreen: NSRect? { topBar.translateFrameOnScreen }
     /// Scenario hook (#310): what the URL field's translate line says, nil while it isn't shown.
     var debugTranslateLine: String? { topBar.debugTranslateLine }
+    /// The light crossing "Translating…" (#2991).
+    var debugTranslateShines: Bool { topBar.debugTranslateShines }
     var debugTranslateLayout: String? { topBar.debugTranslateLayout }
     func debugTranslateHover(_ on: Bool) -> Bool { topBar.debugTranslateHover(on) }
     /// Scenario hooks (#226): the URL field as if the pointer were over the header, and a press on
@@ -1114,6 +1116,7 @@ final class SidebarTopBarView: NSView {
         return window.convertToScreen(pill.convert(f, to: nil))
     }
     var debugTranslateLine: String? { pill.isHidden ? nil : pill.translateTitle }
+    var debugTranslateShines: Bool { !pill.isHidden && pill.translateShines }
     /// Scenario readouts (#942): the field's layout with its translate line, and whether the line underlines
     /// when hovered.
     var debugTranslateLayout: String? { pill.isHidden ? nil : pill.debugTranslateLayout }
@@ -1342,7 +1345,7 @@ final class SidebarTopBarView: NSView {
             pill.pinsProfile = profile
             pill.show(text: text, url: url, hasTab: tab != nil, colors: colors, active: active,
                       pinned: pinned, protectedMedia: tab.flatMap { ui.navState(for: $0.id).protectedMedia },
-                      translate: line,
+                      translate: line, translating: popups == 0 && translation?.pending == true,
                       reader: (tab.map { ui.navState(for: $0.id).reader } ?? .none).shown(store.settings.showReaderButton),
                       tabID: tab?.id,
                       // An empty split pane has no address: the bar's "Search or Enter URL…" fills it.
@@ -1873,6 +1876,7 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
     private let translateLine = TranslateLineButton()
     var onTranslate: () -> Void = {}
     var translateTitle: String? { translateLine.isHidden ? nil : translateLine.title }
+    var translateShines: Bool { !translateLine.isHidden && translateLine.debugShines }
     var translateFrame: NSRect? { translateLine.isHidden ? nil : translateLine.frame }
     /// Scenario readout (#942): the field's height, the address's and the line's baselines from its top,
     /// and their inks' alpha.
@@ -1888,7 +1892,7 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
     func debugTranslateHover(_ on: Bool) -> Bool { translateLine.debugHover(on) }
 
     func show(text: String, url: String, hasTab: Bool, colors: SidebarColors, active: Bool,
-              pinned: [(String, String, NSImage?)], protectedMedia: String? = nil, translate: String? = nil,
+              pinned: [(String, String, NSImage?)], protectedMedia: String? = nil, translate: String? = nil, translating: Bool = false,
               reader: ToolbarComposition.ReaderButton = .none,
               tabID: UUID? = nil, editInPlace: Bool = false, peek: Bool = false, searching: Bool = false) {
         // Another tab, or the option turned off, ends the edit; the same tab loading keeps it. A Peek
@@ -1903,6 +1907,7 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
         self.reader = reader
         translateLine.isHidden = translate == nil
         translateLine.title = translate ?? ""
+        translateLine.working = translating
         translateLine.ink = colors.textPrimary.withAlphaComponent(CGFloat(TranslateURLLine.lineInk))
         translateLine.action = { [weak self] in self?.onTranslate() }
         self.colors = colors
@@ -2508,6 +2513,34 @@ final class TranslateLineButton: NSView {
             needsLayout = true
         }
     }
+    /// The page is being translated (#2991): a soft light crosses the word until it is done. Still with Reduce Motion.
+    var working = false { didSet { if working != oldValue { shine() } } }
+    /// Scenario hook: the light is crossing.
+    var debugShines: Bool { layer?.mask?.animation(forKey: "cross") != nil }
+
+    private func shine() {
+        guard working, !ReduceMotion.isOn, bounds.width > 0 else {
+            layer?.mask = nil
+            return
+        }
+        // The word at 45 % of its ink, with a band of full ink moving over it.
+        let mask = CAGradientLayer()
+        let full = CGColor(gray: 0, alpha: 1), dim = CGColor(gray: 0, alpha: 0.45)
+        mask.colors = [dim, dim, full, dim, dim]
+        mask.locations = [0, 0.4, 0.5, 0.6, 1]
+        mask.startPoint = CGPoint(x: 0, y: 0.5)
+        mask.endPoint = CGPoint(x: 1, y: 0.5)
+        mask.frame = CGRect(x: -bounds.width, y: 0, width: bounds.width * 3, height: bounds.height)
+        let cross = CABasicAnimation(keyPath: "position.x")
+        cross.fromValue = -bounds.width * 0.3
+        cross.toValue = bounds.width * 1.3
+        cross.duration = TranslateURLLine.shineDuration
+        cross.repeatAsAmbient()
+        cross.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        mask.add(cross, forKey: "cross")
+        layer?.mask = mask
+    }
+
     /// The text's baseline from the button's top.
     var baselineFromTop: CGFloat {
         let h = label.intrinsicContentSize.height
@@ -2551,6 +2584,8 @@ final class TranslateLineButton: NSView {
         super.layout()
         let h = label.intrinsicContentSize.height
         label.frame = NSRect(x: -SidebarText.inset, y: (bounds.height - h) / 2, width: bounds.width + 2 * SidebarText.inset, height: h)
+        // The word's width came with this layout.
+        if working, layer?.mask?.bounds.width != bounds.width * 3 { shine() }
     }
 
     override func accessibilityPerformPress() -> Bool { action(); return true }

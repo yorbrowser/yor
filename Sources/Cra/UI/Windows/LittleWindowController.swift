@@ -272,6 +272,9 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     /// The tab the Peek came from: links that leave the Peek open as tabs placed from it, and
     /// the Peek waits on it while another tab is on screen (#242).
     let peekSourceTab: UUID?
+    /// The address of the page this Peek's page just made with window.open, whose tab shows that page (#3020):
+    /// set when Chromium asks (keepsOpenedPageForURL), used up when it hands the page over (popupHostForURL).
+    private var openedPageForTab: String?
     /// The space it was opened from (AppDelegate.originSpace): while that one is locked, the window is out of sight (#929).
     var originSpaceID: UUID?
     private(set) var hiddenWithSpace = false
@@ -834,6 +837,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
             self?.browsersBehind.putBack(clickedIfKey: true)
             self?.browsersBehind = .none
             self?.app.putWindowsBackInStrip()
+            self?.app.linkHandled()
         }
     }
 
@@ -1445,9 +1449,15 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     }
 
     /// A page this window's page opened with window.open and holds on to stays a window of its own
-    /// (LittleWindowLinks, #1335). A Peek's goes as before: a tab (PeekTrigger.leavesPeek, #202).
+    /// (LittleWindowLinks, #1335). A Peek's leaves it for a tab (#202), which shows that page with its opener (#3020).
     func browser(_ browser: CraBrowser, keepsOpenedPageForURL url: String) -> Bool {
-        !isPeek && !LittleWindowLinks.loadsInWindow(url, shiftClick: false, newTab: true, keepsOpener: true)
+        guard isPeek else { return !LittleWindowLinks.loadsInWindow(url, shiftClick: false, newTab: true, keepsOpener: true) }
+        let click = PageLastClick.last(in: browser.containerView)
+        let outcome = WindowLinkClick.newTabOrWindow(url, shiftClick: false, newTab: true, clickModifiers: click.modifiers,
+                                                     clickAge: click.age, in: linkPlace, littleWindowSwitch: littleWindowSwitch)
+        guard PeekTrigger.keepsOpenedPage(url, keysDecide: outcome != nil) else { return false }
+        openedPageForTab = url
+        return true
     }
 
     /// Links that want a new tab (the page menu's) open another little window; one a WebKit page opens loads in it first
@@ -1541,6 +1551,12 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
         if isPeek, background {
             openTabFromPeek(url, inBackground: true)
             return nil
+        }
+        // A sign-in pop-up (window.open with features) never asked keepsOpenedPageForURL: it stays a window.
+        let forTab = openedPageForTab == url
+        openedPageForTab = nil
+        if isPeek, forTab, let parent = peekParent {
+            return parent.browsers.peekPopupTabHost(url, from: peekSourceTab, opener: browser)
         }
         let w = app.makeLittleWindow(url: nil, opener: browser)
         w.state.url = url

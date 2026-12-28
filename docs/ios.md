@@ -52,6 +52,7 @@ Launch arguments put the app in a state for a screenshot or a test:
 | `-CraSearch NO` | Launches without the search sheet |
 | `-CraOpenTo spaces` or `search` | App Settings ▸ Open To for this launch: `spaces` opens on the Mac's Spaces when they are on the phone |
 | `-CraShortcut <type>` | Starts as the home-screen quick action of that type would (`change-icon`, `voice-search`, `search`) |
+| `-CraTouchClaimDelay 0.25` | A page's answer that a touch is its own comes this many seconds late, as from a game busy drawing |
 | `-CraFakeModel YES` | Canned answers in place of the on-device model |
 | `-CraSummarize YES` | Summarizes the first page once it has loaded |
 | `-CraSyncDir <folder>` or `demo` | The folder the Mac's sidebar syncs into, or a made-up sidebar |

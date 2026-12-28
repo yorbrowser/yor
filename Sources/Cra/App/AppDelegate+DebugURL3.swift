@@ -561,7 +561,7 @@ extension AppDelegate {
         // resize the window, then a double click on the strip above the card (its first click starts a window drag), all
         // through the app's event queue as a mouse sends them; two seconds later cra.log says whether the window zoomed and
         // stayed so. The release of the double click went on to AppKit's title bar, which had the edge's press, and it
-        // zoomed the window straight back (3 Dec 2026, TitleStripPress).
+        // zoomed the window straight back (3 Dec 2026, TitleStripPress). `fills`: it fills its screen, so Cra starts its drags (#3030).
         if let label = dict["stripDoubleClick"] {
             // On the left half of its screen at full height, as Rectangle's ⌃⌥← leaves it: the zoom only widens the window,
             // so the release still lands on the strip.
@@ -582,7 +582,8 @@ extension AppDelegate {
                     }
                 }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-                    CraLog.note("strip double click \(label): zoomed=\(w.isZoomed ? 1 : 0) grew=\(w.frame.width > before.width + 1 ? 1 : 0)")
+                    CraLog.note("strip double click \(label): zoomed=\(w.isZoomed ? 1 : 0) grew=\(w.frame.width > before.width + 1 ? 1 : 0) "
+                        + "fills=\(w.isFilledForDrag ? 1 : 0)")
                 }
             }
             return true

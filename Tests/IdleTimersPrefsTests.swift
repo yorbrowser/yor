@@ -226,6 +226,7 @@ enum IdleTimersPrefsTests {
         await testSoftwareUpdaterBundleCheckTimerLifecycle()
         testSoftwareUpdaterPrepareLaunchFlags()
         testUpdateIsNotedAsCraStarts()
+        testOnlyTheUpdatedCraTakesTheUpdateNote()
         testAutomaticRestartWaitsForPagesAndDownloads()
         testTranslatedSitePromptsResetCoversContainers()
         print("Idle timers and prefs: \(checks) checks passed")
@@ -1054,6 +1055,35 @@ enum IdleTimersPrefsTests {
         expect(app.store.settings.homePage.whatsNewVersion == "1.0.3", "the update is noted as Cra starts (#2943)")
         updated.dismissBanner()
         expect(updated.updatedTo == nil && app.store.settings.homePage.whatsNewVersion == "1.0.3", "and stays when its card is closed")
+    }
+
+    /// The note that brings the "Cra updated!" card survives every other copy of Cra that starts before the updated one: a
+    /// copy on a data folder of its own shares the installed Cra's defaults, and a development build is another build.
+    @MainActor
+    private static func testOnlyTheUpdatedCraTakesTheUpdateNote() {
+        let d = UserDefaults(suiteName: "dk.kildahl.cra.update-note-test")!
+        let (note, restarted) = ("updateSummaryPendingBuild", "automaticUpdateWillRelaunchApp")
+        defer { d.removePersistentDomain(forName: "dk.kildahl.cra.update-note-test") }
+        func launch(build: String, dataFolder: String? = nil) -> SoftwareUpdater {
+            let updater = SoftwareUpdater()
+            updater.prepareLaunchFlags(environment: dataFolder.map { ["CRA_DATA_DIR": $0] } ?? [:], defaults: d,
+                                       bundleID: "dk.kildahl.cra", version: "1.0.7", build: build)
+            return updater
+        }
+        d.set("1007", forKey: note)
+        d.set(true, forKey: restarted)
+
+        let scenario = launch(build: "1007", dataFolder: "/tmp/cra-scenario")
+        expect(scenario.updatedTo == nil && !scenario.launchedByAutoUpdate, "a test copy isn't after the installed Cra's update")
+        expect(d.string(forKey: note) == "1007" && d.bool(forKey: restarted), "and leaves its notes alone")
+
+        let other = launch(build: "1")
+        expect(other.updatedTo == nil && d.string(forKey: note) == "1007", "another build leaves the note for the one it names")
+
+        let updated = launch(build: "1007")
+        expect(updated.updatedTo == "1.0.7", "the updated Cra shows its card")
+        expect(d.string(forKey: note) == nil, "once")
+        expect(launch(build: "1007").updatedTo == nil, "and not at the launch after")
     }
 
     // promise: #2909

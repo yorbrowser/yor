@@ -12,7 +12,13 @@ final class ObserverBag {
     static var alive: Int { count.withLock { $0 } }
     private static let count = OSAllocatedUnfairLock(initialState: 0)
 
-    init() { Self.count.withLock { $0 += 1 } }
+    private let ofWindow: Bool
+
+    /// `ofWindow`: a window's, counted in `alive`. Not so for what lives as long as Cra does.
+    init(ofWindow: Bool = true) {
+        self.ofWindow = ofWindow
+        if ofWindow { Self.count.withLock { $0 += 1 } }
+    }
 
     func observe(_ name: Notification.Name, object: Any? = nil, center: NotificationCenter = .default,
                  queue: OperationQueue? = .main, using block: @escaping @Sendable (Notification) -> Void) {
@@ -26,6 +32,6 @@ final class ObserverBag {
 
     deinit {
         removeAll()
-        Self.count.withLock { $0 -= 1 }
+        if ofWindow { Self.count.withLock { $0 -= 1 } }
     }
 }

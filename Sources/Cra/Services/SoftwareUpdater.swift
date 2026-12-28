@@ -227,23 +227,25 @@ extension SoftwareUpdater {
     /// Shortens every wait of the automatic restart to this many seconds, for testing.
     private var quickRestart: TimeInterval? { ProcessInfo.processInfo.environment["CRA_UPDATE_IDLE_SECONDS"].flatMap(TimeInterval.init) }
 
-    func prepareLaunchFlags() {
+    /// Reads what the launch before this one noted: an update it was about to start (UpdateMarker), and that the restart was
+    /// automatic. The arguments are the tests'.
+    func prepareLaunchFlags(environment: [String: String] = ProcessInfo.processInfo.environment, defaults d: UserDefaults = .standard,
+                            bundleID: String? = Bundle.main.bundleIdentifier,
+                            version: String? = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+                            build: String? = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String) {
         guard !launchFlagsPrepared else { return }
         launchFlagsPrepared = true
-        let d = UserDefaults.standard
-        launchedByAutoUpdate = d.bool(forKey: Keys.autoRelaunch)
-            || ProcessInfo.processInfo.environment["CRA_TEST_AUTO_UPDATE_LAUNCH"] == "1"
-        d.removeObject(forKey: Keys.autoRelaunch)
-        if let build = d.string(forKey: Keys.pendingBuild) {
-            d.removeObject(forKey: Keys.pendingBuild)
-            if build == Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String {
-                updatedTo = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        if UpdateMarker.isOurs(dataFolder: environment["CRA_DATA_DIR"], bundleID: bundleID) {
+            launchedByAutoUpdate = d.bool(forKey: Keys.autoRelaunch)
+            d.removeObject(forKey: Keys.autoRelaunch)
+            if UpdateMarker.isFirstLaunch(noted: d.string(forKey: Keys.pendingBuild), running: build) {
+                d.removeObject(forKey: Keys.pendingBuild)
+                updatedTo = version
             }
         }
+        if environment["CRA_TEST_AUTO_UPDATE_LAUNCH"] == "1" { launchedByAutoUpdate = true }
         // Scenarios: a launch as the first one after an update.
-        if ProcessInfo.processInfo.environment["CRA_TEST_UPDATED_LAUNCH"] == "1" {
-            updatedTo = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        }
+        if environment["CRA_TEST_UPDATED_LAUNCH"] == "1" { updatedTo = version }
     }
 
     func start(app: AppDelegate) {
@@ -599,7 +601,7 @@ extension SoftwareUpdater {
             if let reason = reason ?? restartBlocker(app) { return noteWaiting(reason) }
             NSLog("Cra: restarting to install the downloaded update")
             CraLog.note("updater: nobody is here, restarting into \(readyRelease?.version ?? "the update")")
-            UserDefaults.standard.set(true, forKey: Keys.autoRelaunch)
+            if ownsUpdateMarker { UserDefaults.standard.set(true, forKey: Keys.autoRelaunch) }
             installAndRelaunch()
         }
     }
@@ -661,14 +663,24 @@ extension SoftwareUpdater: SPUUpdaterDelegate {
         readyRelease = Release(item)
         foundRelease = nil
         bannerDismissed = false
-        UserDefaults.standard.set(item.versionString, forKey: Keys.pendingBuild)
+        noteUpdate(to: item)
         scheduleAutoRestart()
         prewarmer.staged(build: item.versionString)
         return true
     }
 
     func updater(_ updater: SPUUpdater, willInstallUpdate item: SUAppcastItem) {
+        noteUpdate(to: item)
+    }
+
+    /// For the updated Cra's first launch (prepareLaunchFlags).
+    private func noteUpdate(to item: SUAppcastItem) {
+        guard ownsUpdateMarker else { return }
         UserDefaults.standard.set(item.versionString, forKey: Keys.pendingBuild)
+    }
+
+    private var ownsUpdateMarker: Bool {
+        UpdateMarker.isOurs(dataFolder: ProcessInfo.processInfo.environment["CRA_DATA_DIR"], bundleID: Bundle.main.bundleIdentifier)
     }
 
     func updater(_ updater: SPUUpdater, didAbortWithError error: Error) {

@@ -10,7 +10,8 @@
      Short ones do, and so do words usually written with it: コピー, プライバシー, バッテリー.
    - -ear, -ure and the like don't: クリア, キャプチャ.
    Quotes are “ ”, the question mark is a half-width ?, and there is no space between Japanese and Latin letters or
-   digits. Boost, Easel, Little Window, Peek, Max, Zap and Air Traffic Control stay in English. */
+   digits, except around an example address, so that its end is clear: https://example.com のように.
+   Boost, Easel, Little Window, Peek, Max, Zap and Air Traffic Control stay in English. */
 
 /* The menu bar: Cra, File and Edit */
 "Cra" = "Cra";
@@ -1537,6 +1538,8 @@
 "Add a folder that fills itself with the Google Docs, Sheets and Slides you opened lately." = "最近開いたGoogleドキュメント、スプレッドシート、スライドが自動で入るフォルダーを追加します。";
 "New GitHub Live Folder" = "GitHubの新規ライブフォルダー";
 "Add a folder that fills itself with your open pull requests and review requests." = "自分のオープン中のプルリクエストと、レビューを依頼されたプルリクエストが自動で入るフォルダーを追加します。";
+"New GitHub Enterprise Live Folder" = "GitHub Enterpriseの新規ライブフォルダー";
+"Add a folder that fills itself with pull requests from your company’s GitHub server." = "会社のGitHubサーバーから、自分のプルリクエストと、レビューを依頼されたプルリクエストが自動で入るフォルダーを追加します。";
 "New GitLab Live Folder" = "GitLabの新規ライブフォルダー";
 "Add a folder that fills itself with your merge requests." = "自分が作成、担当、またはレビューするマージリクエストが自動で入るフォルダーを追加します。";
 "New Jira Live Folder" = "Jiraの新規ライブフォルダー";
@@ -1795,7 +1798,7 @@
 "Enter your provider’s DNS-over-HTTPS URL." = "プロバイダーのDNS over HTTPSのURLを入力します。";
 "Custom provider" = "カスタムプロバイダー";
 "Use" = "使用";
-"Enter one or more https:// templates, like https://dns.example/dns-query{?dns}." = "https://dns.example/dns-query{?dns}のような、https://で始まるテンプレートを1つ以上入力してください。";
+"Enter one or more https:// templates, like https://dns.example/dns-query{?dns}." = "https://dns.example/dns-query{?dns} のような、https://で始まるテンプレートを1つ以上入力してください。";
 "Cra couldn’t change secure DNS." = "セキュアDNSの設定を変更できませんでした。";
 "Set by your organization. %@" = "組織によって設定されています。%@";
 "Lookups go in plain text to the network’s resolver." = "問い合わせは暗号化されずに、ネットワークのDNSサーバーに送られます。";
@@ -1865,7 +1868,7 @@
 "List address" = "リストのアドレス";
 "Choose File…" = "ファイルを選択…";
 "Choose a block list: a hosts file, a list of domains or an Adblock Plus list." = "ブロックリストを選択してください。hostsファイル、ドメインの一覧、Adblock Plus形式のリストを使えます。";
-"Enter the list’s web address, like https://example.com/list.txt." = "https://example.com/list.txtのように、リストのウェブアドレスを入力してください。";
+"Enter the list’s web address, like https://example.com/list.txt." = "https://example.com/list.txt のように、リストのウェブアドレスを入力してください。";
 "Lists update by themselves from their hosts. Filtering stays on this Mac." = "リストは配布元から自動的に更新されます。フィルターの処理はこのMacの中だけで行われます。";
 "Custom filters" = "カスタムフィルター";
 "Use my filters" = "自分のフィルターを使用";
@@ -2131,6 +2134,19 @@
 "Sign back in to GitHub." = "もう一度GitHubにログインしてください。";
 "We’re having trouble connecting to GitHub; click here to see your Pull Requests." = "GitHubにうまく接続できません。クリックするとプルリクエストを表示します。";
 
+/* Live folders: GitHub Enterprise */
+"Add a GitHub Enterprise Live Folder" = "GitHub Enterpriseのライブフォルダーを追加";
+"Enter the address you open GitHub Enterprise at. The folder signs in with this Space’s Profile." = "GitHub Enterpriseを開くときのアドレスを入力してください。このスペースのプロファイルのログイン状態を使います。";
+"That isn’t a GitHub Enterprise address" = "GitHub Enterpriseのアドレスではありません";
+"Use the address you open GitHub Enterprise at, like https://github.example.com." = "https://github.example.com のように、GitHub Enterpriseを開くときのアドレスを入力してください。";
+"Not signed in to GitHub Enterprise" = "GitHub Enterpriseにログインしていません";
+"GitHub Enterprise rate limit exceeded" = "GitHub Enterpriseへのアクセス回数が上限に達しました";
+"Failed to update: unexpected GitHub Enterprise response" = "更新できませんでした: GitHub Enterpriseから予期しない応答がありました";
+"Failed to update: GitHub Enterprise can’t be reached" = "更新できませんでした: GitHub Enterpriseに接続できません";
+"Sign In to GitHub Enterprise…" = "GitHub Enterpriseにログイン…";
+"Sign back in to GitHub Enterprise." = "もう一度GitHub Enterpriseにログインしてください。";
+"We’re having trouble connecting to GitHub Enterprise; click here to see your Pull Requests." = "GitHub Enterpriseにうまく接続できません。クリックするとプルリクエストを表示します。";
+
 /* Live folders: GitLab */
 "Merge Requests" = "マージリクエスト";
 "Projects" = "プロジェクト";
@@ -2138,7 +2154,7 @@
 "Add a GitLab Live Folder" = "GitLabのライブフォルダーを追加";
 "Enter your GitLab’s address, or leave it empty for GitLab.com. The folder signs in with this Space’s Profile." = "お使いのGitLabのアドレスを入力してください。GitLab.comの場合は空欄のままにします。このスペースのプロファイルのログイン状態を使います。";
 "That isn’t a GitLab address" = "GitLabのアドレスではありません";
-"Use the address you open GitLab at, like https://gitlab.example.com." = "https://gitlab.example.comのように、GitLabを開くときのアドレスを入力してください。";
+"Use the address you open GitLab at, like https://gitlab.example.com." = "https://gitlab.example.com のように、GitLabを開くときのアドレスを入力してください。";
 "Not signed in to GitLab" = "GitLabにログインしていません";
 "GitLab rate limit exceeded" = "GitLabへのアクセス回数が上限に達しました";
 "Failed to update: unexpected GitLab response" = "更新できませんでした: GitLabから予期しない応答がありました";
@@ -2154,7 +2170,7 @@
 "Add an Azure DevOps Live Folder" = "Azure DevOpsのライブフォルダーを追加";
 "Enter your organization’s address, or your Azure DevOps Server collection. The folder signs in with this Space’s Profile." = "組織のアドレスか、Azure DevOps Serverのコレクションのアドレスを入力してください。このスペースのプロファイルのログイン状態を使います。";
 "That isn’t an Azure DevOps address" = "Azure DevOpsのアドレスではありません";
-"Use the address you open Azure DevOps at, like https://dev.azure.com/example." = "https://dev.azure.com/exampleのように、Azure DevOpsを開くときのアドレスを入力してください。";
+"Use the address you open Azure DevOps at, like https://dev.azure.com/example." = "https://dev.azure.com/example のように、Azure DevOpsを開くときのアドレスを入力してください。";
 "Not signed in to Azure DevOps" = "Azure DevOpsにログインしていません";
 "Azure DevOps rate limit exceeded" = "Azure DevOpsへのアクセス回数が上限に達しました";
 "Could not load pull requests. Check the organization’s address and your access." = "プルリクエストを読み込めませんでした。組織のアドレスとアクセス権を確認してください。";
@@ -2175,7 +2191,7 @@
 "Add a Jira Live Folder" = "Jiraのライブフォルダーを追加";
 "Enter the address you open Jira at: your Jira Cloud site, or your Jira Data Center server with its path if needed. The folder signs in with this Space’s Profile." = "Jiraを開くときのアドレスを入力してください。Jira Cloudのサイトか、Jira Data Centerのサーバー（必要な場合はパスも含む）のアドレスです。このスペースのプロファイルのログイン状態を使います。";
 "That isn’t a Jira address" = "Jiraのアドレスではありません";
-"Use the address you open Jira at, like https://example.atlassian.net or https://jira.example.com." = "https://example.atlassian.netやhttps://jira.example.comのように、Jiraを開くときのアドレスを入力してください。";
+"Use the address you open Jira at, like https://example.atlassian.net or https://jira.example.com." = "https://example.atlassian.net や https://jira.example.com のように、Jiraを開くときのアドレスを入力してください。";
 "Not signed in to Jira" = "Jiraにログインしていません";
 "Jira rate limit exceeded" = "Jiraへのアクセス回数が上限に達しました";
 "Could not load Jira issues. Check the server address and your access permissions." = "Jiraの課題を読み込めませんでした。サーバーのアドレスとアクセス権を確認してください。";
@@ -2218,7 +2234,7 @@
 "Add an RSS Live Folder" = "RSSのライブフォルダーを追加";
 "Enter a feed URL or any website address to auto-discover its RSS or Atom feed." = "フィードのURLか、ウェブサイトのアドレスを入力してください。ウェブサイトの場合は、RSSまたはAtomのフィードを自動的に探します。";
 "That isn’t a valid web address" = "有効なウェブアドレスではありません";
-"Enter an http:// or https:// website or feed URL, like https://example.com/feed.xml." = "https://example.com/feed.xmlのように、http://またはhttps://で始まるウェブサイトかフィードのURLを入力してください。";
+"Enter an http:// or https:// website or feed URL, like https://example.com/feed.xml." = "https://example.com/feed.xml のように、http://またはhttps://で始まるウェブサイトかフィードのURLを入力してください。";
 "Feed requires sign-in or access permission" = "このフィードを見るには、ログインまたはアクセス権が必要です";
 "Feed server rate limit exceeded" = "フィードのサーバーへのアクセス回数が上限に達しました";
 "Could not find or parse an RSS or Atom feed at that address" = "このアドレスでは、RSSまたはAtomのフィードが見つからないか、読み取れませんでした";

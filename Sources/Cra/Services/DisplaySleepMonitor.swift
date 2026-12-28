@@ -14,7 +14,7 @@ final class DisplaySleepMonitor {
 
     private let notificationCenter: NotificationCenter
     private let clock: Scheduler
-    private let observers = ObserverBag()
+    private let observers = ObserverBag(ofWindow: false)
     private(set) var isAsleep = false
     private var testOverride: AppHiddenPages.DisplaySleepState?
     private var sleptAt: Date?

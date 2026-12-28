@@ -21,7 +21,7 @@
 ^Sources/Cra/UI/Sidebar/(FolderIconPicker|SpaceIconPicker)\.swift	more-folder-icons,folder-symbol-search,space-icon-picker-stays-open,icon-picker-russian-tabs
 ^Sources/Cra/Services/WebKit/WebKitBrowser\.swift	boost-webkit-capture,webkit-drm-tabs,webkit-pip-opted-out,middle-click-link-webkit
 ^Sources/Cra/UI/SiteControlCenter\.swift	site-controls-action-hover,site-controls-footer-fill,site-controls-settings-peek,site-controls-arrow,peek-site-controls,sidebar-site-controls-boosted
-^Sources/Cra/UI/Windows/(LittleWindowController\+Peek|PeekChrome|PeekDimPanel)\.swift	peek-origin-frame,peek-close-speed,peek-backdrop,peek-card-draws-back,peek-parked-stops-drawing,peek-per-tab,peek-ctrl-tab,peek-permission-card,peek-swipe-dismiss,peek-escape-closes,peek-expand-bounce,peek-reopen-from-pointer,peek-large-window-picture
+^Sources/Cra/UI/Windows/(LittleWindowController\+Peek|PeekChrome|PeekDimPanel)\.swift	peek-origin-frame,peek-close-speed,peek-backdrop,peek-card-draws-back,peek-parked-stops-drawing,peek-per-tab,peek-window-open-keeps-opener,peek-ctrl-tab,peek-permission-card,peek-swipe-dismiss,peek-escape-closes,peek-expand-bounce,peek-reopen-from-pointer,peek-large-window-picture
 ^(Sources/Cra/UI/PictureInPicture/|Packages/CraCore/Sources/CraCore/(WindowCoverage|PictureInPicture[A-Za-z]*)\.swift)	pip-press-parked-window-stays,pip-press-stage-manager,pip-press-app-fullscreen,pip-press-app-fullscreen-stay,pip-minimize,pip-press-settings-stays-behind,pip-subtitles,pip-no-fade,pip-corner-drag
 ^Sources/Cra/UI/Sidebar/NowPlaying(Fill|Tray|Island|Ride)\.swift	player-card-overlay-ground,player-floating-card-ground,player-island,player-island-opens-as-arc,player-volume-drawer-rides
 ^(Sources/Cra/UI/CommandBar/CommandBarView|Packages/CraCore/Sources/CraCore/CommandBarSpaceRow)\.swift	command-bar-space-first,space-name-icons,command-bar-row-details
@@ -64,5 +64,6 @@
 ^Sources/Cra/Services/TranslatedSitePrompts\.swift	settings-translate-reset
 ^(Packages/CraCore/Sources/CraCore/SpaceIconTint|Sources/Cra/UI/SpaceIconImage)\.swift	space-picture-tint
 ^(Packages/CraCore/Sources/CraCore/LittleWindow(Raise|Activation)|Sources/Cra/UI/Windows/LittleShellView)\.swift	little-window-leaves-browser,little-window-no-browser-flash,link-that-never-comes,little-window-activates-on-desktop,little-window-stage-manager,little-window-stage-manager-click
-^(Sources/Cra/Services/SoftwareUpdater|Packages/CraCore/Sources/CraCore/UpdateRestartHold)\.swift	update-restart-asks-pages,updater-relaunch-downloads
+^(Sources/Cra/Services/SoftwareUpdater|Packages/CraCore/Sources/CraCore/(UpdateRestartHold|UpdateMarker))\.swift	update-restart-asks-pages,updater-relaunch-downloads,home-page-whats-new-version
 ^(Sources/Cra/Services/Import/(SafariImporter|BookmarksFileImporter)|Packages/CraCore/Sources/CraCore/Bookmark(HTML|TextDecoder))\.swift	bookmarks-file-import
+^(Packages/CraCore/Sources/CraCore/TypedDestination|Sources/Cra/UI/Windows/MainWindowController\+HomePage)\.swift	home-page-follows-routes,home-page-route-locked-space,command-bar-route,command-bar-route-little-window

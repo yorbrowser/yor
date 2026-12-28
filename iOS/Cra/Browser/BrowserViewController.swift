@@ -360,6 +360,8 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
     var pagePinchAction: MobilePagePinch.Action?
     /// The fingers have come together enough for the page to follow them.
     var pagePinchUnderWay = false
+    /// The page has let go of the fingers: its own pinch to zoom has started (`MobilePagePinch.isOurs`, #3013).
+    var pagePinchIsOurs = false
     var barSwipePullsSearch = false
     /// How far up the search sheet is being pulled out of the pill, while it is (#623).
     var searchPull: CGFloat?

@@ -1264,6 +1264,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let flags = activationFlags
         let debugLink = debugLinkOnComingForward
         debugLinkOnComingForward = nil
+        var putBehind: [Int] = []
+        defer { keyForLink.cameForward(putBehind: putBehind); videosComeHome() }
         // The window server is asked only for an activation that says a link is coming.
         let missionControl = LittleWindowRaise.comesForwardForLink(activationFlags: flags) && MainWindowController.missionControlShowing()
         if missionControl { CraLog.note("coming forward from Mission Control: the window picked stays in front") }
@@ -1277,6 +1279,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let behind = BrowserWindowsBehind(comingForward: NSApp.windows, stack: before.stack,
                                           displays: MainWindowController.activeDisplayBounds())
         behind.keepBehind()
+        putBehind = behind.numbers
         CraLog.note("coming forward for a link: stays behind: \(behind.names)")
         // linkOnComingForward=1 stands for a link that hasn't arrived yet, however long the scenario looks at it.
         if debugLink != "1" { awaitLink(behind: behind.numbers) }
@@ -1348,6 +1351,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let wait = DispatchWorkItem { [weak self] in
             guard let self else { return }
             linkAwaited = nil
+            defer { linkHandled() }
             if !outOfStrip.isEmpty { return putWindowsBackInStrip(inFront: NSApp.isActive) }
             var key = NSApp.keyWindow ?? NSApp.mainWindow
             while let parent = key?.parent ?? key?.sheetParent { key = parent }
@@ -1360,7 +1364,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         DispatchQueue.main.asyncAfter(deadline: .now() + LittleWindowRaise.linkWait, execute: wait)
     }
 
+    /// The browser windows with the keyboard only because Cra came forward for a link (#3025).
+    private var keyForLink = KeyForLink()
+
+    func hasKeysOnlyForLink(_ window: NSWindow) -> Bool { keyForLink.holds(window.windowNumber) }
+
+    /// The link's Little Window is up, it opened in the browser window, or none came: a browser window with the keyboard
+    /// from here on is in use.
+    func linkHandled() {
+        keyForLink.ended()
+        videosComeHome()
+    }
+
+    private func videosComeHome() { mainWindows.forEach { $0.videoComesHomeIfInUse() } }
+
     func applicationDidResignActive(_ notification: Notification) {
+        keyForLink.ended()
         composition.sync.appBecame(active: false)
         store.flushSavesAsync()
         PageHistoryStore.shared.flushAllAsync()
@@ -1413,6 +1432,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func applicationWillBecomeActive(_ notification: Notification) {
         beforeComingForward = BeforeComingForward(at: store.clock.now, stack: StackedWindow.onScreen(), window: store.lastNormalWindowID)
         comingForward = true
+        keyForLink.comingForward(activationFlags: activationFlags)
         if let before = beforeComingForward { takeWindowsOutOfStripForLink(stack: before.stack) }
         if debugKeyOnComingForward {
             debugKeyOnComingForward = false
@@ -1793,6 +1813,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func openExternalURL(_ url: String) {
         linkAwaited?.cancel()
+        // A Little Window says so itself, once it is up (putBrowserWindowsBackOnceShown).
+        var inLittleWindow = false
+        defer { if !inLittleWindow { linkHandled() } }
         // A link from another app soon after starting on a new tab: its tab is what the window
         // shows, so the bar that was waiting for a new tab goes.
         if store.settings.startOnNewTab, let m = main, m.commandBar.isOpen, m.selectedTab == nil { m.commandBar.close() }
@@ -1842,6 +1865,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if case .littleWindow = destination {} else { putWindowsBackInStrip(inFront: true) }
         switch destination {
         case .littleWindow(let space):
+            inLittleWindow = true
             // #258: the route's space names the page's profile and where ⌘O sends it.
             openLittleWindow(url: url, space: openableSpace(space), fromOtherApp: true)
             return

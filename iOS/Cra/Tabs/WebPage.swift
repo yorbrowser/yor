@@ -81,6 +81,8 @@ final class WebPage: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewD
     /// Called when the main frame's document has drawn (`drawnScript`): what a new tab from the search sheet waits
     /// for under its cover (`MobileSheetLeave`).
     var onDrawn: (() -> Void)?
+    /// What the page does itself with the touch now on it (`MobilePageTouch`, #3013); cleared as the next one comes down.
+    var touchClaim: MobilePageTouch.Claim = []
     /// Whether the page has drawn once (`drawnScript`, or loaded, for a document no script runs in, such as a PDF).
     /// From then on the view is opaque, so WebKit paints the page's canvas as Safari does: white for a page that sets
     /// no colours and doesn't opt into dark, dark for one that does. See-through, a plain page's black text sat on the
@@ -248,6 +250,7 @@ final class WebPage: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewD
         controller.add(WeakScriptHandler(self), name: "craBlocked")
         controller.add(WeakScriptHandler(self), name: "craDrawn")
         controller.add(WeakScriptHandler(self), name: MobileDarkWebsites.messageName)
+        controller.add(WeakScriptHandler(self), contentWorld: .defaultClient, name: MobilePageTouch.messageName)
         installScripts()
         observations = [
             webView.observe(\.title) { [weak self] _, _ in self?.changed() },
@@ -288,6 +291,8 @@ final class WebPage: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewD
         controller.removeAllUserScripts()
         controller.addUserScript(WKUserScript(source: Self.failedRequestScript, injectionTime: .atDocumentStart, forMainFrameOnly: false))
         controller.addUserScript(WKUserScript(source: Self.drawnScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        controller.addUserScript(WKUserScript(source: MobilePageTouch.script, injectionTime: .atDocumentStart, forMainFrameOnly: false,
+                                              in: .defaultClient))
         if darkWebsites {
             controller.addUserScript(WKUserScript(source: MobileDarkWebsites.script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
@@ -392,6 +397,11 @@ final class WebPage: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewD
             markDrawn()
             onDrawn?()
             return
+        }
+        if message.name == MobilePageTouch.messageName {
+            let claim = MobilePageTouch.claim(message: message.body)
+            guard let delay = LaunchOptions.touchClaimDelay else { return touchClaim.formUnion(claim) }
+            return DispatchQueue.main.asyncAfter(deadline: .now() + delay) { self.touchClaim.formUnion(claim) }
         }
         if message.name == MobileDarkWebsites.messageName {
             // Past the page's ends (pulled down, or a page shorter than the screen) the colour is the page's

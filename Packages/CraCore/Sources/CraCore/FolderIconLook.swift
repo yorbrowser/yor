@@ -47,6 +47,15 @@ public enum IconPickerWidth {
         max(standard, labels.reduce(0) { $0 + $1.rounded(.up) + 17 })
     }
 
+    /// How wide each of the tabs is in `total`: its word and an equal share of the room the words leave, less the point
+    /// that goes to each line between two. The control is given these because macOS 27.0.1 makes every tab as wide as the
+    /// longest word otherwise and doesn't squeeze them into `total`, as macOS 26 does: in Russian they left the picker.
+    public static func segments(labels: [Double], total: Double) -> [Double] {
+        guard !labels.isEmpty else { return [] }
+        let room = total - Double(labels.count - 1) - labels.reduce(0, +)
+        return labels.map { $0 + room / Double(labels.count) }
+    }
+
     public static func columns(in width: Double) -> Int {
         arcColumns + max(0, Int((width - arc) / column))
     }

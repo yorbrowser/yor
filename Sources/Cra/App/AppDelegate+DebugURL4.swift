@@ -201,6 +201,11 @@ extension AppDelegate {
         // what its search field shows, or "closed" (Esc closes it, IconPickerEscape).
         // iconPickerSize=<label>: its popover's and its own size, and where its tabs are.
         if let label = dict["iconPickerSize"] { CraLog.note("icon picker size \(label): \(IconPickerEscapeView.sizeReadout)"); return true }
+        // iconPickerTab=<n>: the nth of its tabs (Emoji, Icon, Image), as picked there.
+        if let n = dict["iconPickerTab"].flatMap(Int.init) {
+            CraLog.note("icon picker tab \(n): \(IconPickerEscapeView.pickTab(n) ? "picked" : "none")")
+            return true
+        }
         if let label = dict["iconPicker"] { CraLog.note("icon picker \(label): \(IconPickerEscapeView.readout)"); return true }
         // emojiPicker=<label>: what the Emoji tab's search found (its text, how many, the first), or "closed".
         if let label = dict["emojiPicker"] { CraLog.note("emoji picker \(label): \(SpaceIconPicker.emojiReadout ?? "closed")"); return true }

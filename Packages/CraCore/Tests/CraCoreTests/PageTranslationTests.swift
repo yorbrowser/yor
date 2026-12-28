@@ -74,6 +74,12 @@ struct TranslateURLLineTests {
         #expect(PageTranslation(source: "en", current: "en").urlLine(narrow: false) == nil)
     }
 
+    /// While Cra works the line says so; it kept saying "Translation Available" (#2991).
+    @Test(.bug("https://github.com/crabrowser/cra/issues/2991")) func theLineSaysThatThePageIsBeingTranslated() {
+        #expect(PageTranslation(source: "de", available: true, pending: true).urlLine(narrow: false) == "Translating…")
+        #expect(PageTranslation(source: "de", available: true, pending: true).urlLine(narrow: true) == "Translating…")
+    }
+
     @Test(.bug("https://github.com/crabrowser/cra/issues/942"))
     func translatedPopoverOffersUseOriginal() {
         #expect(PageTranslation(source: "fr", available: true).primaryButton == "Translate")

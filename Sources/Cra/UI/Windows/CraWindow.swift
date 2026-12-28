@@ -329,12 +329,8 @@ final class CraWindow: NSWindow, FloatingLightsWindow, InWindowPanelHosting {
     /// presses on (TrafficLightLayout.pressHeight, #2507). Only the press: the button follows the pointer from there.
     private func pressOnLowLight(_ event: NSEvent) -> NSEvent? {
         guard event.type == .leftMouseDown else { return nil }
-        let shown = nativeSpaceLights.filter { !$0.isHidden && $0.alphaValue > 0 }
-        guard let bar = shown.first?.superview else { return nil }
-        let lights = shown.map { b -> TrafficLightLayout.Light in
-            let f = b.convert(b.bounds, to: nil)
-            return .init(x: f.minX, y: f.minY, width: f.width, height: f.height, alpha: b.alphaValue)
-        }
+        let lights = shownLights
+        guard !lights.isEmpty, let bar = nativeSpaceLights.first?.superview else { return nil }
         let at = event.locationInWindow
         guard let y = TrafficLightLayout.pressHeight(x: at.x, y: at.y, lights: lights, barBottom: bar.convert(bar.bounds, to: nil).minY) else { return nil }
         return NSEvent.mouseEvent(with: event.type, location: NSPoint(x: at.x, y: y), modifierFlags: event.modifierFlags,
@@ -342,11 +338,21 @@ final class CraWindow: NSWindow, FloatingLightsWindow, InWindowPanelHosting {
                                   eventNumber: event.eventNumber, clickCount: event.clickCount, pressure: event.pressure)
     }
 
+    /// The traffic lights that show, in the window's coordinates.
+    private var shownLights: [TrafficLightLayout.Light] {
+        nativeSpaceLights.filter { !$0.isHidden && $0.alphaValue > 0 }.map { b in
+            let f = b.convert(b.bounds, to: nil)
+            return .init(x: f.minX, y: f.minY, width: f.width, height: f.height, alpha: b.alphaValue)
+        }
+    }
+
     /// Whether to start a title-bar drag directly from this press.
     private func stripTakes(_ event: NSEvent) -> Bool {
         guard WindowDragRegion.allows(event, in: self), let content = contentView else { return false }
         let depth = content.bounds.height - event.locationInWindow.y
         guard depth <= CraMetrics.titleAreaHeight else { return false }
+        // The lights are in AppKit's title bar, over the content looked at below: what is under them isn't pressed (#3030).
+        guard !TrafficLightLayout.takesPress(x: event.locationInWindow.x, y: event.locationInWindow.y, lights: shownLights) else { return false }
         let hit = content.hitTest(content.convert(event.locationInWindow, from: nil))
         // With WindowServer out of the way in Fill (ShellView.titlebarDragExclusion),
         // waiting for mouseDragged on the empty title row loses the first movement.

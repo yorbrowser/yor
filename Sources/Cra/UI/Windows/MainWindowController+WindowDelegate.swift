@@ -181,18 +181,27 @@ extension MainWindowController {
         lookAtStage()
         drawnShadow?.place()
         raiseOverlayPanelsIfBack()
-        // Cra came forward for a press on Picture in Picture's window only (#741): this window is still behind the app in
-        // use, and an automatic Picture in Picture's video stays out.
-        if !PictureInPictureChrome.shared.isInFrontForWindow {
-            leaving = nil
-            browsers.windowVisibilityChanged(covered: false)
-        }
+        videoComesHomeIfInUse()
         lookAtWindowsUsedThrough()
         reclaimPages()
         // Cra's first window: its home page's search opens once the window is in use.
         startHomeSearch()
         // Back on its desktop, a bar that waited there takes the keys (#1930), once AppKit is done handing them out.
         if commandBarWaitsOnItsDesktop { DispatchQueue.main.async { [weak self] in self?.commandBarCraCameBack() } }
+    }
+
+    /// This window has the keyboard while still behind the app in use: Cra came forward for a press on Picture in Picture's
+    /// window only (#741), or for a link clicked in that app (#3025).
+    private var isKeyBehindAppInUse: Bool {
+        PictureInPictureChrome.shared.isInFrontForWindow || window.map(app.hasKeysOnlyForLink) == true
+    }
+
+    /// The user is back in this window: an automatic Picture in Picture's video comes home. Not to a window still behind
+    /// the app in use, whose video stays out.
+    func videoComesHomeIfInUse() {
+        guard !isTornDown, window?.isKeyWindow == true, !isKeyBehindAppInUse else { return }
+        leaving = nil
+        browsers.windowVisibilityChanged(covered: false)
     }
 
     func windowDidBecomeMain(_ notification: Notification) {
@@ -509,7 +518,7 @@ extension MainWindowController {
         let work = DispatchWorkItem { [weak self] in
             guard let self, !self.isTornDown, let window = self.window,
                   WindowCoverage.inUse(key: window.isKeyWindow, appActive: NSApp.isActive, visible: window.occlusionState.contains(.visible),
-                                       behindAppInUse: PictureInPictureChrome.shared.isInFrontForWindow) else { return }
+                                       behindAppInUse: self.isKeyBehindAppInUse) else { return }
             let clear = Self.coverageSnapshot(of: window).usedThrough
             let numbers = Set(clear.map(\.number))
             if numbers != self.clearWindowsOver, !clear.isEmpty {
