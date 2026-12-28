@@ -53,6 +53,7 @@ struct SettingsState: Encodable {
     var translation: DesktopTranslation.Settings?
     var routes: RoutesState?
     var quickActions: QuickActionsState?
+    var excludedSites: DesktopExcludedSites?
     var appIcon: AppIconState?
     var card: DesktopMemberCard?
     /// The banner over it: Cra isn't the default browser.
@@ -72,7 +73,7 @@ extension Shell {
                              sections: sections(page, store.settings), shortcuts: page == .shortcuts ? shortcutRows : nil,
                              priorities: page == .shortcuts ? ShortcutPriority.allCases.map { .init(id: $0, title: $0.title, subtitle: $0.subtitle) } : nil,
                              pinShortcuts: page == .shortcuts ? pinShortcuts : nil, shortcutNote: page == .shortcuts ? shortcutNote : nil,
-                             engines: page == .profiles ? enginesState : nil, profiles: page == .profiles ? profilesState : nil, blockLists: blockListsState, keepActive: keepActiveState, linkHandlers: linkHandlersState, apps: appsState, extensions: extensionsState, plugins: pluginsState, containers: containersPage, watches: watchesState, translation: translationSettings, routes: routesState, quickActions: quickActionsState,
+                             engines: page == .profiles ? enginesState : nil, profiles: page == .profiles ? profilesState : nil, blockLists: blockListsState, keepActive: keepActiveState, linkHandlers: linkHandlersState, apps: appsState, extensions: extensionsState, plugins: pluginsState, containers: containersPage, watches: watchesState, translation: translationSettings, routes: routesState, quickActions: quickActionsState, excludedSites: excludedSitesState,
                              appIcon: page == .appIcon && shared.appIconTurns >= 0 ? AppIcon.state : nil,
                              card: page == .sync ? memberCard : nil, asksDefault: page == .sync && !shared.isDefaultBrowser ? true : nil,
                              agents: agentSettings, found: settingsQuery.isEmpty ? nil : foundSettings, lit: settingsLit)
@@ -184,6 +185,7 @@ extension Shell {
         shortcutNote = nil
         (showsBlockLists, showsLinkHandlers, showsRoutes, showsQuickActions) = (false, false, false, false)
         closeKeepActive()
+        excludedSites = nil
         (showsApps, showsWatches, showsTranslation, translationReset) = (false, false, false, false)
         (engineProblem, engineWaiting) = (nil, nil)
         if page == .profiles { choose(profile: settingsProfile) }
@@ -212,6 +214,7 @@ extension Shell {
             settingsLit = found[n].row.map { .init(row: $0, n: (settingsLit?.n ?? 0) + 1) }
         case .closeSettings:
             (settingsQuery, settingsLit) = ("", nil)
+            excludedSites = nil
             closeKeepActive()
             (settingsPage, engineProblem, engineWaiting, syncNotice) = (nil, nil, nil, nil)
         case .setSetting where settingsPage == .profiles: return set(profile: command)
@@ -222,6 +225,7 @@ extension Shell {
         case .setSetting where command.title == "lightWebsites": showsKeepActive = .light
         case .setSetting where command.title == "routes": showsRoutes = true
         case .setSetting where command.title == "quickActions": showsQuickActions = true
+        case .setSetting where command.title == "excludedSites": excludedSites = DesktopExcludedSites(sites: store.settings.commandBarExcludedSites)
         case .setSetting where command.title == "linkHandlers":
             showsLinkHandlers = true
             shared.tellEngine("linkHandlers")

@@ -213,6 +213,26 @@ void AliasList() {
   Expect(Send(R"({"do":"openBar"})") && Send(R"({"do":"barQuery","title":"reef","on":true})") && Send(R"({"do":"barReturn"})") && Has("https://reef.test/"), "typed in the bar it opens its page");
 }
 
+// Settings ▸ Command bar ▸ Excluded sites (Discussion #1550). The bar's own leaving them out is Tests/StoreTests.swift's.
+void ExcludedSites() {
+  const auto listed = [] {
+    Expect(Send(R"({"do":"openBar"})") && Send(R"({"do":"barQuery","title":"ree","on":true})"), "typed in the bar");
+    const size_t rows = state.find("\"rows\":[", state.find("\"bar\":{"));
+    const bool has = state.substr(rows, state.find("\"selected\":", rows) - rows).find("https://reef.test/") != std::string::npos;
+    Expect(Send(R"({"do":"barClose"})"), "shut");
+    return has;
+  };
+  Expect(listed(), "the bar offers a page");
+  Expect(Send(R"({"do":"openSettings","title":"commandBar"})") && !Has("\"excludedSites\":{") && Send(R"({"do":"setSetting","title":"excludedSites"})") && Has(R"("excludedSites":{"sites":[],"taken":0})"), "Excluded sites opens their list");
+  Expect(Send(R"({"do":"excludedSites","title":"save","url":"no site"})") && Has("Enter a valid website domain."), "a site has to be one");
+  Expect(Send(R"({"do":"excludedSites","title":"save","url":"https://www.shoal.test/a"})") && Has(R"("excludedSites":{"sites":["shoal.test"],"taken":1})"), "adds one");
+  Expect(Send(R"({"do":"excludedSites","title":"save","url":"reef.test","name":"shoal.test"})") && Has(R"("sites":["reef.test"])"), "changes it");
+  Expect(Send(R"({"do":"excludedSites","title":"close"})") && !Has("\"excludedSites\":{") && Send(R"({"do":"closeSettings"})"), "closed");
+  Expect(!listed(), "the bar leaves it out");
+  Expect(Send(R"({"do":"openSettings","title":"commandBar"})") && Send(R"({"do":"setSetting","title":"excludedSites"})") && Send(R"({"do":"excludedSites","title":"remove","name":"reef.test"})") && !Send(R"({"do":"excludedSites","title":"remove","name":"reef.test"})") && Send(R"({"do":"closeSettings"})"), "taken out");
+  Expect(listed(), "it is offered again");
+}
+
 void Commands() {
   PageCommands();
   Captures();
@@ -225,6 +245,7 @@ void Commands() {
   AppMenu();
   Routes();
   AliasList();
+  ExcludedSites();
   SpaceCommands();
 
   // The loading bar: when the open tab's load began, kept through its news, and gone with it.

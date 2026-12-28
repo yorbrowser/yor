@@ -773,6 +773,9 @@ void SiteControls() {
   Expect(placed("sidebar"), "and back in the sidebar");
   Expect(Send(R"({"do":"siteAct","title":"allSiteSettings"})") && Has("\"peek\":{") && Has("chrome://settings/content/siteDetails?site="), "its settings open over the page");
   Expect(Send(R"({"do":"perform","title":"closeTab"})") && !Has("\"peek\":{") && Selected() == tab && Send(R"({"do":"siteControls","on":true})"), "which stays");
+  // Never Suggest (Discussion #1550): once, then it is ticked and off.
+  Expect(Has(R"({"action":"neverSuggest","tip":"Hide sites from command bar suggestions without removing history.","title":"Never Suggest"})") && Send(R"({"do":"siteAct","title":"neverSuggest"})") && !Has("siteControls") && Send(R"({"do":"siteControls","on":true})"), "its menu hides the site from the bar");
+  Expect(Has(R"({"action":"","on":true,"tip":"Hide sites from command bar suggestions without removing history.","title":"Never Suggest"})") && !Send(R"({"do":"siteAct","title":"neverSuggest"})") && Send(R"({"do":"siteControls","on":true})"), "once");
   Expect(Send(R"({"do":"siteAct","title":"clearCookies"})") && orders.find("Storage.clearDataForOrigin") != std::string::npos && orders.find("https://") != std::string::npos, "clears the site's cookies");
   // Its bar goes with the last tab: the pinned are at the window's top then.
   const std::string first = window;
@@ -1018,7 +1021,7 @@ void Pages() {
   Expect(Send(R"({"do":"findFound","id":")" + source + R"(","n":0,"x":0,"on":true})") && Has("\"none\":true"), "for nothing");
   orders.clear();
   Expect(Send(R"({"do":"page","title":"findPrevious"})") && orders.find("\"n\":0") != std::string::npos, "backwards");
-  Expect(Send(R"({"do":"selectTab","id":")" + before + "\"}") && !Has("\"query\":") && Send(R"({"do":"selectTab","id":")" + source + "\"}") && Has("\"query\":\"crabs\""), "it stays with its tab");
+  Expect(Send(R"({"do":"selectTab","id":")" + before + "\"}") && !Has("\"query\":") && Send(R"({"do":"selectTab","id":")" + source + "\"}") && Has("\"query\":\"crabs\"") && !told("findStop", source), "it stays with its tab, on its match");
   Expect(Send(R"({"do":"pageChanged","id":")" + source + R"(","url":"https://source.test/next"})") && !Has("\"query\":") && told("findStop", source), "and closes as its page is left");
   orders.clear();
   Expect(Key('J', kCtrl, kAfter) == 1 && told("showSelection", source), "Ctrl+J, Jump to Selection");
@@ -1662,6 +1665,7 @@ void Translate() {
   Translator(R"({\"n\":1,\"from\":0,\"texts\":[\"Good day\"],\"done\":false})");
   Ordered("__craTranslate?.put(1,[[1,\\\"Good day\\\"]])", from, "the first is in the page at once");
   Expect(Has("\"line\":\"Translated\"") && Has("\"text\":\"Translated to English\"") && Has("\"translated\":true"), "which reads translated");
+  Ordered("\"do\":\"translateMenu\",\"id\":\"" + page + "\",\"text\":\"Use Original\"", from, "its menu has the way back (#2895)");
   Translator(R"({\"n\":1,\"from\":1,\"texts\":[\"A <b i=\\\"0\\\">house</b>\"],\"done\":true})");
   Ordered("__craTranslate?.put(1,[[2,", from, "then the second");
   Ordered("\"do\":\"translatorClose\"", from, "a while later the translator's page is gone, with its memory");
@@ -1674,6 +1678,19 @@ void Translate() {
   Expect(Ask("open") && Has("\"prompt\":\"Translated from German.\"") && Has("\"button\":\"Use Original\""), "its popover");
   Expect(Ask("press") && Has("\"text\":\"Translated back to German\"") && Has("\"line\":\"Translation Available\""), "the original again");
   Ordered("__craTranslate?.stop()", from, "the page's own words");
+
+  // From the page's menu, with the languages here; and back, from the same row.
+  Expect(Send("{\"do\":\"translatePage\",\"id\":\"" + page + "\"}"), "from the page's menu");
+  Frames(page, R"({\"1\":\"{\\\"u\\\":[[1,\\\"Guten Tag\\\"]],\\\"more\\\":false,\\\"out\\\":1}\"})", from);
+  Ordered("\"do\":\"translatorOpen\"", from, "it opens again");
+  Translator(R"({\"ready\":true})");
+  Ordered("\"do\":\"translatorSay\"", from, "with the text");
+  Translator(R"({\"n\":2,\"from\":0,\"texts\":[\"Good day\"],\"done\":true})");
+  Expect(Has("\"text\":\"Translated to English\"") && Has("\"line\":\"Translated\""), "translated");
+  Expect(Send("{\"do\":\"translatePage\",\"id\":\"" + page + "\"}") && Has("\"text\":\"Translated back to German\"") && Has("\"line\":\"Translation Available\""), "Use Original");
+  Ordered("__craTranslate?.stop()", from, "the page's own words again");
+  Ordered("\"do\":\"translateMenu\",\"id\":\"" + page + "\",\"text\":\"Translate to English\"", from, "and the row as at first");
+  Ordered("\"do\":\"translatorClose\"", from, "the translator is gone");
 
   // The translator dies on the first words: the page says so.
   Expect(Send("{\"do\":\"translatePage\",\"id\":\"" + page + "\"}"), "from the page's menu, with the languages here");
@@ -1695,8 +1712,8 @@ void Translate() {
   Expect(Send(selection + ",\"title\":\"de\"}") && Has("\"note\":\"Translating…\"") && Has("\"side\":\"right\",\"x\":180,\"y\":60"), "beside the selection, where the page has most room");
   Ordered("\"do\":\"translatorOpen\"", from, "it opens for it");
   Translator(R"({\"ready\":true})");
-  Ordered("\\\"n\\\":3", from, "its text goes");
-  Translator(R"({\"n\":3,\"from\":0,\"texts\":[\"Good day &amp; night\"],\"done\":true})");
+  Ordered("\\\"n\\\":4", from, "its text goes");
+  Translator(R"({\"n\":4,\"from\":0,\"texts\":[\"Good day &amp; night\"],\"done\":true})");
   Expect(Has("\"text\":\"Good day & night\"") && Ask("selection:copy") && !Has("\"selection\":{\"page\""), "the translation, which Copy takes");
   Ordered("\"do\":\"copy\",\"text\":\"Good day & night\"", from, "to the clipboard");
   Expect(Send(selection + ",\"title\":\"en\"}") && Has("This text is already in English.") && Ask("selection:close"), "one already in the language");
@@ -1705,8 +1722,8 @@ void Translate() {
   Expect(Ask("always") && Ask("open") && Has("\"on\":true,\"title\":\"Always Translate German\""), "always German");
   Expect(Ask("close"), "closed");
   Frames(page, R"({\"1\":\"{\\\"u\\\":[[1,\\\"Tag\\\"]],\\\"more\\\":false,\\\"out\\\":1}\"})", from);
-  Ordered("\\\"n\\\":4", from, "which translates the page at once");
-  Translator(R"({\"n\":4,\"from\":0,\"texts\":[\"Day\"],\"done\":true})");
+  Ordered("\\\"n\\\":5", from, "which translates the page at once");
+  Translator(R"({\"n\":5,\"from\":0,\"texts\":[\"Day\"],\"done\":true})");
   Expect(Has("\"line\":\"Translated\"") && Ask("open") && Ask("press"), "and back");
   Expect(Ask("neverSite") && !Has("\"line\":\"Translation Available\""), "this site no more");
   Expect(Send(R"({"do":"openSettings","title":"privacy"})") && Send(R"({"do":"setSetting","title":"translation","url":""})"), "the settings' list");
@@ -1742,6 +1759,31 @@ void NewTabPage() {
   Expect(Send("{\"do\":\"openSettings\",\"title\":\"general\"}") && Has("Ctrl+Shift+D switches it too.") && opens("webPage") && Send("{\"do\":\"setSetting\",\"title\":\"newTabPageAddress\",\"url\":\"start.example/new\"}"), "Settings has what a new tab opens");
   Expect(Send("{\"do\":\"perform\",\"title\":\"newTab\"}") && Has("https://start.example/new") && !Has("\"bar\":{"), "a page of one's own, without the bar");
   Expect(Send("{\"do\":\"perform\",\"title\":\"closeTab\"}") && Send("{\"do\":\"openSettings\",\"title\":\"general\"}") && opens("commandBar") && !Has("newTabPageAddress") && Send("{\"do\":\"closeSettings\"}"), "or the bar, as ever");
+}
+
+// chrome://newtab typed opens the home page in a New Tab, whatever New tab opens says (Discussion #1653): the scenarios
+// new-tab-address-home-page and new-tab-address-extension of the Mac's.
+void TypedNewTab() {
+  const std::string mark = "\"mark\":true", before = Selected();
+  const auto typed = [](const char* address, const char* mode = "openBar") {
+    return Send(std::string("{\"do\":\"") + mode + "\"}") && Send(std::string("{\"do\":\"barQuery\",\"title\":\"") + address + "\",\"on\":true}") && Send(R"({"do":"barReturn"})");
+  };
+  const auto opens = [](const char* what) { return Send(R"({"do":"openSettings","title":"general"})") && Send(std::string(R"({"do":"setSetting","title":"newTabOpens","url":")") + what + "\"}") && Send(R"({"do":"closeSettings"})"); };
+  Expect(!Has("\"home\":{") && typed("chrome://newtab") && Has("\"home\":{") && Has(mark) && Has("\"searching\":true") && !Has("\"alone\":true") && Selected() != before, "with the command bar too, in a New Tab");
+  const std::string tab = Selected();
+  Expect(Perform("newTab") && Has("\"searching\":false") && Has("\"bar\":{") && Selected() == tab && Send(R"({"do":"barClose"})"), "over which Ctrl+T is Arc's bar still");
+  Expect(typed("yor://newtab") && Selected() == tab && Has("\"searching\":true"), "typed again, the same tab has it");
+  Expect(Send(R"({"do":"barEscape"})") && !Has("\"home\":{") && !Has(mark) && Selected() == before, "Escape closes it, as a New Tab's");
+  Expect(typed("chrome://newtab") && Send(R"({"do":"barQuery","title":"kelp.test/bed","on":false})") && Send(R"({"do":"barReturn"})") && !Has("\"home\":{") && !Has(mark) && Selected() != before, "a page typed there loads in it");
+  Expect(Perform("closeTab") && Selected() == before, "closed");
+  Expect(opens("webPage") && typed("chrome://newtab", "address") && Has("\"home\":{") && Has("\"searching\":true") && Send(R"({"do":"barEscape"})") && !Has("\"home\":{") && opens("commandBar"), "from the address too, with a web page of one's own");
+  Expect(typed("chrome://new-tab-page") && !Has("\"home\":{") && Has("chrome://new-tab-page") && Perform("closeTab"), "Chrome's own is where it was");
+  // An extension's shows there.
+  const std::filesystem::path folder = std::filesystem::path(getenv("CRA_DATA_DIR")) / "Chromium/Default";
+  std::filesystem::create_directories(folder);
+  std::ofstream(folder / "Secure Preferences") << R"({"extensions":{"settings":{"a":{"disable_reasons":[],"manifest":{"chrome_url_overrides":{"newtab":"tab.html"}}}}}})";
+  Expect(typed("chrome://newtab") && !Has("\"home\":{") && Has("chrome://newtab") && Perform("closeTab"), "an extension's page stays at its address");
+  std::filesystem::remove(folder / "Secure Preferences");
 }
 
 // New tab opens > Home Page (Shell+Home.swift).
@@ -2215,6 +2257,13 @@ void Player() {
   orders.clear();
   Expect(Send(R"({"do":"windowCovered","on":true})") && told("\"do\":\"pictureLook\""), "covered, its video is asked for");
   Expect(page("pictureFound", song, ",\"title\":\"none\"") && Send(R"({"do":"windowCovered","on":false})"), "and back");
+  // Minimized, unless that is switched off (#2863): the engine says so with a 1.
+  orders.clear();
+  Expect(Send(R"({"do":"windowCovered","on":true,"n":1})") && told("\"do\":\"pictureLook\"") && page("pictureFound", song, ",\"title\":\"none\"") && Send(R"({"do":"windowCovered","on":false})"), "minimized, as covered");
+  Expect(Send(R"({"do":"openSettings","title":"behavior"})") && Has("Also when you minimize the window") && Send(R"({"do":"setSetting","title":"autoPictureInPictureOnMinimize","url":"off"})") && Send(R"({"do":"closeSettings"})"), "but for its switch");
+  orders.clear();
+  Expect(Send(R"({"do":"windowCovered","on":true,"n":1})") && !told("\"do\":\"pictureLook\"") && Send(R"({"do":"windowCovered","on":false})"), "off, the video plays on in its tab");
+  Expect(Send(R"({"do":"windowCovered","on":true})") && told("\"do\":\"pictureLook\"") && page("pictureFound", song, ",\"title\":\"none\"") && Send(R"({"do":"windowCovered","on":false})"), "covered is as before");
   Expect(page("pageCapturing", song, ",\"on\":true"), "a call");
   orders.clear();
   Expect(Send("{\"do\":\"selectTab\",\"id\":\"" + quiet + "\"}") && told("\"do\":\"callHidden\"") && !told("\"do\":\"pictureLook\""), "left, is asked for its own window");
@@ -2535,7 +2584,28 @@ void Update(const std::string& what) {
     const std::string plays = IdOf("Plays");
     Expect(Send("{\"do\":\"pageAudible\",\"id\":\"" + plays + "\",\"on\":true}") && Send("{\"do\":\"system\",\"title\":\"idle\",\"n\":60}") && !quits(), "a page plays");
     Expect(Send("{\"do\":\"pageAudible\",\"id\":\"" + plays + "\",\"on\":false}"), "it stops");
-    Until([&] { return Send("{\"do\":\"system\",\"title\":\"idle\",\"n\":60}") && quits(); }, "nobody there, Cra restarts by itself");
+    // Its page is asked first whether it would lose anything (UpdateRestartHold): one that does holds the restart, and isn't
+    // asked again at once.
+    const auto away = [] { return Send(R"({"do":"system","title":"idle","n":60})"); };
+    const auto log = [] {
+      std::ifstream file(std::filesystem::path(getenv("CRA_DATA_DIR")) / "cra.log");
+      return std::string(std::istreambuf_iterator<char>(file), {});
+    };
+    Expect(Send("{\"do\":\"pageCommitted\",\"id\":\"" + plays + "\",\"url\":\"https://example.com/plays\"}"), "its page is there");
+    orders.clear();
+    Until([&] { return away() && orders.find("BeforeUnloadEvent") != std::string::npos; }, "the page is asked whether it wants to stay");
+    Expect(!quits(), "Cra waits for its answer");
+    if (getenv("CRA_TEST_STAYS")) {
+      Expect(AnswerTo("evaluate", plays, "stay") && !quits(), "it does");
+      Until([&] { return log().find("restart waits: a page has unsaved work") != std::string::npos; }, "the log says so");
+      orders.clear();
+      Expect(away() && !quits() && orders.find("BeforeUnloadEvent") == std::string::npos, "it is left alone for a while");
+      Expect(Send(R"({"do":"download","n":7,"state":"running","title":"a.zip","path":"/d/a.zip","x":1,"y":9})") && Send(R"({"do":"download","n":7,"state":"cancelled","title":"a.zip","path":"/d/a.zip","x":1,"y":9})"), "a download ends");
+      Expect(away() && !quits(), "the next may come");
+      Until([&] { return log().find("restart waits: a download just ended") != std::string::npos; }, "which the log says too");
+      return;
+    }
+    Expect(AnswerTo("evaluate", plays, "") && quits(), "nobody there and nothing to lose, Cra restarts by itself");
     return;
   }
   if (what != "good") {
@@ -2667,6 +2737,7 @@ int main(int argc, char** argv) {
       PicksCloseLibrary();
       ClosesGroup();
       ReordersPins();
+      CompletedReturn();
     } else if (mode == "privacy") {
       DeletedHistory();
       Secrets();
@@ -2770,6 +2841,7 @@ int main(int argc, char** argv) {
     Little();
     Blocking();
     NewTabPage();
+    TypedNewTab();
     HomePage();
     Expect(Send("{\"do\":\"closeTab\",\"id\":\"" + IdOf("Third") + "\"}"), "closes one");
     Settle();

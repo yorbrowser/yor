@@ -50,6 +50,11 @@ final class Updates {
     /// The package manager has put the new one in: only a restart is left.
     @ObservationIgnored private var isIn = false
     @ObservationIgnored private var retryAt = Date.distantPast
+    /// The open pages are being asked whether they want to stay (UpdateRestartHold), and when one last did.
+    @ObservationIgnored private var askingPages = false
+    @ObservationIgnored private var pageHeldAt: Date?
+    /// What the restart last said it waits for.
+    @ObservationIgnored private var waitingFor: String?
     /// A download the network ended is looked for again before 8 hours.
     @ObservationIgnored private var again = false
     /// The check or download in force: an older one's end changes nothing.
@@ -385,11 +390,29 @@ final class Updates {
 
     /// The engine's answer (Shell+System.swift).
     func idle(_ seconds: Int, apps: Bool, _ shared: Shared) {
-        guard case .ready = phase, record.mode == .automatic, !install.isPackage, staged != nil,
-              DesktopUpdate.isAway(background: behindSince.map { Date().timeIntervalSince($0) } ?? 0, idle: TimeInterval(seconds), quick: quick) else { return }
-        if let why = apps ? "an installed site's app is open" : shared.staysOpen { return CraLog.note("automatic update waits: \(why)") }
-        CraLog.note("restarting to install the downloaded update")
-        leave(shared, away: true)
+        guard goesInByItself, DesktopUpdate.isAway(background: behindSince.map { Date().timeIntervalSince($0) } ?? 0, idle: TimeInterval(seconds), quick: quick) else { return }
+        if let why = apps ? "an installed site's app is open" : shared.staysOpen { return waits(why) }
+        guard !askingPages, UpdateRestartHold.asksPages(heldAt: pageHeldAt, now: Date()) else { return }
+        askingPages = true
+        shared.pageWantsToStay { [weak self, weak shared] stays in
+            guard let self, let shared else { return }
+            askingPages = false
+            pageHeldAt = stays ? Date() : nil
+            // A download may have started, or Settings changed, while the pages answered.
+            guard goesInByItself else { return }
+            if let why = stays ? "a page has unsaved work" : shared.staysOpen { return waits(why) }
+            CraLog.note("nobody is here, restarting to install the downloaded update")
+            leave(shared, away: true)
+        }
+    }
+    private var goesInByItself: Bool {
+        if case .ready = phase { record.mode == .automatic && !install.isPackage && staged != nil } else { false }
+    }
+    /// Each reason once, so the log says why an update waited, not every minute.
+    private func waits(_ why: String) {
+        guard why != waitingFor else { return }
+        waitingFor = why
+        CraLog.note("the automatic update's restart waits: \(why)")
     }
 
     /// Cra ends, everything saved but this. What is ready goes in once the process has: a program of its own waits for it.

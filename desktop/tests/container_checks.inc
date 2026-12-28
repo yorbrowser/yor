@@ -36,6 +36,24 @@ void ContainerLittle() {
   Expect(Says("pageGone", sent, "") && Act(sent, "archive") && Says("pageGone", page, "") && Act(page, "archive") && !Has("bay.test"), "put away");
 }
 
+// One for a page from nothing is in its space's default container, as a tab there (Discussion #1749): a link, or an address typed in the card.
+void DefaultContainerLittle() {
+  const std::string first = window, space = Space(), work = std::string("\"profile\":\"Container ") + kWork + "\"";
+  const auto closed = [&] { cra_shell_window_closed(window.c_str()); Turn(first); };
+  const auto link = [] { return Send("{\"do\":\"openLinkInLittle\",\"url\":\"https://outside.test/\"}") && NewWindow(false) == 1 && Has("outside.test"); };
+  Expect(link() && !Has("\"profile\":\"Container"), "a space with no default container opens it in none");
+  closed();
+  Expect(Act(space, "header.defaultContainer", Quoted("url", kWork)), "the space's own");
+  Expect(link() && Has(work), "a link's Little Window is in it");
+  closed();
+  Expect(Perform("newLittleWindow") && NewWindow(false) == 1 && Has("\"card\":true") && Send("{\"do\":\"activateWindow\"}"), "a card");
+  Expect(Send("{\"do\":\"barQuery\",\"title\":\"typed.test/little\",\"on\":true}") && Send("{\"do\":\"barReturn\"}"), "with an address typed");
+  Until([] { return Has("typed.test/little") && Has("\"card\":false"); }, "its page");
+  Expect(Has(work), "is in it as well");
+  closed();
+  Expect(Act(space, "header.defaultContainer"), "none again");
+}
+
 void ContainerSettings() {
   Expect(!Contain("add"), "only from Settings");
   Expect(Send("{\"do\":\"openSettings\",\"title\":\"containers\"}") && Has("\"add\":\"Add Container to Default\"") && Has("\"title\":\"Turquoise\""), "Settings \u25b8 Containers");
@@ -110,6 +128,7 @@ void Containers() {
   Expect(Send(R"({"do":"paneArea","x":900,"y":700})"), "a window");
   MoveToContainer();
   ContainerLittle();
+  DefaultContainerLittle();
   ContainerSettings();
   ContainerAsks();
   ContainerExtensionsAre();

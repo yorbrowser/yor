@@ -9,7 +9,8 @@ public struct DesktopPictureInPicture: Sendable {
         public var tabs: Set<UUID>
         /// The window is out of sight: other programs over it, minimized, another desktop (windowVisibilityChanged).
         public var covered: Bool
-        public init(space: UUID, tabs: Set<UUID>, covered: Bool = false) { (self.space, self.tabs, self.covered) = (space, tabs, covered) }
+        public var minimized: Bool
+        public init(space: UUID, tabs: Set<UUID>, covered: Bool = false, minimized: Bool = false) { (self.space, self.tabs, self.covered, self.minimized) = (space, tabs, covered, minimized) }
         var seen: Set<UUID> { covered ? [] : tabs }
     }
 
@@ -49,7 +50,8 @@ public struct DesktopPictureInPicture: Sendable {
 
     /// What the windows show now. `leaves`: whether a tab's page may be asked as it goes out of sight: it is still there,
     /// and its site and the settings allow it; the second, true when its window was covered. `isCall`: it uses the camera or microphone.
-    public mutating func shows(_ now: [UUID: Screen], alsoOnSpaceSwitch: Bool, isCall: (UUID) -> Bool = { _ in false }, leaves: (UUID, Bool) -> Bool) -> [Ask] {
+    /// `stays`: its window is minimized, which keeps its video in the tab (AutoPictureInPictureMoment.allowsVideo).
+    public mutating func shows(_ now: [UUID: Screen], alsoOnSpaceSwitch: Bool, isCall: (UUID) -> Bool = { _ in false }, stays: (UUID) -> Bool = { _ in false }, leaves: (UUID, Bool) -> Bool) -> [Ask] {
         guard now != screens else { return [] }
         let before = screens, wasShown = before.values.reduce(into: Set<UUID>()) { $0.formUnion($1.seen) }
         screens = now
@@ -62,11 +64,13 @@ public struct DesktopPictureInPicture: Sendable {
             if inside == tab, automatic { asks.append(.exit(tab)) }
             if calls.remove(tab) != nil { asks.append(.callShown(tab)) }
         }
+        // Out already, from a tab switch or as the window was covered: only a video that went by itself is taken back.
+        if let inside, automatic, !shown.contains(inside), stays(inside) { asks.append(.exit(inside)) }
         for (window, screen) in before {
             // A window that closed isn't a tab left behind.
             guard let to = now[window]?.space,
                   AutoPictureInPictureMoment.opensOnLeaving(from: screen.space, to: to, alsoOnSpaceSwitch: alsoOnSpaceSwitch) else { continue }
-            for tab in screen.seen.subtracting(shown) where inside != tab && leaves(tab, now[window]?.covered == true) {
+            for tab in screen.seen.subtracting(shown) where inside != tab && !stays(tab) && leaves(tab, now[window]?.covered == true) {
                 asked[tab] = .leaving
                 if isCall(tab) {
                     if AutoPictureInPictureMoment.callWaitsForWindow(isCall: true, videoComesHome: asks.contains { if case .exit = $0 { true } else { false } }) {
@@ -118,12 +122,13 @@ public struct DesktopPictureInPicture: Sendable {
         }
     }
 
-    public mutating func entered(_ page: UUID) -> Ask? {
+    /// `stays`: as `shows` has it.
+    public mutating func entered(_ page: UUID, stays: Bool = false) -> Ask? {
         inside = page
         automatic = asked.removeValue(forKey: page) == .leavingRequested
         last = lastSpaces[page].map { (page, $0) }
-        // The request from leaving the tab landed after the user came back.
-        return automatic && isOnScreen(page) ? .exit(page) : nil
+        // The request from leaving the tab landed after the window was minimized, or the user came back.
+        return automatic && (stays || isOnScreen(page)) ? .exit(page) : nil
     }
 
     @discardableResult public mutating func left(_ page: UUID) -> [Ask] {

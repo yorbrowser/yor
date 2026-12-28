@@ -8,6 +8,9 @@ struct DesktopHomeTests {
         #expect(fill(.commandBar, true) == .search && fill(.commandBar, false) == nil)
         #expect(fill(.homePage, true) == .page && fill(.webPage, true) == nil)
         #expect(DesktopHome.fill(opens: .commandBar, panes: 1, noTab: false, emptyTab: true, inSplit: false) == nil)
+        // The New Tab chrome://newtab was typed for has the page with either setting.
+        #expect(DesktopHome.fill(opens: .webPage, panes: 1, noTab: false, emptyTab: true, inSplit: false, asked: true) == .page)
+        #expect(DesktopHome.fill(opens: .commandBar, panes: 1, noTab: false, emptyTab: true, inSplit: false, asked: true) == .page)
         let newTab = { (fill: DesktopHome.Fill?, group: Bool) in DesktopHome.newTab(opens: .commandBar, fill: fill, forGroup: group, standalone: false) }
         #expect(newTab(.search, false) == .barOnHome && newTab(.search, true) == .bar && newTab(nil, false) == .bar)
         #expect(DesktopHome.newTab(opens: .commandBar, fill: .search, forGroup: false, standalone: true) == .barOnHome)

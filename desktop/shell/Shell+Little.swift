@@ -287,7 +287,10 @@ extension Shell {
         }
         guard little?.leaving == false else { return }
         littleProfile = store.profileID(space: littleTarget)
-        littlePage = PeekPage(id: UUID(), url: url, profile: shared.folder(ofProfile: littleProfile))
+        // Its space's default container, as the page gets in a tab (Discussion #1749).
+        let container = store.container(store.freshPageContainer(inSpace: littleTarget))
+        littleContainer = container?.id
+        littlePage = PeekPage(id: UUID(), url: url, profile: shared.folder(of: container, profile: littleProfile))
         let size = DesktopLittle.size(saved: store.prefs.littleWindowSize)
         guard let card = tiledAt ?? frame, let room = tiledIn ?? screen, let place = little?.expand(from: card, to: size, screen: room) else {
             _ = little?.expand(from: .zero, to: size, screen: CGRect(origin: .zero, size: size))
@@ -411,6 +414,10 @@ extension Shared {
 
     /// The folder a profile's pages load in; nil: Default's.
     func folder(ofProfile id: UUID?) -> String? { store.profilePath(profile: id).map { URL(fileURLWithPath: $0).lastPathComponent } }
+    /// `container`'s own, whatever its profile is.
+    func folder(of container: TabContainer?, profile: UUID?) -> String? {
+        container.map { URL(fileURLWithPath: store.containerPath($0)).lastPathComponent } ?? folder(ofProfile: profile)
+    }
 
     /// AppDelegate.openLittleWindow: with no address, the card. `tab`: the page the link was in, whose profile it keeps; `link`: the same,
     /// whose space it goes with when that locks. `outside`: another application's link.
@@ -423,9 +430,10 @@ extension Shared {
         let profile = tab.flatMap { tab in
             tab == source.littlePage?.id ? .some(source.littleProfile) : source.store.item(source.peeks[tab]?.source ?? tab).map { store.profileID(item: $0.id) }
         } ?? store.profileID(space: space ?? lastUsed)
-        // A container's tab, or a window of it, keeps its sign-ins in the next.
-        let container = store.container(tab.flatMap { $0 == source.littlePage?.id ? source.littleContainer : store.item(source.peeks[$0]?.source ?? $0)?.tab?.containerID })
-        let folder = container.map { URL(fileURLWithPath: store.containerPath($0)).lastPathComponent } ?? folder(ofProfile: profile)
+        // A container's tab, or a window of it, keeps its sign-ins in the next. A page from nothing has its space's default one, as it gets in a tab (Discussion #1749).
+        let container = store.container(tab.map { $0 == source.littlePage?.id ? source.littleContainer : store.item(source.peeks[$0]?.source ?? $0)?.tab?.containerID }
+            ?? (url == nil ? nil : store.freshPageContainer(inSpace: space ?? lastUsed)))
+        let folder = folder(of: container, profile: profile)
         let little = DesktopLittle(space: space.flatMap { store.space($0) == nil || store.isIncognito(space: $0) ? nil : $0 }, card: url == nil,
                                    dark: systemDark, now: Date())
         let room = source.screen ?? windows.values.compactMap(\.screen).first ?? CGRect(origin: .zero, size: DesktopLittle.defaultSize)

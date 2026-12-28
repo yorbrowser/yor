@@ -16,21 +16,35 @@ public struct DesktopExtensionLook: Codable, Equatable, Sendable {
     /// Arc's window, from where it opens by itself: right, then down.
     public var x: Int?
     public var y: Int?
+    /// The same for one opened at the window's corner, from a menu, a shortcut or the command bar (ExtensionPopupCorner.Edge, #2434).
+    public var cornerX: Int?
+    public var cornerY: Int?
 
-    public init?(_ settings: AppSettings, offset: Offset) {
+    public init?(_ settings: AppSettings, offset: Offset, corner: Offset = .init()) {
         let popup = ExtensionPopupStyle(attachedToIcon: settings.extensionPopupsAttachedToIcon)
         popover = popup == .popover ? true : nil
         headerAbove = ExtensionSidePanelLook(headerAbove: settings.sidePanelHeaderAbove) == .headerAbove ? true : nil
         // A popover stays on its button.
         if popup == .window, offset != Offset() { (x, y) = (offset.x, offset.y) }
-        if popover == nil, headerAbove == nil, x == nil { return nil }
+        // With no icon to point at it is Arc's window whatever the setting says (ExtensionPopupStyle.shown).
+        if corner != Offset() { (cornerX, cornerY) = (corner.x, corner.y) }
+        if popover == nil, headerAbove == nil, x == nil, cornerX == nil { return nil }
     }
 
     /// extension-look.json: where popups were dragged to, and how wide a side panel was left (`extensionSidePanelWidth`).
     public struct Kept: Codable, Equatable, Sendable {
+        /// Under a button: the older one, from when both shared it.
         public var offset: Offset?
+        public var corner: Offset?
         public var panel: Double?
-        public init(offset: Offset? = nil, panel: Double? = nil) { (self.offset, self.panel) = (offset, panel) }
+        public init(offset: Offset? = nil, corner: Offset? = nil, panel: Double? = nil) { (self.offset, self.corner, self.panel) = (offset, corner, panel) }
+
+        public mutating func dropped(x: Double, y: Double, from edge: ExtensionPopupCorner.Edge) {
+            switch edge {
+            case .topRight: offset = (offset ?? .init()).dropped(x: x, y: y)
+            case .topLeft: corner = (corner ?? .init()).dropped(x: x, y: y)
+            }
+        }
     }
 
     public struct Offset: Codable, Equatable, Sendable {

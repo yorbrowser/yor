@@ -12,9 +12,9 @@ extension Shared {
     func pictureAsks() -> [DesktopPictureInPicture.Ask] {
         let now = browsers.mapValues { shell in
             let space = store.focusedSpaceID(window: shell.window)
-            return DesktopPictureInPicture.Screen(space: space, tabs: Set(store.selectedTabID(in: space, window: shell.window).map(store.paneTabIDs) ?? []), covered: shell.covered)
+            return DesktopPictureInPicture.Screen(space: space, tabs: Set(store.selectedTabID(in: space, window: shell.window).map(store.paneTabIDs) ?? []), covered: shell.covered, minimized: shell.minimized)
         }
-        let asks = pictures.shows(now, alsoOnSpaceSwitch: store.settings.autoPictureInPictureOnSpaceSwitch, isCall: { capturing.contains($0) }) { id, covered in
+        let asks = pictures.shows(now, alsoOnSpaceSwitch: store.settings.autoPictureInPictureOnSpaceSwitch, isCall: { capturing.contains($0) }, stays: staysMinimized) { id, covered in
             // A quiet page behind another program is asked nothing (hasAutoPiPCandidate).
             guard let url = store.item(id)?.tab?.url, !behindLock(id), !covered || audible.contains(id) || capturing.contains(id) else { return false }
             return store.settings.allowsAutoPictureInPicture(url: url)
@@ -27,6 +27,12 @@ extension Shared {
             }
         }
         return asks
+    }
+
+    /// BrowserManager.allowsAutomaticVideo: its window is minimized, and that keeps a video playing in its tab (#2863).
+    private func staysMinimized(_ id: UUID) -> Bool {
+        !AutoPictureInPictureMoment.allowsVideo(minimized: holders[id].flatMap { windows[$0] }?.minimized == true, onMinimize: store.settings.autoPictureInPictureOnMinimize,
+                                                capturing: capturing.contains(id))
     }
 
     private func stopsAwaiting(_ id: UUID) { if player.entry(id) != nil { player.awaitsPicture(id, false) } }
@@ -44,7 +50,7 @@ extension Shared {
             player.pictureInPicture(id, true)
             // Out as its space locked.
             if behindLock(id), !capturing.contains(id) { tellEngine("pictureExit", id: id) }
-            if let next = pictures.entered(id) { run(next) }
+            if let next = pictures.entered(id, stays: staysMinimized(id)) { run(next) }
             // Its subtitles, for as long as it is out.
             tellEngine("pictureLines", id: id, text: DesktopPictureCaptions.said, n: DesktopPictureCaptions.interval)
         } else {

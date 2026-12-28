@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { groundOf, overPage } from "./glass";
+  import { flatly, groundOf, overPage } from "./glass";
   import { t } from "./l10n";
   import { untrack } from "svelte";
   import { fade } from "svelte/transition";
@@ -191,7 +191,8 @@
   const pageTop = $derived(!titleHides && ((buttoned && !corner && !capped) || (shell?.loosePins && !shell.little)) ? 32 : inset);
   /** Where Windows' buttons end; without them, the window's top. */
   const buttonsEnd = $derived(corner ? inset + barHeight(corner.bar) : buttoned && !capped && !titleHides ? 32 : 0);
-  let told = $state.raw<WindowTold>({ active: true, maximized: false, hovered: "", pressed: "" });
+  let placed = $state.raw<WindowTold>({ active: true, maximized: false, hovered: "", pressed: "" });
+  const told = $derived(shell?.flat ? flatly(placed) : placed);
   /** What the sidebar's place takes of the window. */
   const column = $derived(reveal ? Math.round(reveal > 1 ? wide * reveal : base + (wide - base) * Math.max(0, reveal)) : width);
   /** Where the title bar begins: beside a sidebar at the left. */
@@ -309,7 +310,7 @@
   // svelte-ignore state_referenced_locally
   const send = host.send;
   // svelte-ignore state_referenced_locally
-  host.window?.((state) => { told = state; });
+  host.window?.((state) => { placed = state; });
   /** The engine can take the system's picture of a drag away, until it says otherwise. */
   let carries = $state(true);
   // svelte-ignore state_referenced_locally
@@ -814,7 +815,7 @@
     {#key turn.dialog(shell.dialog)}{#if shell.dialog}{#key shell.dialog.title}<Dialog dialog={shell.dialog} {send} />{/key}{/if}{/key}
     {#if shell.downloads.flight && beside && !reveal}{#key shell.downloads.flight.n}<DownloadFlight flight={shell.downloads.flight} {cover} />{/key}{/if}
     {#if landing && page}<DownloadLanding flight={shell.downloads.flight} page={landing} {right} {cover} {send} gone={() => (landing = undefined)} />{/if}
-    <Ghost {space} card={roomy} carries={!!told.carries && carries} solid={!windows && told.behind === "opaque"} {send} />
+    <Ghost {space} card={roomy} carries={!!told.carries && carries} solid={!windows && placed.behind === "opaque"} {send} />
     <Tips off={over || !!drag.id} keys={shell.tip} {send} cards={!!shell.tabCards} edge={reveal ? column : beside ? width + off : 0} {right} width={around} height={tall} {cover} />
     <!-- Its row's menu, and its own, are not in its way. -->
     <FolderPreview preview={shell.folderPreview} enabled={!!shell.folderPreviews} off={!!drag.id || !!reveal || (over && !menu)} rows={anyRow} x={right ? around - off - width : off + width} {right} height={tall} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />

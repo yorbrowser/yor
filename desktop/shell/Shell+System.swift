@@ -108,7 +108,37 @@ extension Shared {
         if windows.values.contains(where: \.incognito) { return "an incognito window is open" }
         if pictures.inside != nil { return "Picture in Picture is playing" }
         if windows.values.contains(where: { $0.importFlow != nil }) { return "the import is open" }
-        return audible.isEmpty && capturing.isEmpty ? nil : "a page is playing media"
+        if !audible.isEmpty || !capturing.isEmpty { return "a page is playing media" }
+        let ended = [downloads.lastEnded, incognitoDownloads.lastEnded].compactMap { $0 }.max()
+        return UpdateRestartHold.downloadsSettling(lastEnded: ended, now: Date()) ? "a download just ended" : nil
+    }
+
+    /// AppDelegate.pageWantsToStay: whether an open page would ask "Leave site?" now, asked one after the other until one does. The
+    /// one that held the last time comes first, so the others' handlers don't run again while it still does. A page asleep has
+    /// nothing left to lose, and one that doesn't answer in time says no.
+    func pageWantsToStay(_ done: @escaping (Bool) -> Void) {
+        let open = pages.keys.filter { !sleep.isAsleep($0) }
+        func ask(_ rest: ArraySlice<UUID>) {
+            guard let page = rest.first else {
+                pageThatStayed = nil
+                return done(false)
+            }
+            guard pages[page] != nil else { return ask(rest.dropFirst()) }
+            var waiting = true
+            func answer(_ stays: Bool) {
+                guard waiting else { return }
+                waiting = false
+                guard stays else { return ask(rest.dropFirst()) }
+                pageThatStayed = page
+                done(true)
+            }
+            self.ask(page, UpdateRestartHold.question) { answer(UpdateRestartHold.wantsToStay($0)) }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(UpdateRestartHold.answerTimeout))
+                answer(false)
+            }
+        }
+        ask((open.filter { $0 == pageThatStayed } + open.filter { $0 != pageThatStayed })[...])
     }
 }
 

@@ -4,6 +4,7 @@
   import CopyLink from "./CopyLink.svelte";
   import { tip } from "./hangs";
   import AddressEdit from "./AddressEdit.svelte";
+  import { pressedAddress } from "./addressWord";
   import type { BarItem, Command, PaneState, ShellState, Tile } from "./host";
   import ExtensionIcon from "./ExtensionIcon.svelte";
   import Icon, { type IconName } from "./Icon.svelte";
@@ -56,7 +57,8 @@
   // The same tab's, as long as it may be.
   let edits = $state(false);
   const editing = $derived(edits && pane.edit !== undefined);
-  function edit() {
+  function edit(event: MouseEvent & { currentTarget: HTMLElement }) {
+    pressedAddress(event.currentTarget, event);
     if (pane.edit === undefined) return act("editURL");
     if (!pane.focused) act("focus");
     edits = true;

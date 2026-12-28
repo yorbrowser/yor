@@ -24,9 +24,10 @@ void System() {
   Expect(Settings("environment") && Has("Power saving mode") && Set("powerSavingMode", "always"), "power saved always");
   Until([] { return Ordered("\"do\":\"powerSaving\",\"n\":3"); }, "Chromium's saver is told");
   Expect(Send("{\"do\":\"closeSettings\"}") && Tells("power", ",\"on\":true") && !Has("\"loadingStill\":true"), "in front, the loading bar still moves");
+  Expect(Has("\"flat\":true"), "and the windows are drawn flat (#2955)");
   Expect(Send("{\"do\":\"deactivateWindow\"}"), "another application comes in front");
   Until([] { return Has("\"loadingStill\":true"); }, "behind it, the bar rests");
-  Expect(Send("{\"do\":\"activateWindow\"}") && !Has("\"loadingStill\":true") && Tells("power", ",\"on\":false"), "and moves again in front");
+  Expect(Send("{\"do\":\"activateWindow\"}") && !Has("\"loadingStill\":true") && Tells("power", ",\"on\":false") && !Has("\"flat\":true"), "and moves again in front, the windows as they were");
 
   // The icon.
   orders.clear();

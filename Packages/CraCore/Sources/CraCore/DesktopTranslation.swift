@@ -205,6 +205,14 @@ public enum DesktopTranslation {
     public static var noModel: String { let what = L10n.tr("unsupported language"); return L10n.tr("Translation error (\(what))") }
     public static func back(to language: String) -> String { L10n.tr("Translated back to \(name(language))") }
     public static func menuTitle(_ language: String) -> String { L10n.tr("Translate to \(name(language))") }
+    /// The page menu's row, empty for none: the way back is in the same menu (PageTranslation.pageMenuTitle, #2895).
+    public static func menuRow(_ page: Page, offer: Offer) -> String {
+        switch page.phase {
+        case .original: offer.target.map(menuTitle) ?? ""
+        case .translating: ""
+        case .translated(let to): words(page, target: to).button
+        }
+    }
 
     /// The popover's other languages, by name.
     public static func languages(but shown: String, from source: String, catalog: Catalog) -> [(code: String, title: String)] {

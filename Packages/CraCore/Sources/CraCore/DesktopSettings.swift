@@ -148,6 +148,7 @@ public enum DesktopSettings {
         "soundEffects": .init(symbol: "speaker.wave.2.fill", colour: .blue), "showLaunchAnimation": .init(symbol: "sparkles", colour: .blue), "swipeBetweenSpaces": .init(symbol: "hand.draw.fill", colour: .blue),
         "shareThemeWithWebsites": .init(symbol: "paintpalette.fill", colour: .purple), "boostsEnabled": .init(symbol: "paintbrush.fill", colour: .purple),
         "autoPictureInPicture": .init(symbol: "play.square", colour: .purple), "autoPictureInPictureOnSpaceSwitch": .init(symbol: "square.stack", colour: .purple),
+        "autoPictureInPictureOnMinimize": .init(symbol: "minus.rectangle", colour: .purple),
     ]
 
     /// `on`: filled.
@@ -245,6 +246,9 @@ public enum DesktopSettings {
                     return Row(id: id, title: L10n.tr("Choose where links open inside Cra."), detail: L10n.tr("Send links from other apps to the space you choose, by what their address contains.")
                                    + (settings.linkRoutes.isEmpty ? "" : settings.linkRoutes.count == 1 ? L10n.tr(" 1 route set.") : L10n.tr(" \(settings.linkRoutes.count) routes set.")), value: "", button: L10n.tr("Air Traffic Control…"))
                 }
+                if id == "excludedSites" {
+                    return Row(id: id, title: L10n.tr("Excluded sites"), detail: L10n.tr("Hide sites from command bar suggestions without removing history."), value: "", button: L10n.tr("Manage…"))
+                }
                 if id == "quickActions" {
                     return Row(id: id, title: L10n.tr("Quick Actions"), detail: L10n.tr("Aliases that open URLs or run JavaScript from the command bar."), value: "", button: L10n.tr("Edit…"))
                 }
@@ -265,7 +269,7 @@ public enum DesktopSettings {
                 }
                 // Under Wayland no program places its own window.
                 if id == "pictureInPictureTucksAway", !windowsMove { return nil }
-                if id == "autoPictureInPictureOnSpaceSwitch", !settings.autoPictureInPicture { return nil }
+                if ["autoPictureInPictureOnSpaceSwitch", "autoPictureInPictureOnMinimize"].contains(id), !settings.autoPictureInPicture { return nil }
                 if id == "adBlockingLevel", !settings.blocksAdsAndTrackers { return nil }
                 if id == "nowPlayingStyle", !SettingsGate.playerArtwork.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "nowPlayingArtworkGradient", !SettingsGate.playerGradient.isOpen(SettingsGate.State(settings: settings)) { return nil }
@@ -337,12 +341,12 @@ public enum DesktopSettings {
                         (L10n.tr("Favorites"), ["favoriteLogoOutline", "favoritesPerRow", "stretchLastFavoritesRow", "narrowSidebar"]),
                         (L10n.tr("Folders"), ["folderCards", "siteIconsOnFolders", "showLoadedTabsInClosedFolders", "moreFolderIcons"]),
                         (L10n.tr("Player"), ["sidebarPlayer", "nowPlayingTint", "nowPlayingStyle", "nowPlayingArtworkGradient"])]
-        case .commandBar: [(nil, ["commandBarSiteColor", "siteSearchHistory", "dialogsInSpaceColor", "commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"]), (nil, ["quickActions"])]
+        case .commandBar: [(nil, ["commandBarSiteColor", "siteSearchHistory", "dialogsInSpaceColor", "commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"]), (nil, ["excludedSites", "quickActions"])]
         case .previews: [(nil, ["folderPreviews", "calendarHoverPreview", "favoritePreviews", "outlookCalendarPreviews", "outlookMailPreviews", "recentPagesPreviews", "notionCalendarPreviews", "pullRequestPreviews"])]
         case .behavior: [(nil, ["reuseExistingTabs", "tidyTabs", "manualTabHeaders", "sharedFavorites", "favoritesInDraggedOutWindows", "openPinnedTabsInToday", "autoArchiveToast", "followSidebarOrderOnClose", "sidebarCloseDirection", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
                                 "recentTabsInCurrentSpace", "tabSwitcherRingsAcrossSpaces", "fadeUnloadedTabs", "resetPinnedTabsOnLaunch", "loadPinnedTabsOnLaunch", "renamedPinnedTabsShowPage", "libraryClickBesideCloses"]),
                          (L10n.tr("Links"), ["routes", "linkHandlers", "installedApps", "appLinks"]),
-                         (L10n.tr("Videos"), ["pictureInPictureTucksAway", "autoPictureInPicture", "autoPictureInPictureOnSpaceSwitch"])]
+                         (L10n.tr("Videos"), ["pictureInPictureTucksAway", "autoPictureInPicture", "autoPictureInPictureOnSpaceSwitch", "autoPictureInPictureOnMinimize"])]
         case .newTabs: [(nil, ["newTabsAtTop", "newFoldersAtTop", "newTabButtonAtTop", "openLinksInForeground", "backgroundTabsBelowCurrent", "groupCommandClickedLinks", "optionShiftClickOpensTabInGroup", "linksStayInPinnedFolders"])]
         case .views: [(L10n.tr("Little Window"), ["littleWindowShortcutEverywhere", "littleWindowOnOptionCommandClick", "openExternalLinksInLittleWindow", "autoHideLittleWindowToolbar", "littleWindowArchiveAfter"]),
                       (L10n.tr("Peek"), ["peekOnShiftClick", "peekLinksToOtherSites", "peekInEveryTab", "peekExpandInSourceTab", "autoHidePeekToolbar", "peekClosesOnBack"]),
@@ -484,9 +488,9 @@ public enum DesktopSettings {
             .menu(L10n.tr("When"), "", TabSleepMemoryLevel.allCases.map { .init(value: $0.rawValue, title: $0.label) }, { $0.tabSleepMemoryLevel.rawValue }) { settings, value in
                 TabSleepMemoryLevel(rawValue: value).map { settings.tabSleepMemoryLevel = $0 }
             }
-        // The windows' shadows, which the Mac's drops, are the system's here; Chromium's Energy Saver does the saving.
+        // FlatLook, as the Mac's; Chromium's Energy Saver does the rest.
         case "powerSavingMode":
-            .menu(L10n.tr("Power saving mode"), L10n.tr("Pages draw fewer frames and do less in the background, like Arc’s Battery Saver."), PowerSaving.allCases.map { .init(value: $0.rawValue, title: $0.title) },
+            .menu(L10n.tr("Power saving mode"), L10n.tr("Windows are drawn flat, without blur, and pages draw fewer frames and do less in the background."), PowerSaving.allCases.map { .init(value: $0.rawValue, title: $0.title) },
                   { $0.powerSaving.rawValue }) { settings, value in PowerSaving(rawValue: value).map { settings.powerSaving = $0 } }
         case "favoritesPerRow":
             .slider(L10n.tr("Favorites per row"), L10n.tr("How many favorites sit side by side."), Double(FavoritesLayout.perRowRange.lowerBound)...Double(FavoritesLayout.perRowRange.upperBound),
@@ -635,6 +639,7 @@ public enum DesktopSettings {
         case "pictureInPictureTucksAway":
             .toggle(L10n.tr("Tuck Picture in Picture away at the screen’s edge"), L10n.tr("Drag it past the left or right edge. Click the strip to bring it back."), \.pictureInPictureTucksAway)
         case "autoPictureInPictureOnSpaceSwitch": .toggle(L10n.tr("Also when you switch to another space"), "", \.autoPictureInPictureOnSpaceSwitch)
+        case "autoPictureInPictureOnMinimize": .toggle(L10n.tr("Also when you minimize the window"), "", \.autoPictureInPictureOnMinimize)
         case "newTabsAtTop": .toggle(L10n.tr("New tabs at the top"), L10n.tr("A new tab goes above your other tabs instead of below them."), \.newTabsAtTop)
         case "newFoldersAtTop": .toggle(L10n.tr("New folders at the top"), L10n.tr("New folders go above your pinned tabs."), \.newFoldersAtTop)
         case "optionShiftClickOpensTabInGroup":

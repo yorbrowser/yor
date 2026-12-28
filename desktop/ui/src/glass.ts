@@ -9,6 +9,9 @@ export function groundOf(palette: Palette, told: WindowTold): { css: string; cle
   return through ? { css: through, clear: true } : { css: palette.ground, clear: false };
 }
 
+/** [FlatLook] The window saves power: nothing of the desktop or the page is blurred again with every frame a page draws (#2955). */
+export const flatly = (told: WindowTold): WindowTold => ({ ...told, behind: "opaque", blurs: false });
+
 /** Whether what is held over the page is a glass over it: under "Translucent sidebar" alone. */
 export const overPage = (palette: Palette, told: WindowTold) => !!told.blurs && !!palette.glass?.sharp;
 

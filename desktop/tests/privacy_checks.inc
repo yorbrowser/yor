@@ -44,6 +44,12 @@ void DeletedHistory() {
   for (const char* site : {"walrus.example", "narwhal.example", "beluga.example"}) Visits(site);
   Expect(Suggests("walrus.example") && Suggests("narwhal.example") && Suggests("beluga.example"), "what was visited is suggested");
 
+  // A time that ended before now, deleted by an extension (EngineHistoryDeletion, #2934): the pages nothing is left of go, and only they.
+  Visits("orca.example");
+  Expect(Suggests("orca.example") && Send(R"({"do":"historyDeleted","profile":"Default","title":"between","x":60,"y":3600,"text":"https://orca.example/\nhttps://narwhal.example/"})"), "a time that is over is deleted");
+  Until([] { return !Suggests("orca.example"); }, "with its page");
+  Expect(Suggests("narwhal.example") && Suggests("walrus.example"), "not one that has another visit, nor any other");
+
   // Visits deleted on chrome://history: beluga.example has another day's.
   orders.clear();
   const std::string tab = Tab("History");

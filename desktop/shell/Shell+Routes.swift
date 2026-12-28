@@ -1,7 +1,8 @@
 import CraCore
 import Foundation
 
-/// Settings ▸ Behavior ▸ Air Traffic Control… (AirTrafficControlView.swift) and Command bar ▸ Quick Actions (QuickActionsView.swift).
+/// Settings ▸ Behavior ▸ Air Traffic Control… (AirTrafficControlView.swift) and Command bar ▸ Quick Actions (QuickActionsView.swift) and Excluded sites
+/// (CommandBarExcludedSitesView.swift).
 struct RoutesState: Encodable {
     /// `more`: its other addresses, any of which will do.
     struct Route: Encodable { var id: UUID; var match: String; var text: String; var more: [String]?; var to: Target }
@@ -120,6 +121,33 @@ extension Shell {
             if quickActionProblem == nil { quickActionsTaken += 1 }
         default: return false
         }
+        return true
+    }
+
+    // MARK: Excluded sites
+
+    var excludedSitesState: DesktopExcludedSites? {
+        guard settingsPage == .commandBar, var list = excludedSites else { return nil }
+        list.sites = store.settings.commandBarExcludedSites
+        return list
+    }
+
+    /// `title`: close, remove the site `name`, or save the site `url`, in place of `name`.
+    func run(excludedSites command: ShellCommand) -> Bool {
+        guard var list = excludedSitesState else { return false }
+        switch command.title {
+        case "close":
+            excludedSites = nil
+            return true
+        case "remove":
+            guard let sites = command.name.flatMap({ list.remove($0) }) else { return false }
+            store.settings.commandBarExcludedSites = sites
+        case "save":
+            guard let url = command.url else { return false }
+            if let sites = list.save(url, editing: command.name) { store.settings.commandBarExcludedSites = sites }
+        default: return false
+        }
+        excludedSites = list
         return true
     }
 }

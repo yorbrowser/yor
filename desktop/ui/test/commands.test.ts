@@ -8,6 +8,7 @@ import type { Bar, Command, PaneState, RoutesState, Row, ShellState } from "../s
 import { appMenu, type MenuItem } from "../src/menus";
 import PaneBar from "../src/PaneBar.svelte";
 import QuickActions from "../src/QuickActions.svelte";
+import ExcludedSites from "../src/ExcludedSites.svelte";
 import Routes from "../src/Routes.svelte";
 
 const sent: Command[] = [], send = (c: Command) => void sent.push(c);
@@ -146,6 +147,30 @@ describe("Air Traffic Control", () => {
   });
 });
 
+describe("Excluded sites", () => {
+  it("adds, edits and takes out a site", () => {
+    show(ExcludedSites, { list: { sites: ["reef.test"], taken: 0 } });
+    const add = [...document.querySelectorAll("button")].find((b) => b.textContent === "Add")!;
+    expect(add.disabled).toBe(true);
+    type(by("Domain or URL"), "shoal.test");
+    press("Add");
+    expect(sent.at(-1)).toEqual({ do: "excludedSites", title: "save", url: "shoal.test" });
+    by("Edit reef.test").click(); flushSync();
+    expect(by<HTMLInputElement>("Domain or URL").value).toBe("reef.test");
+    type(by("Domain or URL"), "atoll.test");
+    press("Save");
+    expect(sent.at(-1)).toEqual({ do: "excludedSites", title: "save", url: "atoll.test", name: "reef.test" });
+    by("Remove reef.test").click(); flushSync();
+    expect(sent.at(-1)).toEqual({ do: "excludedSites", title: "remove", name: "reef.test" });
+    expect(by<HTMLInputElement>("Domain or URL").value).toBe("");
+  });
+  it("says why one wasn't taken, and that there are none", () => {
+    show(ExcludedSites, { list: { sites: [], problem: "Enter a valid website domain.", taken: 0 } });
+    expect(document.querySelector("[role=alert]")!.textContent).toBe("Enter a valid website domain.");
+    expect(document.body.textContent).toContain("No excluded sites.");
+  });
+});
+
 describe("Quick Actions", () => {
   const actions = { rows: [{ alias: "hop", script: "return null" }, { alias: "reef", url: "https://reef.test/" }], template: "return 1", taken: 0 };
   it("adds an address or a script once there is something to save", () => {
@@ -189,6 +214,22 @@ describe("the address edited in place", () => {
     document.querySelector<HTMLElement>("[data-address]")!.click(); flushSync();
     field()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); flushSync();
     expect([sent.at(-1), field()]).toEqual([{ do: "address", id: "t1", title: "" }, null]);
+  });
+  it("a double click takes a part of the host, in the field and from the address shown", () => {
+    const host = { ...tab, url: "https://beta.site.test/a" } as Row;
+    const twice = (on: Element) => on.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, detail: 2 }));
+    // Ten points a character, from 0.
+    const box = vi.spyOn(Range.prototype, "getBoundingClientRect").mockImplementation(function (this: Range) { return new DOMRect(10 * this.startOffset, 0, 10, 10); });
+    show(Address, { shell: shell({ editAddress: host.url }), tab: host, open: () => {} });
+    document.querySelector("[data-address]")!.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1, clientX: 62 })); flushSync();
+    twice(field()!);
+    expect([field()!.selectionStart, field()!.selectionEnd]).toEqual([13, 17]);
+    field()!.setSelectionRange(9, 9);
+    field()!.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    field()!.setSelectionRange(8, 22);
+    twice(field()!);
+    expect([field()!.selectionStart, field()!.selectionEnd]).toEqual([8, 12]);
+    box.mockRestore();
   });
   it("without the setting, and without a page, it opens its panel", () => {
     show(Address, { shell: shell(), tab, open: () => {} });

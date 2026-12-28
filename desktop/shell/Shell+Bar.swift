@@ -163,7 +163,8 @@ extension Shell {
     /// `fromHome`: the home page's own box and keys ask for it.
     func openBar(_ mode: CommandBarMode, group: UUID? = nil, fromHome: Bool = false, fromSidebar: Bool = false) {
         // Settings ▸ General ▸ New tab opens ▸ Web Page (MainWindowController.openWebPageTab).
-        if mode == .newTab, HomePage.newTab(opens: store.settings.newTabOpens, homeShown: false, forGroup: group != nil, standalone: store.isStandalone(window: window)) == .pageTab {
+        // Not for the home page's own box, on a New Tab chrome://newtab was typed for (Discussion #1653).
+        if mode == .newTab, !fromHome, HomePage.newTab(opens: store.settings.newTabOpens, homeShown: false, forGroup: group != nil, standalone: store.isStandalone(window: window)) == .pageTab {
             commandBar.close()
             leaveLibrary()
             store.createTab(url: NewTabPage.address(typed: store.settings.newTabPageAddress), window: window)
@@ -202,7 +203,9 @@ extension Shell {
             guard let n = command.n, bar.result.items.indices.contains(n) else { return false }
             bar.commit(bar.result.items[n])
         // `title`: "split" for Alt+Return.
-        case .barReturn: if command.title == "split" { bar.commitInSplit() } else if command.on == true { bar.commitInBackground() } else { bar.commit() }
+        case .barReturn:
+            acceptCompletion()
+            if command.title == "split" { bar.commitInSplit() } else if command.on == true { bar.commitInBackground() } else { bar.commit() }
         // Tab: the scope it offers. False when there is none, and Tab keeps the completion.
         case .barTab: return bar.enterScope()
         case .barLeaveScope: bar.leaveScope()
@@ -220,6 +223,16 @@ extension Shell {
         default: return false
         }
         return true
+    }
+
+    /// CommandTextField.acceptSelectedCompletion: Return asks for the address the field completed to, unless its row is an open tab
+    /// or a page on a one-word host, which leads the list (TypedCompletion.returnRunsRow, #2957).
+    private func acceptCompletion() {
+        let bar = commandBar
+        guard bar.previewText == nil, bar.selectedIndex == 0, let completion = bar.result.inlineCompletion,
+              completion.lowercased().hasPrefix(bar.query.lowercased()),
+              !TypedCompletion.returnRunsRow(completion: completion, openTab: bar.result.items.first?.tabID != nil) else { return }
+        bar.update(query: bar.query + completion.dropFirst(bar.query.count), allowCompletion: false)
     }
 
     /// SidebarActions.openTyped: an address opens as a new tab, anything else is searched.
@@ -243,6 +256,7 @@ extension Shell {
             if !asked { store.recordQuerySelection(query: query, url: url) }
             if let peek = barPeek, peeks[peek] != nil { return loadPeek(url, in: peek) }
             let selected = store.selectedTab, fillsEmpty = selected?.isEmptyTab == true
+            if !asked, opensTypedNewTab(url, fillsSelected: mode == .editURL || fillsEmpty) { return }
             // A pinned tab keeps to its host: another host's address opens a Today tab (Arc).
             let leavesPinned = !fillsEmpty && store.selectedTabID.map(store.isPinned) == true
                 && PinnedNavigation.typedURLOpensNewTab(url, from: selected?.tab?.url ?? "")

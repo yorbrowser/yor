@@ -92,6 +92,8 @@ final class Shared {
     var pageNavs: [UUID: PageNav] = [:]
     /// The pages the engine has, by their tab.
     @ObservationIgnored var pages: [UUID: StyledPage] = [:]
+    /// The page an automatic update's restart last waited for.
+    @ObservationIgnored var pageThatStayed: UUID?
     /// The tabs that came on screen, whose page may not have answered yet.
     @ObservationIgnored var shown: Set<UUID> = []
     /// Goes up as a page comes or goes, for what lists the loaded tabs.
@@ -516,6 +518,7 @@ final class Shared {
             shell.archiveLittle()
             shell.within { shell.closeTheme() }
         }
+        store.closeHomeAddressTabs()
         store.flushSaves()
         flushEasels()
         bindings.flushSaves()

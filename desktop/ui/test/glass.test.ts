@@ -39,6 +39,16 @@ describe("the window", () => {
     expect(ground()).toBe("gray");
     expect(w.last("glass")).toEqual({ do: "glass", on: false, dark: false });
   });
+  it("goes flat while power is saved [FlatLook]", () => {
+    const tell = w.retell(see);
+    w.place(told({ behind: "blurred", blurs: true }));
+    expect(ground()).toBe("blue");
+    tell({ ...w.now, flat: true });
+    expect(ground()).toBe("red");
+    expect(w.last("glass")).toEqual({ do: "glass", on: false, dark: false });
+    tell({ ...w.now, flat: undefined });
+    expect(ground()).toBe("blue");
+  });
   it("greys the glyphs of its top while another is in front, in a light space", () => {
     const tell = w.retell((s) => inSpace({ ...s, focusedSpace: s.spaces[0]!.id }, { palette: { ...s.spaces[0]!.palette, dark: false } })), ink = () => document.querySelector<HTMLElement>(".window")!.style.getPropertyValue("--topInk");
     expect(mac("Sidebar/List/SidebarRowViews")).toContain("withAlphaComponent(enabled && active ? 0.59 : 0.24)");

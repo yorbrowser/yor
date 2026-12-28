@@ -587,6 +587,7 @@
 "Warn before quitting" = "Avertir avant de quitter";
 "Ctrl+Q asks “Quit Cra?” first." = "Ctrl+Q demande d’abord « Quitter Cra ? ».";
 "Enable Picture in Picture when you leave a video tab" = "Activer l’image dans l’image en quittant un onglet vidéo";
+"Also when you minimize the window" = "Aussi quand vous réduisez la fenêtre";
 "Also when you switch to another space" = "Aussi quand vous changez d’espace";
 "New tabs at the top" = "Nouveaux onglets en haut";
 "A new tab goes above your other tabs instead of below them." = "Un nouvel onglet se place au-dessus des autres au lieu d’en dessous.";
@@ -2223,7 +2224,7 @@
 
 /* DesktopUpdate.swift */
 "Only tell me" = "M’avertir seulement";
-"Download updates in the background and install them on restart." = "Télécharge les mises à jour en arrière-plan et les installe au redémarrage.";
+"Download updates in the background and restart Cra while you’re away." = "Télécharge les mises à jour en arrière-plan et redémarre Cra en votre absence.";
 "Cra says when a version is out, and downloads it when you ask." = "Cra signale les nouvelles versions et les télécharge à votre demande.";
 "Cra looks for a version only when you press Check for Updates…" = "Cra ne cherche une nouvelle version que si vous cliquez sur Rechercher des mises à jour…";
 "This update isn’t signed, so Cra won’t install it." = "Cette mise à jour n’est pas signée : Cra ne l’installera pas.";
@@ -2848,7 +2849,7 @@
 "Yor says when a version is out. Your computer asks for your password to install it." = "Yor prévient quand une version est sortie. Votre ordinateur demande votre mot de passe pour l’installer.";
 "Yor says when a version is out. You update it the way you installed it." = "Yor prévient quand une version est sortie. Vous le mettez à jour comme vous l’avez installé.";
 "Power" = "Énergie";
-"Pages draw fewer frames and do less in the background, like Arc’s Battery Saver." = "Les pages dessinent moins d’images et en font moins en arrière-plan, comme l’économiseur de batterie d’Arc.";
+"Windows are drawn flat, without blur, and pages draw fewer frames and do less in the background." = "Les fenêtres sont dessinées à plat, sans flou, et les pages dessinent moins d’images et en font moins en arrière-plan.";
 "Switch to links opened in new tabs" = "Afficher les liens ouverts dans un nouvel onglet";
 "“Open Link in New Tab” brings the new tab to the front." = "« Ouvrir le lien dans un nouvel onglet » affiche aussitôt cet onglet.";
 "v%@ is ready. Your computer asks for your password to install it." = "La v%@ est prête. Votre ordinateur demande votre mot de passe pour l’installer.";
@@ -3095,6 +3096,14 @@
 "This action is permanent." = "Cette action est définitive.";
 
 "Past searches in site search" = "Recherches passées dans la recherche sur un site";
+"Excluded sites" = "Sites exclus";
+"Hide sites from command bar suggestions without removing history." = "Masquez des sites des suggestions de la barre de commande, sans effacer l’historique.";
+"Sites and their subdomains stay in your history and can still be opened." = "Les sites et leurs sous-domaines restent dans votre historique et peuvent toujours être ouverts.";
+"Domain or URL" = "Domaine ou adresse";
+"No excluded sites." = "Aucun site exclu.";
+"Enter a valid website domain." = "Saisissez un domaine de site valide.";
+"This site is already excluded." = "Ce site est déjà exclu.";
+"Manage…" = "Gérer…";
 "List what you searched for on the site before." = "Affiche ce que vous avez déjà cherché sur le site.";
 "Open pinned tabs in Today" = "Ouvrir les onglets épinglés dans Aujourd’hui";
 "Clicking a pinned tab opens its saved page in a new Today tab. The pin stays unchanged." = "Un clic sur un onglet épinglé ouvre sa page enregistrée dans un nouvel onglet d’Aujourd’hui. L’épingle ne change pas.";

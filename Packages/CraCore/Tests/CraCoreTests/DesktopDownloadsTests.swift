@@ -29,6 +29,27 @@ import Testing
         #expect(all.listed { _ in false }.isEmpty)
     }
 
+    /// DownloadHistory.lastEnded: an automatic update's restart waits a while after it.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/2909"))
+    func whenADownloadLastEndedIsKept() {
+        for end in [DesktopDownloads.Report.State.complete, .failed, .cancelled] {
+            var all = DesktopDownloads()
+            _ = all.report(report(1, .running), now: start)
+            _ = all.report(report(1, .paused), now: start + 1)
+            #expect(all.lastEnded == nil)
+            _ = all.report(report(1, end), now: start + 2)
+            #expect(all.lastEnded == start + 2)
+            _ = all.report(report(1, end), now: start + 9)
+            #expect(all.lastEnded == start + 2, "told again")
+        }
+        var all = DesktopDownloads()
+        _ = all.report(report(1, .running), now: start)
+        all.removed(1, now: start + 3)
+        #expect(all.lastEnded == start + 3, "an extension took it over")
+        all.removed(1, now: start + 9)
+        #expect(all.lastEnded == start + 3)
+    }
+
     @Test func aPageOrALinkOpensInCraNotInTheDefaultBrowser() {
         #expect(DesktopDownloads.opening("C:/Users/ada/Downloads/my page.HTML", windows: true) == .tab("file:///C:/Users/ada/Downloads/my%20page.HTML"))
         #expect(DesktopDownloads.opening("/home/ada/a#b.mhtml", windows: false) == .tab("file:///home/ada/a%23b.mhtml"))

@@ -260,6 +260,7 @@ export interface SettingsState { agents?: AgentSettings;
   translation?: TranslationSettings;
   routes?: RoutesState;
   quickActions?: QuickActionsState;
+  excludedSites?: ExcludedSitesState;
   appIcon?: AppIconState;
   card?: MemberCardState;
   asksDefault?: boolean;
@@ -402,6 +403,8 @@ export interface ShellState {
   loadingSince?: number;
   /** To save power, the bar keeps still in a window behind the others. */
   loadingStill?: boolean;
+  /** Power is saved: the window is drawn flat, with nothing seen through it. */
+  flat?: boolean;
   easels?: EaselState[];
   /** A share link in the making: each picture is drawn at its size and given back. */
   easelShrink?: { n: number; pictures: { file: string; path: string; side: number }[] };
@@ -418,6 +421,8 @@ export interface ExtensionLook { mono?: boolean; symbol?: string; image?: string
 /** Where links open: "recent", "little" (in the space `little`, or "recent") or a space's id. */
 export interface RouteTarget { opens: string; little?: string }
 export interface RoutesState { routes: { id: string; match: "equals" | "contains" | "host"; text: string; /** Its other addresses, any of which will do. */ more?: string[]; to: RouteTarget }[]; usual: RouteTarget }
+/** Settings ▸ Command bar ▸ Excluded sites [DesktopExcludedSites]. `taken` goes up with each one saved. */
+export interface ExcludedSitesState { sites: string[]; problem?: string; taken: number }
 export interface QuickActionsState { rows: { alias: string; url?: string; script?: string }[]; template: string; problem?: string; /** Goes up with each one saved. */ taken: number }
 /** The engine's word on the window, and which of its buttons the pointer is on and holds: "minimize", "maximize", "close" or "". */
 export interface WheelTold { phase: "began" | "ended"; /** A touch pad, not a mouse's wheel. */ touch: boolean }
@@ -492,9 +497,9 @@ export interface PeekState {
   hold?: { call: boolean; help: string }; press?: { control: string; n: number }; bar?: PaneBarState; floats?: boolean; easel?: boolean; /** From the Library: no split. */ library?: boolean; fill: string; ink: string;
 }
 /** `icon` is a PNG in base64, 28 px with its badge; `menu` rows without an action only say something. */
-export interface TileMenuRow { action: string; title: string; on?: boolean; under?: TileMenuRow[][] }
+export interface TileMenuRow { action: string; title: string; on?: boolean; tip?: string; under?: TileMenuRow[][] }
 export interface Tile { id: string; name: string; icon?: string; pinned: boolean; ringed: boolean; menu: TileMenuRow[][] }
-export interface SiteControlsState { tiles: Tile[]; more: { action: string; title: string }[][]; settings: { id: string; title: string; detail: string; on: boolean }[]; canBoost: boolean; boosts: BoostRow[]; secure: boolean; certificate?: boolean; accent?: string; captureKeys?: string }
+export interface SiteControlsState { tiles: Tile[]; more: TileMenuRow[][]; settings: { id: string; title: string; detail: string; on: boolean }[]; canBoost: boolean; boosts: BoostRow[]; secure: boolean; certificate?: boolean; accent?: string; captureKeys?: string }
 /** Shell+Capture.swift. Places are [x, y, width, height] in the picture's pixels. */
 export interface CaptureState { page: string; n: number; shot: number; size: [number, number]; element?: number[]; lift?: number[]; rows: { action: string; title: string }[][]; dark: boolean; /** Save to Library has it: what is drawn on it goes there too. */ kept?: boolean; /** Edit is open: what is drawn over the capture. */ editor?: EaselState }
 export interface PortraitState { page: string; n: number; shot: number; size: [number, number]; look: { website: boolean; position: number; mark: boolean; leading: string; trailing: string; site: string; light: boolean } }
@@ -574,6 +579,7 @@ export type Command =
   | { do: "shareCra"; title?: "open" } | { do: "launched" }
   /** A tooltip with the keys `text` shows, the modifiers `n` held, or went; and a key the interface has meanwhile. */
   | { do: "tip"; text?: string; n?: number } | { do: "tipKey"; n: number; x: number; on: boolean }
+  | { do: "excludedSites"; title: string; name?: string; url?: string }
   | { do: "quickActions"; title: string; name?: string; path?: string; url?: string; text?: string }
   | { do: "iconWanted"; url: string; id?: string }
   | { do: "address"; id?: string; title?: string } | { do: "essentials"; title?: "all" }

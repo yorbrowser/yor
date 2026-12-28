@@ -65,7 +65,7 @@ extension Shell {
         guard little == nil, creation == nil, !store.isLocked(space: store.focusedSpaceID) else { return nil }
         let id = store.selectedTabID, item = id.flatMap(store.item)
         return DesktopHome.fill(opens: store.settings.newTabOpens, panes: id.map { store.paneTabIDs(for: $0).count } ?? 0, noTab: id == nil,
-                                emptyTab: item?.isEmptyTab == true, inSplit: id.flatMap(store.splitContaining) != nil)
+                                emptyTab: item?.isEmptyTab == true, inSplit: id.flatMap(store.splitContaining) != nil, asked: id.map(store.homeAddressTabs.contains) == true)
     }
 
     /// An incognito or Blank Window: no sites, no theme to edit, no Default Browser bar.
@@ -172,7 +172,11 @@ extension Shell {
                                            named: item.title?.isEmpty == false, customIcon: item.tab?.customIconKey != nil) { home.tab = id }
         if let id = home.tab {
             let elsewhere = shared.browsers.values.contains { $0 !== self && store.selectedTabID(in: store.focusedSpaceID(window: $0.window), window: $0.window) == id }
-            if store.item(id)?.isEmptyTab != true || elsewhere || store.splitContaining(id) != nil { home.tab = nil }
+            if store.item(id)?.isEmptyTab != true || elsewhere || store.splitContaining(id) != nil {
+                home.tab = nil
+                // A page loaded in it: about:blank there later isn't the New Tab it was.
+                if store.item(id)?.isEmptyTab != true { store.homeAddressTabs.remove(id) }
+            }
             else if HomePage.closesLeftTab(homeTab: id, selected: selected, stillEmpty: true) {
                 home.tab = nil
                 close(id)
@@ -215,6 +219,25 @@ extension Shell {
         homeCame()
         home.waits = false
         if mode == .newTab, !fromHome { home.plays += 1 }
+        return true
+    }
+
+    /// MainWindowController.opensTypedNewTab: chrome://newtab typed opens the home page in a New Tab, whatever New tab opens says
+    /// (Discussion #1653); the New Tab on screen takes the page then. False for any other address, which loads.
+    /// `fillsSelected`: it would load in the selected tab.
+    func opensTypedNewTab(_ url: String, fillsSelected: Bool) -> Bool {
+        let selected = store.selectedTabID
+        guard little == nil, NewTabPage.isChromeNewTab(url),
+              NewTabPage.opensHomePage(url, replaced: DesktopNewTab.isReplaced(inProfileFolder: AppPaths.chromiumCache.appendingPathComponent(store.profileDirectoryName(space: store.focusedSpaceID), isDirectory: true)),
+                                       standalone: store.isStandalone(window: window), fillsPane: fillsSelected && selected.flatMap(store.splitContaining) != nil,
+                                       locked: store.isLocked(space: store.focusedSpaceID)) else { return false }
+        leaveLibrary()
+        if home.tab == nil || home.tab != selected || store.selectedTab?.isEmptyTab != true { home.tab = store.createTab(url: "", window: window, fresh: true).id }
+        if let id = home.tab { store.homeAddressTabs.insert(id) }
+        guard homeShown else { return true }
+        // It plays in on the tab it takes too.
+        if home.onScreen { home.plays += 1 }
+        openBar(.newTab, fromHome: true)
         return true
     }
 

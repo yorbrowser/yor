@@ -114,6 +114,41 @@ struct DesktopPictureInPictureTests {
         #expect(pip.isOnScreen(film))
     }
 
+    /// BrowserManager.windowMinimizedChanged: `stays` is allowsVideo's no.
+    @Test("With the setting off, a window minimized keeps its video in the tab, and one that went out by itself comes back to it", .bug("https://github.com/crabrowser/cra/pull/2863"))
+    func minimized() {
+        func put(_ pip: inout DesktopPictureInPicture, tab: UUID, covered: Bool, minimized: Bool, on: Bool = false, call: Bool = false) -> [DesktopPictureInPicture.Ask] {
+            pip.shows([window: Screen(space: space, tabs: [tab], covered: covered, minimized: minimized)], alsoOnSpaceSwitch: false,
+                      stays: { _ in !AutoPictureInPictureMoment.allowsVideo(minimized: minimized, onMinimize: on, capturing: call) }) { tab, _ in tab == film }
+        }
+        var pip = watching()
+        #expect(put(&pip, tab: film, covered: true, minimized: true, on: true) == [.look(film, automatic: true)], "on, as when covered")
+        pip = watching()
+        #expect(put(&pip, tab: film, covered: true, minimized: true, call: true) == [.look(film, automatic: true)], "a call goes either way")
+        pip = watching()
+        #expect(put(&pip, tab: film, covered: true, minimized: true) == [], "off, it plays on in its tab")
+        #expect(put(&pip, tab: film, covered: false, minimized: false) == [])
+        // Covered first, or its tab left first: out already as the window goes.
+        for tab in [film, mail] {
+            pip = watching()
+            #expect(put(&pip, tab: tab, covered: tab == film, minimized: false) == [.look(film, automatic: true)])
+            #expect(pip.answered(film, "video", audible: true) == .request(film, automatic: true))
+            #expect(pip.entered(film) == nil)
+            #expect(put(&pip, tab: tab, covered: true, minimized: true) == [.exit(film)])
+        }
+        // Asked for before, up after.
+        pip = watching()
+        _ = put(&pip, tab: film, covered: true, minimized: false)
+        _ = pip.answered(film, "video", audible: true)
+        #expect(put(&pip, tab: film, covered: true, minimized: true) == [])
+        #expect(pip.entered(film, stays: true) == .exit(film))
+        // By hand, it stays out.
+        pip = watching()
+        _ = pip.toggle(film)
+        #expect(pip.entered(film, stays: true) == nil)
+        #expect(put(&pip, tab: film, covered: true, minimized: true) == [])
+    }
+
     @Test("A call's page opens its own window, closed as the call shows again")
     func calls() {
         var pip = watching()
