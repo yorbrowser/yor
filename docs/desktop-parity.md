@@ -22,7 +22,7 @@ Le même relevé, compté dans les sources :
 | Quoi | Total | Fait | Partiel | Absent | Sans objet ou interne |
 |---|---|---|---|---|---|
 | Commandes (annexe A) | 136 | 134 | 0 | 0 | 2 |
-| Réglages enregistrés (annexe B) | 204 | 162 | 0 | 4 | 38 |
+| Réglages enregistrés (annexe B) | 206 | 164 | 0 | 4 | 38 |
 | Patchs du moteur du Mac (annexe C) | 119 | 60 | 0 | 21 à reprendre, 6 à trier | 32 |
 
 Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses essais ; L, plusieurs écrans ou un nouveau morceau du moteur.
@@ -36,6 +36,35 @@ Repris de la dernière fusion de Cra (moteur -16), il reste, hors des tableaux :
 - **Separate From Pinned Tab** : la commande et la page gardée vivante. (M)
 - **Une extension qui ne répond plus** : le Mac l'éteint et la rallume (`ExtensionPulse`, #1766) ; rien ici. (M, C++)
 - **Recherche des réglages** : ouvrir la feuille des listes de blocage sur la ligne trouvée. (S)
+
+### Les changements de Cra repris pour la 1.0.2 : ce que Yor fait
+
+La barre de commande, l'historique, les réglages, les fenêtres et les mises à jour, de Cra 1.0.5 à 1.0.7.
+
+| Porté | Où | Essai |
+|---|---|---|
+| Sites exclus des suggestions, dans les Réglages et sous « ⋯ » du centre de contrôle | `DesktopExcludedSites.swift`, `ExcludedSites.svelte`, `Shell+SiteControls.swift` | `DesktopExcludedSitesTests`, `commands.test.ts`, `command_checks.inc` |
+| Entrée ouvre l'adresse complétée, et la page d'un site au nom d'un seul mot (#2957) | `Shell+Bar.swift` | `shell_test` |
+| `chrome://newtab` tapé ouvre la page d'accueil, sauf si une extension a la sienne | `DesktopNewTab.swift`, `Shell+Home.swift` | `DesktopNewTabTests`, `shell_test` |
+| Une mise à jour automatique demande aux pages avant de redémarrer, et attend après un téléchargement (#2909) | `Updates.swift`, `Shell+System.swift` | `shell_test` (`updates away`), `DesktopDownloadsTests` |
+| Une Little Window prend le conteneur par défaut de son espace | `Shell+Little.swift` | `container_checks.inc` |
+| Picture in Picture quand on réduit la fenêtre, avec son propre réglage | `DesktopPictureInPicture.swift`, `Shell+PictureInPicture.swift` | `DesktopPictureInPictureTests`, `shell_test` ; **moteur à compiler** |
+| Une page traduite : Use Original dans les menus (#2895) | `DesktopTranslation.swift`, `Shell+Translate.swift` | `DesktopTranslationTests`, `shell_test` |
+| La fenêtre d'une extension ouverte d'un menu ou d'un raccourci garde sa propre place (#2434) | `DesktopExtensionLook.swift`, `Shell+SiteControls.swift` | `DesktopExtensionLookTests`, `extension_checks.inc` ; **moteur à compiler** |
+| Un double-clic dans une adresse prend une partie du nom du site | `addressWord.ts` | `address_test`, `address-word.test.ts`, `commands.test.ts` |
+| L'économie d'énergie dessine les fenêtres à plat (#2955) | `glass.ts`, `Shell.swift` | `glass.test.ts`, `system_checks.inc` |
+| Un moment de l'historique effacé, fini avant maintenant, l'est aussi dans Yor (#2934) | `DesktopEngineDeletion.swift` | `DesktopEngineDeletionTests`, `shell_test` ; **moteur à compiler** |
+
+Déjà bon ici : la recherche dans la page reste sur son résultat quand on change d'onglet, une page traduite le reste quand elle change, la barre latérale
+s'enregistre une fois en quittant et à la fermeture de session, et « Use Both » vient avec la fusion.
+
+Sans objet : le plein écran d'une vidéo après Back to Tab (l'ordre des fenêtres d'AppKit), les brouillons d'une Split View après avoir quitté (rien n'est
+gardé par onglet ici) et la barre du code de vérification, que Yor n'a pas.
+
+Reste à faire :
+
+- **Recharger seule une extension non empaquetée** quand ses fichiers changent (réglage Developer) : `ExtensionHotReload` décide déjà ; il manque de
+  surveiller le dossier, de copier la source et un ordre au moteur pour recharger l'extension dans chaque profil. (M, C++)
 
 ### Les changements de Cra repris pour la 1.0.0
 
@@ -333,7 +362,7 @@ Sans objet hors du Mac : l'iPhone, Mission Control, Liquid Glass, les espaces du
 | Sur Mac | État | Ce qui manque | C++ | Taille | Lot | Où |
 |---|---|---|---|---|---|---|
 | Installer du Chrome Web Store, retirer, options | fait |  |  |  |  | `extensions_test`, `webstore_test` |
-| Clic sur une extension, sa fenêtre | fait | La fenêtre d'Arc (barre, coins, place gardée), ou une bulle accrochée à l'icône ; sans icône à montrer, la fenêtre en haut à gauche ; un clic à côté la ferme sans rien faire d'autre |  |  |  | `popup_frame.cc`, `DesktopExtensionLook.swift`, `extension_windows_test` |
+| Clic sur une extension, sa fenêtre | fait | La fenêtre d'Arc (barre, coins, place gardée), ou une bulle accrochée à l'icône ; sans icône à montrer, la fenêtre en haut à gauche, à sa propre place ; un clic à côté la ferme sans rien faire d'autre |  |  |  | `popup_frame.cc`, `DesktopExtensionLook.swift`, `extension_windows_test` |
 | Épingler, ordre, pastille de nombre | fait | Une extension épinglée se glisse à la place d'une autre, dans le champ d'adresse, la grille et la barre d'outils ; Alt+Gauche et Alt+Droite la déplacent d'un rang |  |  |  | `extensions.cc`, `pins.ts`, `pins.test.ts` |
 | Ordre et numéros des onglets que voient les extensions (#2678, #2862) | fait | Ceux de la barre latérale. Leurs groupes d'onglets (#2096) restent ceux de Chromium. | oui |  |  | `tab_order.cc`, `Shell+ExtensionTabs.swift`, `extension_order_test` |
 | Page Extensions des réglages | fait | Liste par profil, dossier ou fichier .crx, dans le profil de l'espace affiché ; à vérifier par `extension_menu_test` sur un moteur reconstruit |  |  |  | `Extensions.svelte`, `Shell+Extensions.swift`, `profile_extensions.cc` |
@@ -368,7 +397,7 @@ Sans objet hors du Mac : l'iPhone, Mission Control, Liquid Glass, les espaces du
 
 | Sur Mac | État | Ce qui manque | C++ | Taille | Lot | Où |
 |---|---|---|---|---|---|---|
-| Picture in Picture automatique et ses boutons | partiel | Écrit, à essayer sur le moteur construit : appels (`auto-pip-tab-hidden`), fenêtre couverte ou réduite, pincer (Wayland ; Ctrl et la molette partout), lancer vers un coin à deux doigts (X11). Sous Wayland, xdg-shell ne laisse aucune application déplacer sa fenêtre : pas de lancer, et le bureau ne dit que « suspendue » (réduite, autre bureau), pas couverte. Sous Windows, la fenêtre ne reçoit que des crans de molette, sans la levée des doigts : pas de lancer | oui | M | C | `picture_controls.cc`, `picture_gesture.cc`, `covered.cc`, `picture_test` |
+| Picture in Picture automatique et ses boutons | partiel | Écrit, à essayer sur le moteur construit : appels (`auto-pip-tab-hidden`), fenêtre couverte ou réduite (« Also when you minimize the window » la garde alors), pincer (Wayland ; Ctrl et la molette partout), lancer vers un coin à deux doigts (X11). Sous Wayland, xdg-shell ne laisse aucune application déplacer sa fenêtre : pas de lancer, et le bureau ne dit que « suspendue » (réduite, autre bureau), pas couverte. Sous Windows, la fenêtre ne reçoit que des crans de molette, sans la levée des doigts : pas de lancer | oui | M | C | `picture_controls.cc`, `picture_gesture.cc`, `covered.cc`, `picture_test` |
 | Fenêtre vidéo rangée au bord de l'écran (#2680) | fait | Réglage du Mac (`pictureInPictureTucksAway`), coupé d'origine : glissée au-delà du bord gauche ou droit, il en reste une bande de 24 points, qu'un clic ramène. Pas sous Wayland, où aucune application ne place sa fenêtre ; sous X11, GNOME (75 pixels) et Openbox (un dixième) en gardent davantage à l'écran, et la bande s'élargit d'autant. | oui |  |  | `picture_tuck.h`, `picture_gesture.cc`, `tuck_test` |
 | Le processeur graphique qui lâche : relancer (#2637) | fait | Après trois arrêts rapprochés, une fois par lancement ; Entrée ne répond pas à la question. | oui |  |  | `graphics_fallback.cc`, `Shell+Graphics.swift`, `graphics_test` |
 | Lecteur : titre, pochette, pause, suivant, volume | partiel | « Player with artwork » y est (pochette, avancement, sauts de 15 s) ; la pochette attend le moteur construit | non | S | C | `DesktopPlayer.swift`, `Shell+Player.swift`, `Player.svelte`, `now_playing.cc` |
@@ -378,7 +407,7 @@ Sans objet hors du Mac : l'iPhone, Mission Control, Liquid Glass, les espaces du
 | Vidéo plein écran dans son propre bureau | sans objet | Mission Control |  |  |  | `VideoSpaceWindow.swift` |
 | Endormir les onglets inutilisés | fait | Sauf l'original d'un onglet épinglé dont un split montre la copie : il reste en mémoire comme les autres |  |  |  | `DesktopTabSleep.swift`, `Shell+Sleep.swift`, `tab_sleep.cc`, `sleep_test` |
 | Garder des sites éveillés | fait | La même liste que chrome://settings/performance |  |  |  | `DesktopKeepActive.swift`, `KeepActive.svelte` |
-| Économie d'énergie | fait | Celle de Chromium, avec les trois choix du Mac |  |  |  | `PowerSource.swift` → `system_watch.cc`, `system_test` (pas encore lancé) |
+| Économie d'énergie | fait | Celle de Chromium, avec les trois choix du Mac ; les fenêtres sont alors dessinées à plat, sans flou |  |  |  | `PowerSource.swift` → `system_watch.cc`, `system_test` (pas encore lancé) |
 | Pages d'avance pour ouvrir plus vite | sans objet | Chromium garde déjà un processus de page d'avance ; le Mac y ajoute la vue qu'il fait pour chaque page, qui n'existe pas ici |  |  |  | `SparePages.swift` |
 
 ## 13. Réglages
@@ -393,7 +422,7 @@ Sans objet hors du Mac : l'iPhone, Mission Control, Liquid Glass, les espaces du
 | Liens : ouvrir devant, applications, sites, Air Traffic Control | fait | Une règle par application d'origine n'existe pas sur Mac non plus, et aucun système ici ne dit laquelle ouvre un lien |  |  |  | `DesktopSettings.swift`, `Shell+Routes.swift`, `system_test` (pas encore lancé) |
 | Onglets : ⌃Tab entre espaces, onglets non chargés | fait | Un clic depuis une autre application ouvre toujours l'onglet, comme partout sous Windows et Linux |  |  |  | `Shell+Switcher.swift`, `DesktopFade` |
 | Barre d'adresse : édition sur place, suggestions, Reader | fait |  |  |  |  | `DesktopSettings.swift` |
-| Système : mémoire, énergie, sons | fait | L'économie d'énergie est celle de Chromium (images et minuteurs) ; la barre de chargement se fige derrière une autre fenêtre. Les ombres des fenêtres sont au système |  |  |  | `system_watch.cc`, `Shell+System.swift`, `system_test` (pas encore lancé) |
+| Système : mémoire, énergie, sons | fait | L'économie d'énergie est celle de Chromium (images et minuteurs) ; la barre de chargement se fige derrière une autre fenêtre, et les fenêtres n'ont plus de flou. Leurs ombres sont au système |  |  |  | `system_watch.cc`, `Shell+System.swift`, `system_test` (pas encore lancé) |
 | Traduction, langue | fait | Langues, correcteur, langues à traduire ; pas « Translate with Google », qui enverrait le texte de la page |  |  |  | `DesktopTranslation.swift`, `Translations.svelte`, `translate_test` (pas encore lancé) |
 | Mises à jour et canal | partiel | Le canal New/Stable ; à sa place, un choix : seules, seulement prévenir, jamais. Un paquet .deb, .rpm ou Arch s'installe d'un clic, avec le mot de passe ; venu d'un dépôt ou de l'AUR, il est seulement annoncé | non | S | H | `SystemPages.swift`, `DesktopUpdate.swift` |
 | Mesure des performances | fait | Sans la température, la pile d'un blocage ni l'historique de 24 h ; les chiffres restent en mémoire |  |  |  | `perf_watch.cc`, `Shell+Performance.swift`, `DesktopPerformance`, `system_test` (pas encore lancé) |
@@ -423,7 +452,7 @@ Sans objet hors du Mac : l'iPhone, Mission Control, Liquid Glass, les espaces du
 
 | Sur Mac | État | Ce qui manque | C++ | Taille | Lot | Où |
 |---|---|---|---|---|---|---|
-| Mises à jour automatiques (Sparkle) | partiel | Redémarre seul quand la personne est absente, reprend un téléchargement coupé. Jamais essayé sur un vrai Windows ni depuis GitHub, et rien n'est installé tant que la clé publique manque ([desktop-updates.md](desktop-updates.md)) | non | S | H | `SoftwareUpdater.swift` → `Updates.swift`, `DesktopUpdate.swift` |
+| Mises à jour automatiques (Sparkle) | partiel | Redémarre seul quand la personne est absente, qu'aucune page n'a de travail en cours et qu'aucun téléchargement ne vient de finir, reprend un téléchargement coupé. Jamais essayé sur un vrai Windows ni depuis GitHub, et rien n'est installé tant que la clé publique manque ([desktop-updates.md](desktop-updates.md)) | non | S | H | `SoftwareUpdater.swift` → `Updates.swift`, `DesktopUpdate.swift` |
 | Notifications du système | partiel | L'installeur inscrit `notification_helper.exe`, qui rouvre Yor quand on clique une notification une fois Yor fermé ; à essayer sur un vrai Windows | oui | S | H | `SystemNotificationCenter.swift`, `registration.py`, `yor.nsi` |
 | Touches de lecture du clavier, panneau de lecture du système | partiel | Chromium parle à Windows et à MPRIS. À essayer sur un vrai bureau : lecture et piste suivante au clavier, onglet caché ; le nom affiché. Sous Linux le lecteur s'appelle Yor sur le bus (`mpris_test`, à lancer sur le moteur construit) ; Windows affiche le nom de l'application installée | oui | S | C | `NowPlaying.swift`, `mpris_test` |
 | Liste de la barre des tâches (menu du Dock) | partiel | New Window, New Incognito Window, New Little Window et les espaces, sous Linux et Windows ; à voir sur un vrai Windows | oui | S | H | `DesktopLauncher`, `taskbar.cc`, `yor.desktop`, `system_test` (pas encore lancé) |
@@ -588,7 +617,7 @@ marque de migration ou un ancien champ, sans ligne dans les réglages.
 
 - **fait** (152) : `siteSearchHistory`, `openPinnedTabsInToday`, `showLaunchAnimation`, `tabColors`, `translucentSidebar`, `tabHoverCard`, `swipeBetweenSpaces`, `searchEngine`, `customSearchEngines`, `newTabsAtTop`, `newFoldersAtTop`, `newTabButtonAtTop`, `showToolbar`, `toolbarShowsFullURL`, `memberName`, `peekClosesOnBack`, `hasSeenImportPrompt`, `introPlayed`, `peekLinksToOtherSites`, `peekInEveryTab`, `peekExpandInSourceTab`, `peekOnShiftClick`, `littleWindowOnOptionCommandClick`, `splitMorePanes`, `splitGrid`, `splitStacks`, `splitMiddleClickAddsPane`, `groupCommandClickedLinks`, `optionShiftClickOpensTabInGroup`, `linksStayInPinnedFolders`, `folderCards`, `recentTabsInCurrentSpace`, `backgroundTabsBelowCurrent`, `autoPictureInPicture`, `autoPictureInPictureOnSpaceSwitch`, `autoPictureInPictureSites`, `adAwayEnabled`, `anudeepEnabled`, `customBlocklists`, `disabledCustomBlocklists`, `strictListsVersion`, `personalBlockFilters`, `pausedFilterHosts`, `personalFiltersEnabled`, `warnBeforeQuitting`, `autoArchiveToast`, `httpsOnly`, `websiteAppearance`, `mediaLibraryEnabled`, `mediaFolders`, `mediaHidden`, `littleWindowArchiveAfter`, `restoreWindows`, `startOnNewTab`, `newTabOpens`, `newTabPageAddress`, `homeHiddenSites`, `homePage`, `blockCookieBanners`, `boostsEnabled`, `searchSuggestions`, `commandBarCurrentSpaceOnly`, `commandBarRecentRows`, `commandBarRows`, `followSidebarOrderOnClose`, `sidebarCloseDirection`, `reuseExistingTabs`, `reopenClosedTabCurrentSpaceOnly`, `reopenClosedTabKeepsSelection`, `resetPinnedTabsOnLaunch`, `loadPinnedTabsOnLaunch`, `renamedPinnedTabsShowPage`, `showLoadedTabsInClosedFolders`, `showSpaceHeader`, `showSpaceHeaderOnSingleSpace`, `sharedFavorites`, `floatingSidebarOutline`, `favoritesPerRow`, `stretchLastFavoritesRow`, `revealHiddenSidebarAtOnce`, `libraryClickBesideCloses`, `newDocumentApps`, `profileAutoArchive`, `tabSleepTimerEnabled`, `tabSleepAfter`, `tabSleepOnMemoryPressure`, `keepActiveSites`, `nowPlayingTint`, `sidebarPlayer`, `editAddressInPlace`, `suggestionsUnderToolbarAddress`, `linkRoutes`, `showReaderButton`, `readerFont`, `readerTextSize`, `readerWidth`, `readerTheme`, `appLinks`, `notifyMe`, `developerHosts`, `disabledDefaultDeveloperHosts`, `ignoreCacheHosts`, `tabContainersEnabled`, `autoHideToolbar`, `revealToolbarAtOnce`, `autoHideLittleWindowToolbar`, `autoHidePeekToolbar`, `siteIconsOnFolders`, `tabSwitcherRingsAcrossSpaces`, `folderPreviews`, `favoriteBadgeOffHosts`, `shareThemeWithWebsites`, `favoritePreviews`, `recentPagesPreviews`, `outlookMailPreviews`, `outlookCalendarPreviews`, `notionCalendarPreviews`, `pullRequestPreviews`, `favoriteLogoOutline`, `liveCalendar`, `calendarHoverPreview`, `calendarTimeToNextMeeting`, `calendarMeetingLink`, `fadeUnloadedPinnedTabs`, `fadeUnloadedTodayTabs`, `fadeUnloadedFavorites`, `commandBarSiteColor`, `edgeToEdgeContent`, `edgeToEdgeRoundedCorners`, `pageMargin`, `darkenWebsites`, `lightWebsites`, `selectedTabGlow`, `sidebarFollowsPage`, `sidebarDensity`, `tabTextSize`, `cornerRoundness`, `narrowSidebar`, `tabHeight`, `sidebarSide`, `defaultLinkDestination`, `littleWindowShortcutEverywhere`, `openLinksInForeground`, `recentGroupColors`, `powerSavingMode`, `powerSavingOnBatteryOnly`, `powerSavingLowBatteryOnly`, `fingerprintingProtection`, `perfRecording`, `perfHidesSiteNames`, `autoArchive`, `tabSleepAtCriticalMemory`.
 - **fait depuis** (5) : `tidyTabs`, `moreFolderIcons`, `manualTabHeaders`, `downloadLocations`, `adaptiveDarkSites`.
-- **ajoutés depuis** (7) : `soundEffects`, `nowPlayingStyle`, `nowPlayingArtworkGradient`, `sidePanelHeaderAbove`, `extensionPopupsAttachedToIcon`, `favoritesInDraggedOutWindows`, `language` (anglais et français : les autres langues n'ont pas encore 90 % des textes).
+- **ajoutés depuis** (9) : `commandBarExcludedSites`, `autoPictureInPictureOnMinimize`, `soundEffects`, `nowPlayingStyle`, `nowPlayingArtworkGradient`, `sidePanelHeaderAbove`, `extensionPopupsAttachedToIcon`, `favoritesInDraggedOutWindows`, `language` (anglais et français : les autres langues n'ont pas encore 90 % des textes).
 - **absent** (4) : `adBlocker` (le choix uBlock Origin à la place des listes de Cra, avec son installation ; l'extension s'installe par son fichier .crx, et se partage ensuite entre profils), `translateWithGoogle` (envoie le texte à Google), `chatGPTInCommandBar` (IA), `askedToStar` (la ligne « Star » de la carte de mise à jour).
 - **interne** (11) : `siteSearchHistoryDefaultMigrated`, `autoArchiveDays`, `newTabButtonDefaultMigrated`, `showStatusBar`, `toolbarDefaultMigrated`, `littleWindowOnOptionCommandClickDefaultMigrated`, `splitStacksDefaultMigrated`, `backgroundTabsBelowCurrentDefaultMigrated`, `warnBeforeQuittingDefaultMigrated`, `autoArchiveEnabled`, `commandBarScopeMigrated`.
 - **sans objet** (27) : `disableSidebarEmptyWindowDrag`, `chromeEngine`, `fullscreenVideosOwnSpace`, `hapticFeedbackOnReorder`, `hapticFeedbackOnSpaceSwipe`, `keepInMenuBar`, `allowAppleEventsJavaScript`, `liquidGlassCommandBar`, `liquidGlassSidebarControls`, `glassStyle`, `sidebarGlassActiveOnly`, `sidebarGlassMonochromeTint`, `sidebarGlassOpacity`, `tidyTabTitles`, `tidyDownloads`, `tidyGroupNames`, `groupAutoColor`, `groupEmoji`, `fiveSecondPreviews`, `askOnPage`, `instantLinks`, `sendAnonymousData`, `shareUsageStats`, `crashReports`, `askedToShare`, `switchTabsFromBehind`, `pageTopWindowDrag` (ici un clic prend toujours le premier plan, et le haut de la fenêtre la déplace déjà).
