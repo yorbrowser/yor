@@ -1,3 +1,4 @@
+#2909  Packages/CraCore/Tests/CraCoreTests/DesktopDownloadsTests.swift::whenADownloadLastEndedIsKept  6fde83677a7b
 #2909  Packages/CraCore/Tests/CraCoreTests/UpdateRestartHoldTests.swift::aDownloadThatJustEndedMayHaveANextOne  c1f750af8216
 #2909  Packages/CraCore/Tests/CraCoreTests/UpdateRestartHoldTests.swift::onlyAPageThatWouldAskToStayHoldsTheRestart  3bc5ada3f180
 #2909  Tests/BrowserManagerLifecycleTests.swift::updateRestartAsksCase  3a90a90c0854

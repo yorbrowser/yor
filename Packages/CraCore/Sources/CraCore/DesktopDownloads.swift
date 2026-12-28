@@ -38,6 +38,9 @@ public struct DesktopDownloads: Sendable {
     /// The last day's screenshots (ScreenshotFeed), from their folder: neither system marks the files.
     public var screenshots: [DownloadList.Entry] = []
 
+    /// When one last stopped running (finished, failed or cancelled), for an update's restart (UpdateRestartHold).
+    public private(set) var lastEnded: Date?
+
     /// Where this session's came from, by path (the Mac reads it off the file).
     public private(set) var origins: [String: String] = [:]
 
@@ -58,6 +61,8 @@ public struct DesktopDownloads: Sendable {
     public mutating func report(_ r: Report, now: Date) -> Bool {
         held.remove(r.id)
         if r.state == .dangerous { held.insert(r.id) }
+        let was = live.first { $0.id == r.id }
+        if r.state == .complete ? was != nil : (r.state == .failed || r.state == .cancelled) && was?.running != false { lastEnded = now }
         guard r.state == .complete else {
             let old = live.first { $0.id == r.id }
             let new = DownloadList.Live.reported(old, id: r.id, name: r.name, path: r.path, received: r.received, total: r.total,
@@ -75,7 +80,8 @@ public struct DesktopDownloads: Sendable {
     }
 
     /// Chrome dropped it from its own list (DownloadList.removedByChrome).
-    public mutating func removed(_ id: UInt32) {
+    public mutating func removed(_ id: UInt32, now: Date = Date()) {
+        if live.first(where: { $0.id == id })?.running == true { lastEnded = now }
         live = DownloadList.removedByChrome(id, from: live)
         held.remove(id)
     }

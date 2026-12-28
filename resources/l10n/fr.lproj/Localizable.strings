@@ -2223,7 +2223,7 @@
 
 /* DesktopUpdate.swift */
 "Only tell me" = "M’avertir seulement";
-"Download updates in the background and install them on restart." = "Télécharge les mises à jour en arrière-plan et les installe au redémarrage.";
+"Download updates in the background and restart Cra while you’re away." = "Télécharge les mises à jour en arrière-plan et redémarre Cra en votre absence.";
 "Cra says when a version is out, and downloads it when you ask." = "Cra signale les nouvelles versions et les télécharge à votre demande.";
 "Cra looks for a version only when you press Check for Updates…" = "Cra ne cherche une nouvelle version que si vous cliquez sur Rechercher des mises à jour…";
 "This update isn’t signed, so Cra won’t install it." = "Cette mise à jour n’est pas signée : Cra ne l’installera pas.";

@@ -167,6 +167,11 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
     done
     # By itself with nobody there, after a download the network ended twice.
     rm -f "$test_dir/update-folder/update.json"; sed -i s/alpha.3/alpha.2/ "$UPDATES/installed/yor/version"
+    CRA_TEST_STAYS=1 CRA_UPDATE_IDLE_SECONDS=1 updates away good 0.1.0-alpha.2 folder "$UPDATES/installed"
+    # It goes in as Cra ends, and opens nothing.
+    for n in $(seq 100); do ! grep -q alpha.2 "$UPDATES/installed/yor/version" || sleep 0.1; done
+    [ ! -e "$UPDATES/opened" ] || { echo "FAILED: Cra restarted over a page that wanted to stay"; exit 1; }
+    rm -f "$test_dir/update-folder/update.json"; sed -i s/alpha.3/alpha.2/ "$UPDATES/installed/yor/version"
     CRA_UPDATE_IDLE_SECONDS=1 updates away broken 0.1.0-alpha.2 folder "$UPDATES/installed"
     for n in $(seq 100); do [ ! -e "$UPDATES/opened" ] || break; sleep 0.1; done
     [ "$(cat "$UPDATES/opened")" = 0.1.0-alpha.3 ] || { echo "FAILED: the new version did not open by itself"; exit 1; }

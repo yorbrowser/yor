@@ -60,7 +60,7 @@ public enum DesktopUpdate {
         }
         public var detail: String {
             switch self {
-            case .automatic: L10n.tr("Download updates in the background and install them on restart.")
+            case .automatic: L10n.tr("Download updates in the background and restart Cra while you’re away.")
             case .tell: L10n.tr("Cra says when a version is out, and downloads it when you ask.")
             case .off: L10n.tr("Cra looks for a version only when you press Check for Updates…")
             }

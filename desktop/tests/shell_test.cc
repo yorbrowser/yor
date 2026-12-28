@@ -2563,7 +2563,28 @@ void Update(const std::string& what) {
     const std::string plays = IdOf("Plays");
     Expect(Send("{\"do\":\"pageAudible\",\"id\":\"" + plays + "\",\"on\":true}") && Send("{\"do\":\"system\",\"title\":\"idle\",\"n\":60}") && !quits(), "a page plays");
     Expect(Send("{\"do\":\"pageAudible\",\"id\":\"" + plays + "\",\"on\":false}"), "it stops");
-    Until([&] { return Send("{\"do\":\"system\",\"title\":\"idle\",\"n\":60}") && quits(); }, "nobody there, Cra restarts by itself");
+    // Its page is asked first whether it would lose anything (UpdateRestartHold): one that does holds the restart, and isn't
+    // asked again at once.
+    const auto away = [] { return Send(R"({"do":"system","title":"idle","n":60})"); };
+    const auto log = [] {
+      std::ifstream file(std::filesystem::path(getenv("CRA_DATA_DIR")) / "cra.log");
+      return std::string(std::istreambuf_iterator<char>(file), {});
+    };
+    Expect(Send("{\"do\":\"pageCommitted\",\"id\":\"" + plays + "\",\"url\":\"https://example.com/plays\"}"), "its page is there");
+    orders.clear();
+    Until([&] { return away() && orders.find("BeforeUnloadEvent") != std::string::npos; }, "the page is asked whether it wants to stay");
+    Expect(!quits(), "Cra waits for its answer");
+    if (getenv("CRA_TEST_STAYS")) {
+      Expect(AnswerTo("evaluate", plays, "stay") && !quits(), "it does");
+      Until([&] { return log().find("restart waits: a page has unsaved work") != std::string::npos; }, "the log says so");
+      orders.clear();
+      Expect(away() && !quits() && orders.find("BeforeUnloadEvent") == std::string::npos, "it is left alone for a while");
+      Expect(Send(R"({"do":"download","n":7,"state":"running","title":"a.zip","path":"/d/a.zip","x":1,"y":9})") && Send(R"({"do":"download","n":7,"state":"cancelled","title":"a.zip","path":"/d/a.zip","x":1,"y":9})"), "a download ends");
+      Expect(away() && !quits(), "the next may come");
+      Until([&] { return log().find("restart waits: a download just ended") != std::string::npos; }, "which the log says too");
+      return;
+    }
+    Expect(AnswerTo("evaluate", plays, "") && quits(), "nobody there and nothing to lose, Cra restarts by itself");
     return;
   }
   if (what != "good") {
