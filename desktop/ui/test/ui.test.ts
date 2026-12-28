@@ -16,7 +16,7 @@ import { layBar } from "../src/toolbar";
 import type { BarItem } from "../src/host";
 import { icon as mediaIcon, inPanel, inTile, look as mediaLook, onto, overhang, panelIn, tileSide } from "../src/media";
 import { cardSlot, cardsWidth, column, GlyphMotion, libraryWidth, pageWidth, rail } from "../src/library";
-import { core, css, number } from "./mac";
+import { core, css, mac, number } from "./mac";
 import { bezier, springAt } from "../src/motion";
 import { type Box, buttonsBeside, cardIn, closing, look, type Moment, opening, popAt, pulled, settling, springEase, standing, stands, still, swipedAway, Tug } from "../src/peek";
 import { under } from "../src/hangs";
@@ -910,6 +910,14 @@ describe("the window", () => {
     expect(sent.at(-1)).toEqual({ do: "setProfile", id: "studio", title: "P1" });
   });
 
+  it("an incognito window has Arc's crossed-out eye before its name (#1702)", async () => {
+    // As SidebarStore.addIncognitoWindow makes its space.
+    const icon = /spaces\[id\]\?\.icon = \.symbol\("([^"]+)"\)/.exec(mac("../Services/SidebarStore"))![1]!, all = await more();
+    expect([icon, all.symbols[icon]]).toEqual(["eye.slash", "eye-slash|bold"]);
+    retell((s) => ({ ...s, incognito: true, standalone: true, spaces: [{ ...s.spaces[0]!, title: "Incognito", emoji: "", symbol: icon }] }));
+    await vi.waitFor(() => { flushSync(); expect(document.querySelector("h1 svg path")?.getAttribute("d")).toBe(/ d="([^"]+)"/.exec(found(all, icon)[1])![1]); });
+    expect(document.querySelector("h1")!.textContent!.trim()).toBe("Incognito");
+  });
   it("an incognito window has no spaces to go to, no + and a dark bar", () => {
     const rows = [["changeIcon", "rename", "editTheme", "searchEngine"], ["newFolder"]];
     retell((s) => ({ ...s, incognito: true, standalone: true, spaces: [{ ...s.spaces[0]!, menu: { ...s.spaces[0]!.menu!, header: rows } }] }));
