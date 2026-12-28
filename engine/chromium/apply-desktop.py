@@ -470,6 +470,11 @@ EDITS = mac_patches.edits() + glass_edits.edits() + [
      "  UpdateMaxSize(work_area);\n\n  if (cra_desktop::g_picture_frame && !has_been_shown_ && !natural_size_.IsEmpty()) {\n"
      "    const gfx::Rect frame = cra_desktop::g_picture_frame(natural_size_, work_area);\n"
      "    UpdateLayerBoundsWithLetterboxing(frame.size());\n    return frame;\n  }\n\n  const gfx::Rect bounds = GetBounds();\n"),
+    # Arc's is there at once; Chrome's fades in for half a second, but on Windows (#2889).
+    (PICTURE + ".cc", "#if BUILDFLAG(IS_WIN)\n  views::Widget::ShowInactive();\n#else\n  if (!fade_animator_) {\n",
+     "#if BUILDFLAG(IS_WIN)\n  views::Widget::ShowInactive();\n#else\n  if (cra_desktop::g_picture_controls) {\n    views::Widget::ShowInactive();\n  } else {\n  if (!fade_animator_) {\n"),
+    (PICTURE + ".cc", "      this, PictureInPictureWidgetFadeAnimator::WidgetShowType::kShowInactive);\n#endif\n",
+     "      this, PictureInPictureWidgetFadeAnimator::WidgetShowType::kShowInactive);\n  }\n#endif\n"),
     (PICTURE + ".cc", "      gfx::Size(work_area.width() * 0.8, work_area.height() * 0.8);\n",
      "      gfx::Size(work_area.width() * 0.8, work_area.height() * 0.8);\n  if (cra_desktop::g_picture_controls) {\n    new_max_size = work_area.size();\n  }\n"),
     (PICTURE + ".cc", "  const bool wanted_visibility =\n      !IsOverlayViewShown() && force_controls_visible_.value_or(is_visible);\n",
