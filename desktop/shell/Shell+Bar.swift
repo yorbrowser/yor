@@ -202,7 +202,9 @@ extension Shell {
             guard let n = command.n, bar.result.items.indices.contains(n) else { return false }
             bar.commit(bar.result.items[n])
         // `title`: "split" for Alt+Return.
-        case .barReturn: if command.title == "split" { bar.commitInSplit() } else if command.on == true { bar.commitInBackground() } else { bar.commit() }
+        case .barReturn:
+            acceptCompletion()
+            if command.title == "split" { bar.commitInSplit() } else if command.on == true { bar.commitInBackground() } else { bar.commit() }
         // Tab: the scope it offers. False when there is none, and Tab keeps the completion.
         case .barTab: return bar.enterScope()
         case .barLeaveScope: bar.leaveScope()
@@ -220,6 +222,16 @@ extension Shell {
         default: return false
         }
         return true
+    }
+
+    /// CommandTextField.acceptSelectedCompletion: Return asks for the address the field completed to, unless its row is an open tab
+    /// or a page on a one-word host, which leads the list (TypedCompletion.returnRunsRow, #2957).
+    private func acceptCompletion() {
+        let bar = commandBar
+        guard bar.previewText == nil, bar.selectedIndex == 0, let completion = bar.result.inlineCompletion,
+              completion.lowercased().hasPrefix(bar.query.lowercased()),
+              !TypedCompletion.returnRunsRow(completion: completion, openTab: bar.result.items.first?.tabID != nil) else { return }
+        bar.update(query: bar.query + completion.dropFirst(bar.query.count), allowCompletion: false)
     }
 
     /// SidebarActions.openTyped: an address opens as a new tab, anything else is searched.

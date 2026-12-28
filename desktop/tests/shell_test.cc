@@ -2667,6 +2667,7 @@ int main(int argc, char** argv) {
       PicksCloseLibrary();
       ClosesGroup();
       ReordersPins();
+      CompletedReturn();
     } else if (mode == "privacy") {
       DeletedHistory();
       Secrets();

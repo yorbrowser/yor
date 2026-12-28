@@ -239,3 +239,28 @@ void BarOverTabs() {
   const std::string here = Space();
   Expect(Send(R"({"do":"createSpace","title":"Elsewhere"})") && !Tab("There").empty() && Send(R"({"do":"perform","title":"newTab"})") && Send("{\"do\":\"focusSpace\"" + Of(here) + "}") && Has("\"bar\":{") && Send(R"({"do":"barEscape"})"), "another space keeps it");
 }
+
+// Return on a name the bar completed from history asks for what the field shows, not for the page the name came from; a page on a
+// one-word host is itself, as its name alone is a search (TypedCompletion.returnRunsRow, #2957).
+void CompletedReturn() {
+  const auto opens = [](const std::string& typed, const std::string& page, const std::string& completed) {
+    orders.clear();
+    Expect(Send(R"({"do":"perform","title":"newTab"})") && Send("{\"do\":\"barQuery\",\"title\":\"" + typed + "\",\"on\":true}"), "typed");
+    Settle();
+    const std::string asked = "\"do\":\"searchHistory\",\"id\":\"";
+    const size_t at = orders.rfind(asked);
+    Expect(at != std::string::npos && Send("{\"do\":\"historyFound\",\"id\":\"" + orders.substr(at + asked.size(), 36) + "\",\"rows\":[{\"url\":\"" + page +
+                                           "\",\"title\":\"Kept\",\"visitCount\":40,\"typedCount\":0,\"lastVisit\":" + std::to_string(time(nullptr)) + "}]}"), "history answers");
+    Settle();
+    Expect(Has("\"completion\":\"" + completed + "\""), "and completes it");
+    Expect(Send(R"({"do":"barReturn"})"), "Return");
+    const std::string tab = Selected();
+    const size_t row = state.find("\"id\":\"" + tab + "\""), url = state.find("\"url\":\"", row) + 7;
+    const std::string opened = state.substr(url, state.find('"', url) - url);
+    Expect(Send("{\"do\":\"closeTab\",\"id\":\"" + tab + "\"}"), "closed");
+    return opened;
+  };
+  const std::string host = opens("orca", "https://orcapod.example/pod/deep", "orcapod.example"), word = opens("demo", "http://demohost/", "demohost");
+  Expect(host.rfind("https://orcapod.example", 0) == 0 && host.find("deep") == std::string::npos, "an address opens as it is completed");
+  Expect(word == "http://demohost/", "a one-word host's page is opened, not searched");
+}
