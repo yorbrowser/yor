@@ -267,9 +267,12 @@
   .agent-tint::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0.32; background: linear-gradient(90deg, transparent 40%, rgb(255 255 255 / 0.7) 50%, transparent 60%) 0 0 / 250% 100%, linear-gradient(90deg, #fff, #fffade, #f0a775, #a869a3, #865fef, #4160ff); animation: shimmer 2.2s ease-in-out infinite; }
   @keyframes shimmer { from { background-position: 120% 0, 0 0; } to { background-position: -20% 0, 0 0; } }
   @media (prefers-reduced-motion: reduce) { .agent-glow, .agent-tint::before { animation: none; } .agent-glow { box-shadow: 0 0 0 1px rgb(134 95 239 / 0.8), 0 0 9px rgb(134 95 239 / 0.6); } }
-  .recording { position: absolute; z-index: 1; left: var(--rowLeading); top: calc(50% - 3.5px); width: 7px; height: 7px; border-radius: 50%; background: var(--red); --red: light-dark(#ff3b30, #ff453a); animation: record 0.75s ease-in-out infinite alternate; }
-  @keyframes record { to { background: color-mix(in srgb, #fff 35%, var(--red)); } }
-  @media (prefers-reduced-motion: reduce) { .recording { animation: none; } }
+  /* [RecordingDot] a red dot over a white disc a little wider than its room; the red alone fades. */
+  .recording { position: absolute; z-index: 1; left: var(--rowLeading); top: calc(50% - 3.5px); width: 7px; height: 7px; }
+  .recording::before, .recording::after { content: ""; position: absolute; inset: -0.5px; border-radius: 50%; background: #fff; }
+  .recording::after { inset: 0.5px; background: #f00; animation: record 0.75s ease-in-out infinite alternate; }
+  @keyframes record { from { opacity: 0.4; } }
+  @media (prefers-reduced-motion: reduce) { .recording::after { animation: none; } }
   /* DropBadgeView: what a folder does with the row over it. */
   .drop { position: absolute; inset: 0; box-sizing: border-box; border: 1.5px solid color-mix(in srgb, var(--ink) 30%, transparent); border-radius: inherit; pointer-events: none; }
   .drop b { position: absolute; right: 6.5px; top: calc(50% - 11px); display: flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 11px; background: light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.14)); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); font-size: 11px; font-weight: 600; white-space: nowrap; }
