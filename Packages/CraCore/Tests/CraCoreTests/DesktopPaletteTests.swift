@@ -142,4 +142,13 @@ import Testing
         noisy.appearance = "light"
         #expect(DesktopPalette(theme: noisy, systemDark: false).grain?.blend == .multiply)
     }
+
+    /// Arc for Mac's one flat colour, without grain (#1702), on a light desktop and a dark one.
+    @Test func anIncognitoWindowIsOneDarkColour() {
+        for dark in [false, true] {
+            let palette = DesktopPalette(theme: .incognito, systemDark: dark, incognito: true)
+            let colours = palette.ground.components(separatedBy: "rgb(").dropFirst().compactMap { $0.components(separatedBy: ")").first }
+            #expect(Set(colours) == ["14 15 19"] && palette.grain == nil && palette.dark, "\(palette.ground)")
+        }
+    }
 }
