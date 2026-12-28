@@ -1665,6 +1665,7 @@ void Translate() {
   Translator(R"({\"n\":1,\"from\":0,\"texts\":[\"Good day\"],\"done\":false})");
   Ordered("__craTranslate?.put(1,[[1,\\\"Good day\\\"]])", from, "the first is in the page at once");
   Expect(Has("\"line\":\"Translated\"") && Has("\"text\":\"Translated to English\"") && Has("\"translated\":true"), "which reads translated");
+  Ordered("\"do\":\"translateMenu\",\"id\":\"" + page + "\",\"text\":\"Use Original\"", from, "its menu has the way back (#2895)");
   Translator(R"({\"n\":1,\"from\":1,\"texts\":[\"A <b i=\\\"0\\\">house</b>\"],\"done\":true})");
   Ordered("__craTranslate?.put(1,[[2,", from, "then the second");
   Ordered("\"do\":\"translatorClose\"", from, "a while later the translator's page is gone, with its memory");
@@ -1677,6 +1678,19 @@ void Translate() {
   Expect(Ask("open") && Has("\"prompt\":\"Translated from German.\"") && Has("\"button\":\"Use Original\""), "its popover");
   Expect(Ask("press") && Has("\"text\":\"Translated back to German\"") && Has("\"line\":\"Translation Available\""), "the original again");
   Ordered("__craTranslate?.stop()", from, "the page's own words");
+
+  // From the page's menu, with the languages here; and back, from the same row.
+  Expect(Send("{\"do\":\"translatePage\",\"id\":\"" + page + "\"}"), "from the page's menu");
+  Frames(page, R"({\"1\":\"{\\\"u\\\":[[1,\\\"Guten Tag\\\"]],\\\"more\\\":false,\\\"out\\\":1}\"})", from);
+  Ordered("\"do\":\"translatorOpen\"", from, "it opens again");
+  Translator(R"({\"ready\":true})");
+  Ordered("\"do\":\"translatorSay\"", from, "with the text");
+  Translator(R"({\"n\":2,\"from\":0,\"texts\":[\"Good day\"],\"done\":true})");
+  Expect(Has("\"text\":\"Translated to English\"") && Has("\"line\":\"Translated\""), "translated");
+  Expect(Send("{\"do\":\"translatePage\",\"id\":\"" + page + "\"}") && Has("\"text\":\"Translated back to German\"") && Has("\"line\":\"Translation Available\""), "Use Original");
+  Ordered("__craTranslate?.stop()", from, "the page's own words again");
+  Ordered("\"do\":\"translateMenu\",\"id\":\"" + page + "\",\"text\":\"Translate to English\"", from, "and the row as at first");
+  Ordered("\"do\":\"translatorClose\"", from, "the translator is gone");
 
   // The translator dies on the first words: the page says so.
   Expect(Send("{\"do\":\"translatePage\",\"id\":\"" + page + "\"}"), "from the page's menu, with the languages here");
@@ -1698,8 +1712,8 @@ void Translate() {
   Expect(Send(selection + ",\"title\":\"de\"}") && Has("\"note\":\"Translating…\"") && Has("\"side\":\"right\",\"x\":180,\"y\":60"), "beside the selection, where the page has most room");
   Ordered("\"do\":\"translatorOpen\"", from, "it opens for it");
   Translator(R"({\"ready\":true})");
-  Ordered("\\\"n\\\":3", from, "its text goes");
-  Translator(R"({\"n\":3,\"from\":0,\"texts\":[\"Good day &amp; night\"],\"done\":true})");
+  Ordered("\\\"n\\\":4", from, "its text goes");
+  Translator(R"({\"n\":4,\"from\":0,\"texts\":[\"Good day &amp; night\"],\"done\":true})");
   Expect(Has("\"text\":\"Good day & night\"") && Ask("selection:copy") && !Has("\"selection\":{\"page\""), "the translation, which Copy takes");
   Ordered("\"do\":\"copy\",\"text\":\"Good day & night\"", from, "to the clipboard");
   Expect(Send(selection + ",\"title\":\"en\"}") && Has("This text is already in English.") && Ask("selection:close"), "one already in the language");
@@ -1708,8 +1722,8 @@ void Translate() {
   Expect(Ask("always") && Ask("open") && Has("\"on\":true,\"title\":\"Always Translate German\""), "always German");
   Expect(Ask("close"), "closed");
   Frames(page, R"({\"1\":\"{\\\"u\\\":[[1,\\\"Tag\\\"]],\\\"more\\\":false,\\\"out\\\":1}\"})", from);
-  Ordered("\\\"n\\\":4", from, "which translates the page at once");
-  Translator(R"({\"n\":4,\"from\":0,\"texts\":[\"Day\"],\"done\":true})");
+  Ordered("\\\"n\\\":5", from, "which translates the page at once");
+  Translator(R"({\"n\":5,\"from\":0,\"texts\":[\"Day\"],\"done\":true})");
   Expect(Has("\"line\":\"Translated\"") && Ask("open") && Ask("press"), "and back");
   Expect(Ask("neverSite") && !Has("\"line\":\"Translation Available\""), "this site no more");
   Expect(Send(R"({"do":"openSettings","title":"privacy"})") && Send(R"({"do":"setSetting","title":"translation","url":""})"), "the settings' list");

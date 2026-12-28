@@ -134,11 +134,11 @@ extension Shared {
         tellTranslateMenus([id])
     }
 
-    /// The page's menu has "Translate to <language>", which the engine shows by itself.
+    /// The page's menu has "Translate to <language>", or "Use Original", which the engine shows by itself.
     func tellTranslateMenus(_ pages: [UUID]? = nil) {
         for id in pages ?? Array(translations.keys) {
             guard let page = translations[id] else { continue }
-            tellEngine("translateMenu", id: id, text: page.isOriginal ? translateOffer(id).target.map(DesktopTranslation.menuTitle) ?? "" : "")
+            tellEngine("translateMenu", id: id, text: DesktopTranslation.menuRow(page, offer: translateOffer(id)))
         }
     }
 
@@ -206,6 +206,7 @@ extension Shared {
             put(done.compactMap { texts.indices.contains($0.key) ? (texts[$0.key].id, $0.value) : nil }, of: id, frame: frame, run.gen)
             guard case .translating = translations[id]?.phase else { return }
             translations[id]?.phase = .translated(to: run.to)
+            tellTranslateMenus([id])
             holder(of: id).shell?.toast(DesktopTranslation.translated(to: run.to))
         }, done: { [weak self] fine in
             guard let self, translationRuns[id]?.gen == run.gen else { return }
@@ -368,7 +369,8 @@ extension Shell {
         case .translateText: return translateText(command)
         case .translatePage:
             guard let id = command.id else { return false }
-            translate(id, to: nil)
+            // Its row said "Use Original" (#2895).
+            if shared.translations[id]?.shows != nil { shared.revertTranslation(id) } else { translate(id, to: nil) }
             return true
         default: break
         }

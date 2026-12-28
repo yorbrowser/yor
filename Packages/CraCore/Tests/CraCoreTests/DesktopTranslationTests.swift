@@ -83,6 +83,16 @@ struct DesktopTranslationTests {
         #expect(DesktopTranslation.languages(but: "fr", from: "de", catalog: catalog).map(\.title) == ["Arabic", "Chinese (Simplified)", "English", "Norwegian Bokmål"])
     }
 
+    @Test("A translated page's menu has the way back", .bug("https://github.com/crabrowser/cra/issues/2895"))
+    func theMenusRow() {
+        var page = DesktopTranslation.Page(url: "https://a.example", language: "de")
+        #expect(DesktopTranslation.menuRow(page, offer: .button(to: "fr")) == "Translate to French" && DesktopTranslation.menuRow(page, offer: .none) == "")
+        page.phase = .translating(to: "fr")
+        #expect(DesktopTranslation.menuRow(page, offer: .button(to: "fr")) == "")
+        page.phase = .translated(to: "fr")
+        #expect(DesktopTranslation.menuRow(page, offer: .button(to: "fr")) == "Use Original" && DesktopTranslation.menuRow(page, offer: .none) == "Use Original")
+    }
+
     @Test func theDownloadSaysItsSize() {
         let words = DesktopTranslation.consent(catalog.route(from: "de", to: "fr")!)
         #expect(words.title == "Download German, English, French?")
