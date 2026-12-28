@@ -565,6 +565,8 @@ struct ShellState: Encodable {
     var loadingSince: Double?
     /// To save power, this window's loading bar keeps still behind the others (LoadingIndicator.animates).
     var loadingStill: Bool?
+    /// FlatLook.draws: the system's own reduced transparency is the engine's to say (glass.cc).
+    var flat: Bool?
     /// What agents show here (Shell+Agents.swift), the lines over pages whose headers one changes, and over a page one hands over.
     var agents: AgentsState?
     var headers: [HeaderBannerState]?
@@ -942,7 +944,8 @@ final class Shell {
            hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, newHeader: store.settings.manualTabHeaders && !store.settings.folderCards ? L10n.plural("New Header with %lld Items", one: "New Header with %lld Item", 1) : nil, splitMost: store.splitPaneLimit == SplitPaneLimit.arc ? nil : store.splitPaneLimit, splitFull: store.selectedTabID.map { store.paneTabIDs(for: $0).count >= store.splitPaneLimit } == true ? true : nil, moveTo: moveTargets,
            newTabBelow: store.settings.newTabButtonAtTop ? nil : true, newTabPaste: newTabPaste, look: appearance, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
             stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, swipeOff: store.settings.swipeBetweenSpaces ? nil : true, tabCards: store.settings.tabHoverCard ? true : nil, tipKeys: tipKeys, tip: tip, picks: picksState, extensionLook: DesktopExtensionLook(store.settings, offset: shared.extensionLook.offset ?? .init(), corner: shared.extensionLook.corner ?? .init()), sidePanel: sidePanel, sidePanels: sidePanelPages, groups: groupsState, player: playerState, fullScreen: store.window(window).fullScreen ? true : nil, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true, refreshMenu: top.refreshMenu ? true : nil,
-           appMenu: appMenu, reloadMenu: reloadMenu, editAddress: editAddress, update: updateWindow, updateCard: incognito ? nil : shared.updates.banner, essentials: essentials, capture: captureState, shutter: shutters == 0 ? nil : shutters, portrait: portraitState, shares: sharesState, shareCra: elsewhere ? nil : shareCraState, launches: launches ? true : nil, loadingSince: store.selectedTabID.flatMap { pageNavs[$0]?.since }, loadingStill: LoadingIndicator.animates(isKey: false, isMain: inFront, powerSaving: shared.savesPower) ? nil : true, agents: agents.pills.state, headers: headerBanners, icons: shared.icons.turns)
+           appMenu: appMenu, reloadMenu: reloadMenu, editAddress: editAddress, update: updateWindow, updateCard: incognito ? nil : shared.updates.banner, essentials: essentials, capture: captureState, shutter: shutters == 0 ? nil : shutters, portrait: portraitState, shares: sharesState, shareCra: elsewhere ? nil : shareCraState, launches: launches ? true : nil, loadingSince: store.selectedTabID.flatMap { pageNavs[$0]?.since }, loadingStill: LoadingIndicator.animates(isKey: false, isMain: inFront, powerSaving: shared.savesPower) ? nil : true,
+           flat: FlatLook.draws(reduceTransparency: false, powerSaving: shared.savesPower) ? true : nil, agents: agents.pills.state, headers: headerBanners, icons: shared.icons.turns)
     }
 
     /// A Little Window's: no tabs, and the space "Open in" names for its colours.
@@ -954,7 +957,7 @@ final class Shell {
                   selectedTab: littlePage?.id, favoritesList: space.favoritesContainerID, pinnedList: space.pinnedContainerID, todayList: space.todayContainerID,
                   favorites: [], pinned: [], today: []),
         ], sidebar: false, sidebarWidth: 0, tracks: floatBar != nil, floatBar: floatBar, reveals: 0, bar: barState, toast: toastText, makingSpace: false, forcedDark: forcedDark, permission: permissionState,
-           downloads: .init(), translate: translateState, peeks: littlePages, little: little, dialog: asking.map { $0.dialog.look(held: $0.held) }, pops: 0, easels: easelStates, page: pageExtras, back: nav.back, forward: nav.forward, loading: nav.loading, capture: captureState, shutter: shutters == 0 ? nil : shutters, portrait: portraitState, shares: sharesState, headers: headerBanners, handoff: littlePage.flatMap { shared.handoffs[$0.id]?.banner }, icons: shared.icons.turns)
+           downloads: .init(), translate: translateState, peeks: littlePages, little: little, dialog: asking.map { $0.dialog.look(held: $0.held) }, pops: 0, easels: easelStates, page: pageExtras, back: nav.back, forward: nav.forward, loading: nav.loading, capture: captureState, shutter: shutters == 0 ? nil : shutters, portrait: portraitState, shares: sharesState, flat: FlatLook.draws(reduceTransparency: false, powerSaving: shared.savesPower) ? true : nil, headers: headerBanners, handoff: littlePage.flatMap { shared.handoffs[$0.id]?.banner }, icons: shared.icons.turns)
     }
 
     private func lent(_ space: Space) -> ShellState.SpaceRow.Lent? {

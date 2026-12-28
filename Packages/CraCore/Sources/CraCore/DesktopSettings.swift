@@ -486,9 +486,9 @@ public enum DesktopSettings {
             .menu(L10n.tr("When"), "", TabSleepMemoryLevel.allCases.map { .init(value: $0.rawValue, title: $0.label) }, { $0.tabSleepMemoryLevel.rawValue }) { settings, value in
                 TabSleepMemoryLevel(rawValue: value).map { settings.tabSleepMemoryLevel = $0 }
             }
-        // The windows' shadows, which the Mac's drops, are the system's here; Chromium's Energy Saver does the saving.
+        // FlatLook, as the Mac's; Chromium's Energy Saver does the rest.
         case "powerSavingMode":
-            .menu(L10n.tr("Power saving mode"), L10n.tr("Pages draw fewer frames and do less in the background, like Arc’s Battery Saver."), PowerSaving.allCases.map { .init(value: $0.rawValue, title: $0.title) },
+            .menu(L10n.tr("Power saving mode"), L10n.tr("Windows are drawn flat, without blur, and pages draw fewer frames and do less in the background."), PowerSaving.allCases.map { .init(value: $0.rawValue, title: $0.title) },
                   { $0.powerSaving.rawValue }) { settings, value in PowerSaving(rawValue: value).map { settings.powerSaving = $0 } }
         case "favoritesPerRow":
             .slider(L10n.tr("Favorites per row"), L10n.tr("How many favorites sit side by side."), Double(FavoritesLayout.perRowRange.lowerBound)...Double(FavoritesLayout.perRowRange.upperBound),

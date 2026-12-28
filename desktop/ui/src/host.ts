@@ -403,6 +403,8 @@ export interface ShellState {
   loadingSince?: number;
   /** To save power, the bar keeps still in a window behind the others. */
   loadingStill?: boolean;
+  /** Power is saved: the window is drawn flat, with nothing seen through it. */
+  flat?: boolean;
   easels?: EaselState[];
   /** A share link in the making: each picture is drawn at its size and given back. */
   easelShrink?: { n: number; pictures: { file: string; path: string; side: number }[] };

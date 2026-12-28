@@ -2849,7 +2849,7 @@
 "Yor says when a version is out. Your computer asks for your password to install it." = "Yor prévient quand une version est sortie. Votre ordinateur demande votre mot de passe pour l’installer.";
 "Yor says when a version is out. You update it the way you installed it." = "Yor prévient quand une version est sortie. Vous le mettez à jour comme vous l’avez installé.";
 "Power" = "Énergie";
-"Pages draw fewer frames and do less in the background, like Arc’s Battery Saver." = "Les pages dessinent moins d’images et en font moins en arrière-plan, comme l’économiseur de batterie d’Arc.";
+"Windows are drawn flat, without blur, and pages draw fewer frames and do less in the background." = "Les fenêtres sont dessinées à plat, sans flou, et les pages dessinent moins d’images et en font moins en arrière-plan.";
 "Switch to links opened in new tabs" = "Afficher les liens ouverts dans un nouvel onglet";
 "“Open Link in New Tab” brings the new tab to the front." = "« Ouvrir le lien dans un nouvel onglet » affiche aussitôt cet onglet.";
 "v%@ is ready. Your computer asks for your password to install it." = "La v%@ est prête. Votre ordinateur demande votre mot de passe pour l’installer.";
