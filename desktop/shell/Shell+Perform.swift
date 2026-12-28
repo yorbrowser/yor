@@ -102,7 +102,7 @@ extension Shell {
             try? await Task.sleep(for: .seconds(UseBothPresses.offerAfter))
             guard let self, self.useBoth.pageKept(action.id, pressedAt: pressedAt, now: ProcessInfo.processInfo.systemUptime,
                                                  offerTime: Self.toastTime) else { return }
-            self.toast("\(press.display) \(UseBothPresses.againText(L10n.lookup(action.name)))", keys: press.display)
+            self.toast("\(press.display) \(UseBothPresses.againText(action.name))", keys: press.display)
         }
     }
 
