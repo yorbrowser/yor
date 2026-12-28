@@ -7,6 +7,7 @@
   import colours from "./dialog.json";
   import Icon from "./Icon.svelte";
   import { sheetAway } from "./motion";
+  import { sheets } from "./sheetTint.svelte";
 
   let { dialog, at, cover, send }: { dialog: DialogState; /** The page it is over, for its own; else the window. */ at?: { x: number; y: number; w: number; h: number }; cover?: Attachment<HTMLElement>; send: (c: Command) => void } = $props();
   let card = $state<HTMLElement>();
@@ -18,7 +19,7 @@
   const enabled = (b: DialogState["buttons"][number]) => b.key !== "↩" || (!dialog.held && (!dialog.requiresInput || !!text.trim()));
   let suppressed = $state(false);
   const press = (n: number) => send(dialog.suppression ? { do: "dialog", n, on: suppressed } : dialog.address ? { do: "dialog", n, title: text, url: address } : named ? { do: "dialog", n, title: text } : { do: "dialog", n });
-  const vars = Object.entries(colours).map(([name, value]) => `--${name}: ${value}`).join("; ");
+  const vars = $derived(Object.entries({ ...colours, ...sheets.tint }).map(([name, value]) => `--${name}: ${value}`).join("; "));
   const focus = (node: HTMLElement): void => { node.focus(); if (node instanceof HTMLInputElement) node.select(); };
   let gone = false;
   function key(event: KeyboardEvent) {
@@ -126,7 +127,7 @@
   .never { position: relative; gap: 13px; margin: 14px 0 0 1px; color: var(--checkboxLabel); }
   .never input { position: absolute; width: 16px; height: 16px; margin: 0; opacity: 0; }
   .never svg { flex: none; border-radius: 4px; background: var(--checkboxFill); }
-  .never input:checked + svg { background: color(display-p3 0.224 0.486 0.969); }
+  .never input:checked + svg { background: var(--tick, color(display-p3 0.224 0.486 0.969)); }
   .never input:focus-visible + svg { outline: 2px solid var(--accentEdge); outline-offset: 1px; }
   footer { display: flex; gap: 7px; }
   footer i { flex: 1; margin-right: -7px; }
@@ -139,11 +140,11 @@
   :is(.accent, .destructive):hover:not(.off) { --hover: rgb(0 0 0 / 0.1); }
   kbd { display: grid; place-items: center; box-sizing: border-box; min-width: 35px; height: 20px; border: 1px solid transparent; border-radius: 5px; font: 700 11px/1 var(--font); color: var(--secondaryKey); background: var(--secondaryBadge); }
   :is(.accent, .destructive) kbd { min-width: 28px; }
-  .accent kbd { color: #ededff; border-color: #6b71fe; background: var(--accentBadge); }
+  .accent kbd { color: var(--sheetededff, #ededff); border-color: var(--sheet6b71fe, #6b71fe); background: var(--accentBadge); }
   .destructive kbd { color: #fff; border-color: #fa624c; background: #f74c31; }
   /* Navy on the dark card; on the light one its own colours, faded. */
-  .off:is(.accent, .destructive) { color: light-dark(#fff, #5b5c7f); border-color: light-dark(#5b61fd, transparent); background-color: light-dark(#3239fb, #1c1d4c); box-shadow: 0 1.500px 0 light-dark(#3438b2, #1d2259); }
-  .off:is(.accent, .destructive) kbd { color: light-dark(#ededff, #5f6193); border-color: light-dark(#6b71fe, transparent); background: light-dark(#464dfb, #222469); }
+  .off:is(.accent, .destructive) { color: light-dark(#fff, var(--sheet5b5c7f, #5b5c7f)); border-color: light-dark(var(--sheet5b61fd, #5b61fd), transparent); background-color: light-dark(var(--sheet3239fb, #3239fb), var(--sheet1c1d4c, #1c1d4c)); box-shadow: 0 1.500px 0 light-dark(var(--sheet3438b2, #3438b2), var(--sheet1d2259, #1d2259)); }
+  .off:is(.accent, .destructive) kbd { color: light-dark(var(--sheetededff, #ededff), var(--sheet5f6193, #5f6193)); border-color: light-dark(var(--sheet6b71fe, #6b71fe), transparent); background: light-dark(var(--sheet464dfb, #464dfb), var(--sheet222469, #222469)); }
   /* The red one keeps its own on the light card. */
   @media (prefers-color-scheme: light) {
     .off.destructive { color: #fff; border-color: var(--destructiveFill); background-color: var(--destructiveFill); box-shadow: 0 1.500px 0 var(--destructiveLip); }

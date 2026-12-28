@@ -289,12 +289,29 @@ public struct DesktopDialog: Equatable, Sendable {
 
     /// DialogPalette's two sheets as CSS colours (desktop/ui/src/dialog.json).
     public static var json: String {
-        func hex(_ c: RGB) -> String { "#" + [c.r, c.g, c.b].map { let v = Int(($0 * 255).rounded()); return (v < 16 ? "0" : "") + String(v, radix: 16) }.joined() }
-        func pair(_ of: (DialogPalette) -> RGB?) -> String {
-            let (light, dark) = (of(.light).map(hex) ?? "transparent", of(.dark).map(hex) ?? "transparent")
-            return light == dark ? light : "light-dark(\(light), \(dark))"
-        }
-        let colours: [(String, (DialogPalette) -> RGB?)] = [
+        "{\n" + colours(light: .light, dark: .dark).map { "  \"\($0.0)\": \"\($0.1)\"" }.joined(separator: ",\n") + "\n}\n"
+    }
+
+    /// The sheets in a space's colour, "Dialogs in the space’s color" [DialogTint]: `json`'s colours, those `shaded` names by their hex
+    /// after "sheet", and a ticked box's, which is blue on Arc's.
+    public static func colours(tint: RGB) -> [String: String] {
+        let dark = DialogPalette.dark.tinted(by: tint)
+        var all = Dictionary(uniqueKeysWithValues: colours(light: DialogPalette.light.tinted(by: tint), dark: dark))
+        for each in shaded { all["sheet\(each)"] = HexColor.components("#\(each)").map { hex(dark.shade(RGB($0.r, $0.g, $0.b))) } }
+        all["tick"] = all["accentFill"]
+        return all
+    }
+
+    /// The colours of the Mac's sheets that DialogPalette has no name for, or that are the dark sheet's on both; the interface
+    /// writes them `var(--sheet302f60, #302f60)`.
+    public static let shaded = ["050627", "090d4f", "161c2f", "1c1d4c", "1d2259", "222469", "23293b", "232441", "2a2b47", "2c3475", "2e36e7", "302f60", "30305d", "3239fb", "3438b2",
+                                "3b3c8f", "4049dc", "434bdf", "464dfb", "4e4c77", "4e4c9a", "5b5c7f", "5b616f", "5b61fd", "5f6193", "6262a3", "6362a9", "6b71fe", "8f929e", "9699a1",
+                                "b7b7dd", "b8b9c4", "bec0f3", "c4c4dc", "c8cad2", "dbdcdf", "ebebef", "ecedff", "ededff"]
+
+    private static func hex(_ c: RGB) -> String { "#" + [c.r, c.g, c.b].map { let v = Int(($0 * 255).rounded()); return (v < 16 ? "0" : "") + String(v, radix: 16) }.joined() }
+
+    private static func colours(light: DialogPalette, dark: DialogPalette) -> [(String, String)] {
+        let named: [(String, (DialogPalette) -> RGB?)] = [
             ("card", { $0.card }), ("title", { $0.title }), ("body", { $0.body }), ("label", { $0.label }),
             ("secondaryFill", { $0.secondaryFill }), ("secondaryEdge", { $0.secondaryEdge }), ("secondaryLip", { $0.secondaryLip }),
             ("secondaryBadge", { $0.secondaryBadge }), ("secondaryKey", { $0.secondaryKey }), ("secondaryHover", { $0.secondaryHover }),
@@ -303,7 +320,10 @@ public struct DesktopDialog: Equatable, Sendable {
             ("fieldFill", { $0.fieldFill }), ("fieldEdge", { $0.fieldEdge }), ("fieldText", { $0.fieldText }), ("arrow", { $0.arrow }), ("listFill", { $0.listFill }),
             ("checkboxFill", { $0.checkboxFill }), ("checkboxLabel", { $0.checkboxLabel }),
         ]
-        return "{\n" + colours.map { "  \"\($0.0)\": \"\(pair($0.1))\"" }.joined(separator: ",\n") + "\n}\n"
+        return named.map { name, of in
+            let (light, dark) = (of(light).map(hex) ?? "transparent", of(dark).map(hex) ?? "transparent")
+            return (name, light == dark ? light : "light-dark(\(light), \(dark))")
+        }
     }
 }
 

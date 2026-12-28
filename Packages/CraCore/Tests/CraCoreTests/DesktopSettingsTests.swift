@@ -164,6 +164,7 @@ import Testing
         #expect(row.range == [4, 8] && row.value == "4")
         #expect(DesktopSettings.setting("favoritesPerRow", to: "99", in: AppSettings())?.favoritesPerRow == 8 && DesktopSettings.setting("favoritesPerRow", to: "x", in: AppSettings()) == nil)
         #expect(DesktopSettings.sections(.behavior, AppSettings())[0].rows.last?.id == "libraryClickBesideCloses")
+        #expect(ids(.commandBar).starts(with: ["commandBarSiteColor", "siteSearchHistory", "dialogsInSpaceColor"]))
         var settings = AppSettings()
         settings.followSidebarOrderOnClose = false
         settings.showToolbar = false

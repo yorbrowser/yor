@@ -69,4 +69,13 @@ struct DesktopDialogTests {
         #expect(try String(contentsOf: file, encoding: .utf8) == DesktopDialog.json)
         #expect(DesktopDialog.json.contains(##""card": "light-dark(#fafbff, #161c2f)""##))
     }
+
+    /// "Dialogs in the space’s color": DialogTint's own colours, a red Delete that stays red, and a box ticked in the space's too.
+    @Test func aSheetInTheSpacesColour() throws {
+        let teal = try #require(DialogPalette.color(of: SpaceTheme(colors: ["#1A9E99"], intensity: 0.5, noise: 0, appearance: "dark"))), all = DesktopDialog.colours(tint: teal)
+        #expect(all["card"]?.hasSuffix(", #0f201f)") == true && all["sheet161c2f"] == "#0f201f" && all["sheet302f60"] == "#1c3938")
+        #expect(all["title"]?.contains("#ffffff") == true && all["destructiveFill"] == "#f53516")
+        #expect(all["tick"] == all["accentFill"] && all["accentFill"] != "#3239fb")
+        #expect(all.keys.filter { $0.hasPrefix("sheet") }.count == DesktopDialog.shaded.count)
+    }
 }
