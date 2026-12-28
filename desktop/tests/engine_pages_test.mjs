@@ -97,6 +97,25 @@ test("engine_pages_test", async () => {
         picture(where);
       }
     },
+    // The button for a side panel of Chrome's that the page's window hasn't.
+    // promise: crash-new-tab-page-customize
+    async customize() {
+      await send({ do: "openTab", url: "chrome://new-tab-page/" });
+      const tab = await until("Chrome's New Tab page opens", () => target((url) => url.startsWith("chrome://new-tab-page")));
+      const press = `(() => { const b = document.querySelector("ntp-app")?.shadowRoot.querySelector("ntp-customize-buttons")?.shadowRoot.querySelector("cr-button"); b?.click(); return b?.id; })()`;
+      need(await until("it has its button", () => tab.eval(press)) === "customizeButton", "its Customize button is pressed");
+      await sleep(1500);
+      need(await ui.eval("1 + 1") === 2, "and Yor goes on");
+      // In a container, whose hidden window also has a page that loaded nothing.
+      await send({ do: "act", id: await ui.eval(`document.querySelector("nav [aria-current=page]").closest("[data-row]").dataset.row`), title: "moveToContainer", url: "C0A7A1E5-0000-4000-8000-000000000002" });
+      await until("it loads again in a container", () => ui.eval(`!!document.querySelector("nav .row > .container")`));
+      await sleep(2500);
+      const boxed = await until("and opens there", () => target((url) => url.startsWith("chrome://new-tab-page")));
+      need(await until("it has its button there", () => boxed.eval(press)) === "customizeButton", "its button is pressed there");
+      await sleep(1500);
+      need(await ui.eval("1 + 1") === 2, "and Yor goes on there too");
+      picture("customize");
+    },
   };
   const failed = [];
   for (const [name, steps] of Object.entries(parts)) {
