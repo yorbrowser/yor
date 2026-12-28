@@ -1,3 +1,4 @@
+#if canImport(JavaScriptCore)
 import CoreGraphics
 import CraCore
 import Foundation
@@ -85,3 +86,4 @@ struct MobilePageTouchTests {
         #expect(MobilePageTouch.claim(message: "none") == [])
     }
 }
+#endif

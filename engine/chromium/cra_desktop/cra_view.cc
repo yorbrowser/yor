@@ -580,13 +580,6 @@ class CraView::Page : public content::WebContentsObserver {
     if (navigation->IsInPrimaryMainFrame() && navigation->HasCommitted() && !navigation->IsErrorPage()) {
       new_document_ |= !navigation->IsSameDocument();
       TellPage();
-      // The page's own script put another in its place: the address before it is no page to go back to (#2928). As
-      // HistoryBackend::AddPage takes the end of the chain from its visit.
-      const GURL& from = navigation->GetPreviousPrimaryMainFrameURL();
-      if (!id.empty() && !navigation->IsSameDocument() && navigation->DidReplaceEntry() && from != navigation->GetURL() &&
-          (navigation->GetPageTransition() & ui::PAGE_TRANSITION_CLIENT_REDIRECT)) {
-        view_->Send(Json(base::DictValue().Set("do", "pageSentOn").Set("id", id).Set("url", from.spec())));
-      }
       // A site's next view, without a load: YouTube, GitHub. A place in the same page isn't one.
       if (navigation->IsSameDocument() && !navigation->GetURL().EqualsIgnoringRef(navigation->GetPreviousPrimaryMainFrameURL())) {
         Repaints();

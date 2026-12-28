@@ -4,6 +4,10 @@ import { asked, go, inPlace, page, pages, picture, quit, real, site, start, test
 
 Object.assign(pages, {
   "/zqserverhop": { to: "/zqserverend" }, "/zqserverend": "<title>zqserver arrived</title><h1>arrived</h1>",
+  // Two whose script sends on, as it loads and once it has been a page for a while.
+  "/zqscripthop": "<title>zqscripthop</title><script>location.replace('/zqscriptend')</script>", "/zqscriptend": "<title>zqscript arrived</title><h1>arrived</h1>",
+  "/zqlatehop": "<title>zqlatehop</title><h1>wait</h1><script>addEventListener('load', () => setTimeout(() => location.replace('/zqlateend'), 700))</script>",
+  "/zqlateend": "<title>zqlate arrived</title><h1>arrived</h1>",
   // One that sends on now and then is a page of its own.
   "/zqsometimes": "<title>zqsometimes stays</title><h1>stays</h1>", "/zqother": "<title>Other</title><h1>Other</h1>", "/front": "<title>Front</title><h1>Front</h1>",
 });
@@ -20,6 +24,10 @@ test("redirects_test", async () => {
   // As a mail's link is: nobody typed it.
   await send({ do: "openTab", url: `${site}/zqserverhop` });
   await inPlace(ui, await page("/zqserverend"));
+  for (const hop of ["script", "late"]) {
+    await send({ do: "openTab", url: `${site}/zq${hop}hop` });
+    await inPlace(ui, await page(`/zq${hop}end`));
+  }
   if (!asked.includes("127.0.0.1/zqserverhop")) throw new Error("the first address was never asked for");
   for (const to of [undefined, undefined, "/zqother"]) {
     const was = pages["/zqsometimes"];
@@ -46,9 +54,11 @@ test("redirects_test", async () => {
     await until("the bar closes", () => ui.eval(`!document.querySelector(".bar input")`));
     return found;
   };
-  const server = await rows("zqserver");
-  if (server.includes("zqserverhop")) throw new Error("the address that sent the page on is offered");
-  if (!server.includes("zqserver arrived")) throw new Error("the page it led to isn't");
+  for (const hop of ["server", "script", "late"]) {
+    const found = await rows(`zq${hop}`);
+    if (found.includes(`zq${hop}hop`)) throw new Error(`the address that sent the page on (${hop}) is offered`);
+    if (!found.includes(`zq${hop} arrived`)) throw new Error(`the page it led to (${hop}) isn't`);
+  }
   if (!(await rows("zqsometimes")).includes("zqsometimes stays")) throw new Error("a page that sent on once is no longer offered");
   await quit();
 });
