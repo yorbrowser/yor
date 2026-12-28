@@ -95,6 +95,8 @@ void NativeHosts() {
 // Its popup's window and its side panel (Shell+SidePanel.swift).
 void ExtensionWindows() {
   Expect(!Has("\"extensionLook\"") && Send(R"({"do":"popupMoved","x":-30.4,"y":12})") && Has(R"("extensionLook":{"x":-30,"y":12})"), "a popup dragged away opens there again");
+  Expect(Send(R"({"do":"popupMoved","x":8,"y":120,"on":true})") && Has(R"("x":-30,"y":12)") && Has(R"("cornerX":8,"cornerY":120)"), "one opened at the window's corner has a place of its own");
+  Expect(Send(R"({"do":"popupMoved","x":0,"y":0,"on":true})") && !Has("cornerX") && Has(R"("x":-30,"y":12)"), "put back, the button's stays");
   Expect(Send(R"({"do":"setSetting","title":"extensionPopupsAttachedToIcon","url":"on"})") && Has(R"("extensionLook":{"popover":true})"), "but one that points at its button");
   Expect(Send(R"({"do":"setSetting","title":"extensionPopupsAttachedToIcon","url":"off"})") && Has(R"("x":-30)") && Send(R"({"do":"popupMoved","x":0,"y":0})") && !Has("\"extensionLook\""), "back");
   const std::string page = Loaded("Sea", "https://sea.test/"), other = Loaded("Rock", "https://rock.test/");

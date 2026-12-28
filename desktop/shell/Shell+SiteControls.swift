@@ -116,7 +116,8 @@ extension Shell {
             if had != Set(found.map(\.id)) { shared.extensionsChanged() }
         case .popupMoved:
             guard let x = command.x, let y = command.y else { return false }
-            shared.extensionLook.offset = (shared.extensionLook.offset ?? .init()).dropped(x: x, y: y)
+            // `on`: it was opened at the window's corner, not under a button.
+            shared.extensionLook.dropped(x: x, y: y, from: command.on == true ? .topLeft : .topRight)
         case .popupShown: popupShown = command.on == true
         case .siteControls:
             guard let on = command.on else { return false }
