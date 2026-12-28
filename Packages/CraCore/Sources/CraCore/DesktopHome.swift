@@ -14,8 +14,9 @@ public enum DesktopHome {
         case search
     }
 
-    public static func fill(opens: NewTabOpens, panes: Int, noTab: Bool, emptyTab: Bool, inSplit: Bool) -> Fill? {
-        if HomePage.shows(opens: opens, panes: panes, noTab: noTab, emptyTab: emptyTab, inSplit: inSplit) { return .page }
+    /// `asked`: the New Tab chrome://newtab was typed for (NewTabPage.opensHomePage).
+    public static func fill(opens: NewTabOpens, panes: Int, noTab: Bool, emptyTab: Bool, inSplit: Bool, asked: Bool = false) -> Fill? {
+        if HomePage.shows(opens: opens, panes: panes, noTab: noTab, emptyTab: emptyTab, inSplit: inSplit, asked: asked) { return .page }
         return opens == .commandBar && noTab && panes == 0 ? .search : nil
     }
 

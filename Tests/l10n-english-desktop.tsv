@@ -4,6 +4,8 @@ Packages/CraCore/Sources/CraCore/DesktopBoosts.swift	AA	what Case makes of lette
 Packages/CraCore/Sources/CraCore/DesktopBoosts.swift	Aa	what Case makes of letters
 Packages/CraCore/Sources/CraCore/DesktopBoosts.swift	CSS	the language
 Packages/CraCore/Sources/CraCore/DesktopBoosts.swift	JS	the language
+Packages/CraCore/Sources/CraCore/DesktopNewTab.swift	Preferences	Chromium's file
+Packages/CraCore/Sources/CraCore/DesktopNewTab.swift	Secure Preferences	Chromium's file
 desktop/shell/Blocking.swift	YorShell.dll	this library's file
 desktop/shell/Blocking.swift	/libYorShell.so	this library's file
 desktop/shell/Blocking.swift	Default	Chromium's folder for the default profile

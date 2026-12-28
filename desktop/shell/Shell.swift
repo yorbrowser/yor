@@ -1001,7 +1001,7 @@ final class Shell {
             if RenamedTabTitle.showsPage(enabled: store.settings.renamedPinnedTabsShowPage, renamed: $0.title != nil, pinned: store.isPinned($0.id), navigatedAway: row.away), let url = $0.tab?.url {
                 row.title = TidyTitleRules.arc.tidy($0.pageTitle, url: url)
             }
-            if HomePage.rowShowsMark(opens: store.settings.newTabOpens, emptyTab: $0.isEmptyTab, customIcon: $0.tab?.customIconKey != nil) { row.mark = true }
+            if HomePage.rowShowsMark(opens: store.settings.newTabOpens, emptyTab: $0.isEmptyTab, customIcon: $0.tab?.customIconKey != nil, asked: store.homeAddressTabs.contains($0.id)) { row.mark = true }
             if $0.isTab { row.profile = profileFolder(of: $0.id) }
             row.container = store.container(ofItem: $0.id).map(DesktopContainers.Entry.init)
             if $0.isTab, shared.capturing.contains($0.id) { row.recording = true }

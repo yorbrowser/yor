@@ -36,9 +36,11 @@ extension Shell {
         case .none: break
         case .load(let url):
             typedIn(typed, url)
+            if id == store.selectedTabID, opensTypedNewTab(url, fillsSelected: true) { return true }
             load(url, in: id)
         case .newTab(let url):
             typedIn(typed, url)
+            if opensTypedNewTab(url, fillsSelected: false) { return true }
             store.createTab(url: url, window: window, fresh: true)
         }
         order("focusPage")

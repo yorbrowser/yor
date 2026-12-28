@@ -513,6 +513,7 @@ final class Shared {
             shell.archiveLittle()
             shell.within { shell.closeTheme() }
         }
+        store.closeHomeAddressTabs()
         store.flushSaves()
         flushEasels()
         bindings.flushSaves()

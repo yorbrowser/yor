@@ -1747,6 +1747,31 @@ void NewTabPage() {
   Expect(Send("{\"do\":\"perform\",\"title\":\"closeTab\"}") && Send("{\"do\":\"openSettings\",\"title\":\"general\"}") && opens("commandBar") && !Has("newTabPageAddress") && Send("{\"do\":\"closeSettings\"}"), "or the bar, as ever");
 }
 
+// chrome://newtab typed opens the home page in a New Tab, whatever New tab opens says (Discussion #1653): the scenarios
+// new-tab-address-home-page and new-tab-address-extension of the Mac's.
+void TypedNewTab() {
+  const std::string mark = "\"mark\":true", before = Selected();
+  const auto typed = [](const char* address, const char* mode = "openBar") {
+    return Send(std::string("{\"do\":\"") + mode + "\"}") && Send(std::string("{\"do\":\"barQuery\",\"title\":\"") + address + "\",\"on\":true}") && Send(R"({"do":"barReturn"})");
+  };
+  const auto opens = [](const char* what) { return Send(R"({"do":"openSettings","title":"general"})") && Send(std::string(R"({"do":"setSetting","title":"newTabOpens","url":")") + what + "\"}") && Send(R"({"do":"closeSettings"})"); };
+  Expect(!Has("\"home\":{") && typed("chrome://newtab") && Has("\"home\":{") && Has(mark) && Has("\"searching\":true") && !Has("\"alone\":true") && Selected() != before, "with the command bar too, in a New Tab");
+  const std::string tab = Selected();
+  Expect(Perform("newTab") && Has("\"searching\":false") && Has("\"bar\":{") && Selected() == tab && Send(R"({"do":"barClose"})"), "over which Ctrl+T is Arc's bar still");
+  Expect(typed("yor://newtab") && Selected() == tab && Has("\"searching\":true"), "typed again, the same tab has it");
+  Expect(Send(R"({"do":"barEscape"})") && !Has("\"home\":{") && !Has(mark) && Selected() == before, "Escape closes it, as a New Tab's");
+  Expect(typed("chrome://newtab") && Send(R"({"do":"barQuery","title":"kelp.test/bed","on":false})") && Send(R"({"do":"barReturn"})") && !Has("\"home\":{") && !Has(mark) && Selected() != before, "a page typed there loads in it");
+  Expect(Perform("closeTab") && Selected() == before, "closed");
+  Expect(opens("webPage") && typed("chrome://newtab", "address") && Has("\"home\":{") && Has("\"searching\":true") && Send(R"({"do":"barEscape"})") && !Has("\"home\":{") && opens("commandBar"), "from the address too, with a web page of one's own");
+  Expect(typed("chrome://new-tab-page") && !Has("\"home\":{") && Has("chrome://new-tab-page") && Perform("closeTab"), "Chrome's own is where it was");
+  // An extension's shows there.
+  const std::filesystem::path folder = std::filesystem::path(getenv("CRA_DATA_DIR")) / "Chromium/Default";
+  std::filesystem::create_directories(folder);
+  std::ofstream(folder / "Secure Preferences") << R"({"extensions":{"settings":{"a":{"disable_reasons":[],"manifest":{"chrome_url_overrides":{"newtab":"tab.html"}}}}}})";
+  Expect(typed("chrome://newtab") && !Has("\"home\":{") && Has("chrome://newtab") && Perform("closeTab"), "an extension's page stays at its address");
+  std::filesystem::remove(folder / "Secure Preferences");
+}
+
 // New tab opens > Home Page (Shell+Home.swift).
 void HomePage() {
   const auto home = [](const std::string& title, const std::string& more = "") { return Send("{\"do\":\"home\",\"title\":\"" + title + "\"" + more + "}"); };
@@ -2773,6 +2798,7 @@ int main(int argc, char** argv) {
     Little();
     Blocking();
     NewTabPage();
+    TypedNewTab();
     HomePage();
     Expect(Send("{\"do\":\"closeTab\",\"id\":\"" + IdOf("Third") + "\"}"), "closes one");
     Settle();

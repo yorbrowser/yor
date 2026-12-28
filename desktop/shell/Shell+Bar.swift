@@ -163,7 +163,8 @@ extension Shell {
     /// `fromHome`: the home page's own box and keys ask for it.
     func openBar(_ mode: CommandBarMode, group: UUID? = nil, fromHome: Bool = false, fromSidebar: Bool = false) {
         // Settings ▸ General ▸ New tab opens ▸ Web Page (MainWindowController.openWebPageTab).
-        if mode == .newTab, HomePage.newTab(opens: store.settings.newTabOpens, homeShown: false, forGroup: group != nil, standalone: store.isStandalone(window: window)) == .pageTab {
+        // Not for the home page's own box, on a New Tab chrome://newtab was typed for (Discussion #1653).
+        if mode == .newTab, !fromHome, HomePage.newTab(opens: store.settings.newTabOpens, homeShown: false, forGroup: group != nil, standalone: store.isStandalone(window: window)) == .pageTab {
             commandBar.close()
             leaveLibrary()
             store.createTab(url: NewTabPage.address(typed: store.settings.newTabPageAddress), window: window)
@@ -255,6 +256,7 @@ extension Shell {
             if !asked { store.recordQuerySelection(query: query, url: url) }
             if let peek = barPeek, peeks[peek] != nil { return loadPeek(url, in: peek) }
             let selected = store.selectedTab, fillsEmpty = selected?.isEmptyTab == true
+            if !asked, opensTypedNewTab(url, fillsSelected: mode == .editURL || fillsEmpty) { return }
             // A pinned tab keeps to its host: another host's address opens a Today tab (Arc).
             let leavesPinned = !fillsEmpty && store.selectedTabID.map(store.isPinned) == true
                 && PinnedNavigation.typedURLOpensNewTab(url, from: selected?.tab?.url ?? "")
