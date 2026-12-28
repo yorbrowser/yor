@@ -7,6 +7,7 @@
   import type { Command, PermissionState } from "./host";
   import { fold, unfold } from "./motion";
   import PermissionGlyph from "./PermissionGlyph.svelte";
+  import { shades } from "./sheetTint.svelte";
 
   let { permission, sidebar, width, at, cover, send }: {
     permission: PermissionState; sidebar: boolean; width: number; /** The pane bar's site controls. */ at?: number[]; cover: (...moves: unknown[]) => Attachment<HTMLElement>; send: (c: Command) => void;
@@ -28,7 +29,7 @@
     <div class="buttons"><button onclick={() => answer(false)}>{t("Not Now")}</button><button class="allow" onclick={() => answer(true)}>{t("Allow")}</button></div>
   </div>
 {:else}
-  <div class="card" role="dialog" aria-label={permission.message} {@attach cover()}>
+  <div class="card" role="dialog" aria-label={permission.message} style={shades()} {@attach cover()}>
     <span class="info" aria-hidden="true">i</span>
     <p>{permission.message}</p>
     <small>{halves("Click the %@ to change this any time")[0]}<svg width="8" height="10" viewBox="0 0 8 10" fill="currentColor" role="img" aria-label={t("lock")}><path d="M1 4V3a3 3 0 0 1 6 0v1a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Zm1.200 0h3.600V3a1.800 1.800 0 0 0-3.600 0Z" /></svg>{halves("Click the %@ to change this any time")[1]}</small>
@@ -50,15 +51,15 @@
   .popover .allow { background: light-dark(rgb(0 0 0 / 0.14), rgb(255 255 255 / 0.14)); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 0.18), rgb(255 255 255 / 0.18)); }
   .popover .allow:active { background: light-dark(rgb(0 0 0 / 0.22), rgb(255 255 255 / 0.22)); }
 
-  .card { position: absolute; z-index: 4; left: calc(var(--contentInset) + 12px); top: var(--hangTop); box-sizing: border-box; width: 232px; padding: 16px; border-radius: 10px; color: #fff; background: #050627; box-shadow: 0 3px 16px rgb(0 0 0 / 0.25); }
-  .info { position: absolute; left: 16px; top: 20px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 4px; background: #090d4f; color: #ecedff; font: 700 11px/1 var(--font); }
+  .card { position: absolute; z-index: 4; left: calc(var(--contentInset) + 12px); top: var(--hangTop); box-sizing: border-box; width: 232px; padding: 16px; border-radius: 10px; color: #fff; background: var(--sheet050627, #050627); box-shadow: 0 3px 16px rgb(0 0 0 / 0.25); }
+  .info { position: absolute; left: 16px; top: 20px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 4px; background: var(--sheet090d4f, #090d4f); color: var(--sheetecedff, #ecedff); font: 700 11px/1 var(--font); }
   .card p { display: flex; align-items: center; min-height: 32px; margin-left: 32px; font-size: 13px; line-height: 16px; font-weight: 600; overflow-wrap: anywhere; }
   small { display: block; height: 22px; margin-top: 8px; font-size: 11px; line-height: 14px; font-weight: 500; white-space: nowrap; }
   .card .buttons { display: flex; gap: 8px; }
-  .card button { width: 96px; height: 32px; border-radius: 5px; font-size: 13px; font-weight: 600; background: #050627; box-shadow: 0 1px 0 #2a2b47; }
-  .card button:hover { background: color-mix(in srgb, #050627, #fff 10%); }
-  .card button:active { background: color-mix(in srgb, #050627, #fff 15%); }
-  .card .allow { background: #434bdf; box-shadow: 0 1px 0 #232441; }
-  .card .allow:hover { background: color-mix(in srgb, #434bdf, #000 10%); }
-  .card .allow:active { background: color-mix(in srgb, #434bdf, #000 15%); }
+  .card button { width: 96px; height: 32px; border-radius: 5px; font-size: 13px; font-weight: 600; background: var(--sheet050627, #050627); box-shadow: 0 1px 0 var(--sheet2a2b47, #2a2b47); }
+  .card button:hover { background: color-mix(in srgb, var(--sheet050627, #050627), #fff 10%); }
+  .card button:active { background: color-mix(in srgb, var(--sheet050627, #050627), #fff 15%); }
+  .card .allow { background: var(--sheet434bdf, #434bdf); box-shadow: 0 1px 0 var(--sheet232441, #232441); }
+  .card .allow:hover { background: color-mix(in srgb, var(--sheet434bdf, #434bdf), #000 10%); }
+  .card .allow:active { background: color-mix(in srgb, var(--sheet434bdf, #434bdf), #000 15%); }
 </style>

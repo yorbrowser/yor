@@ -5,7 +5,8 @@
   import Favicon from "./Favicon.svelte";
   import type { Command, PlayerCard, PlayerState } from "./host";
   import { t } from "./l10n";
-  import { callCentres, islandPlaces, openLayout, progress, restCall, speaker } from "./player";
+  import { rides } from "./motion";
+  import { callCentres, drawer, island, islandPlaces, openLayout, progress, restCall, speaker } from "./player";
   import Glyph from "./PlayerGlyph.svelte";
   import Wash from "./Wash.svelte";
 
@@ -77,7 +78,7 @@
             <Glyph name={card.playing ? "pause.fill" : "play.fill"} size={11} /></button>
         {/if}
       </div>
-      <div class="full" inert={!open} style:width="{width}px" style:height="{fit.height}px" style:bottom="{drawn ? 33 : 0}px">
+      <div class="full" inert={!open} style:width="{width}px" style:height="{fit.height}px" style:--drop="{fit.height - island.collapsed}px" style:bottom="{drawn ? drawer : 0}px">
         {@render cover(card, 12, fit.cover)}
         <div class="words" style:left="{fit.text}px" style:top="{fit.stacked ? 19 + fit.cover : 15}px" style:right="{fit.stacked ? 12 : pip && !fit.under ? 62 : 36}px">
           <button class="name" tabindex="-1" onclick={() => back(card)}>{name(card)}</button>
@@ -109,7 +110,7 @@
         </div>
       </div>
       {#if drawn}
-        <div class="slider" role="slider" tabindex="0" aria-label={t("Volume")} aria-valuemin="0" aria-valuemax="1" aria-valuenow={loud(card)} aria-valuetext="{Math.round(loud(card) * 100)}%" style:--at={loud(card)}
+        <div class="slider" in:rides={{ by: drawer }} out:rides={{ by: drawer, out: true }} role="slider" tabindex="0" aria-label={t("Volume")} aria-valuemin="0" aria-valuemax="1" aria-valuenow={loud(card)} aria-valuetext="{Math.round(loud(card) * 100)}%" style:--at={loud(card)}
           onkeydown={(e) => { const by = step(e); if (by) { e.preventDefault(); slide(card, card.volume + by * 0.05); } }} onpointerdown={(e) => { e.currentTarget.setPointerCapture?.(e.pointerId); held = { id: card.id, at: card.volume }; slide(card, along(e, 10)); }}
           onpointermove={(e) => { if (held) slide(card, along(e, 10)); }} onpointerup={() => (held = undefined)} onpointercancel={() => (held = undefined)}><i></i><b></b></div>
       {/if}
@@ -119,10 +120,14 @@
 
 <style>
   .player { position: absolute; left: 0; right: 0; bottom: 0; }
-  article { position: absolute; overflow: hidden; border-radius: 10px; background: var(--fill); transition: left var(--ride), right var(--ride), bottom var(--ride), height var(--ride), opacity var(--ride); --ride: 0.2s cubic-bezier(0.15, 0.85, 0.3, 1); }
-  .rest, .full { position: absolute; left: 0; bottom: 0; transition: opacity 0.15s cubic-bezier(0.15, 0.85, 0.3, 1), bottom var(--ride); }
-  .rest { height: 30px; }
-  .open .rest, .player:not(.open) .full { opacity: 0; }
+  article { position: absolute; overflow: hidden; border-radius: round(10 * var(--cornerUnit), 1px); background: var(--fill); transition: left var(--ride), right var(--ride), bottom var(--ride), height var(--ride), opacity var(--ride); --ride: 0.2s cubic-bezier(0.15, 0.45, 0.4, 1); }
+  /* [NowPlayingRide] As the plain player's title: the open card's contents ride its top edge, fading in behind it, and go down with it, gone well
+     before; the resting row gives way and comes back on the same two fades, so neither shows through the other. */
+  .rest, .full { position: absolute; left: 0; bottom: 0; --in: opacity 0.2s cubic-bezier(0.4, 0.3, 0.35, 0.9); --away: opacity 0.07s cubic-bezier(0.3, 0.75, 0.75, 0.8); }
+  .rest { height: 30px; transition: var(--in); }
+  .full { translate: 0 var(--drop); opacity: 0; transition: var(--away), translate var(--ride), bottom var(--ride); }
+  .open .rest { opacity: 0; transition: var(--away); }
+  .open .full { translate: 0 0; opacity: 1; transition: var(--in), translate var(--ride), bottom var(--ride); }
   .cover { position: absolute; display: grid; place-items: center; padding: 0; border-radius: 6px; overflow: hidden; }
   .cover.bare { background: var(--blankIcon); }
   .art { width: 100%; height: 100%; object-fit: cover; }
@@ -135,14 +140,14 @@
   .words button { padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
   .name { height: 17px; font-size: 13.5px; font-weight: 600; line-height: 17px; color: var(--title); }
   .artist { height: 15px; font-size: 12px; line-height: 15px; color: var(--glyph); }
-  .glyph { position: absolute; display: grid; place-items: center; padding: 0; border-radius: 7px; color: var(--glyph); }
+  .glyph { position: absolute; display: grid; place-items: center; padding: 0; border-radius: round(7 * var(--cornerUnit), 1px); color: var(--glyph); }
   .glyph:enabled:hover { background: var(--over); }
   .glyph:disabled { opacity: 0.3333; }
-  .rest .glyph { top: 4px; border-radius: 6px; }
+  .rest .glyph { top: 4px; border-radius: round(6 * var(--cornerUnit), 1px); }
   .corner { position: absolute; width: 24px; height: 24px; }
   .row { position: absolute; left: 0; right: 0; height: 0; }
   .row .glyph { translate: 0 -50%; }
-  .back { border-radius: 7px; }
+  .back { border-radius: round(7 * var(--cornerUnit), 1px); }
   .end { right: 6px; width: 22px; height: 22px; }
   .bars { position: absolute; left: 3.5px; bottom: 5.5px; display: flex; align-items: flex-end; gap: 1.8px; height: 11px; }
   .bars b { width: 2.4px; height: max(2.4px, calc(11px * var(--a))); border-radius: 1.2px; background: var(--glyph); animation: level infinite; }

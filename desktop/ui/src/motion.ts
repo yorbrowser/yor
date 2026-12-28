@@ -143,3 +143,9 @@ export function away(node: Element): TransitionConfig {
   const { blink, fade } = menuLook, wait = moves() && node.querySelector(".chosen") ? blink : 0;
   return { delay: wait, duration: going(wait + fade) && fade, css: (t) => `opacity: ${t}` };
 }
+
+/** [NowPlayingRide.drawer] A card's volume slider comes up from under its bottom edge with the rest of it, on the card's own curve [PlayerCardMotion], and goes back down. */
+export const cardMs = 200, cardEase = bezier(0.15, 0.45, 0.4, 1);
+export const rides = (_: Element, { by, out = false }: { by: number; out?: boolean }): TransitionConfig =>
+  // Svelte runs a way out from 1 to 0.
+  ({ duration: moves() ? cardMs : 0, easing: out ? (t) => 1 - cardEase(1 - t) : cardEase, css: (_, u) => `translate: 0 ${u * by}px` });

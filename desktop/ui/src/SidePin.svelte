@@ -18,6 +18,6 @@
   .pin:hover { background: var(--hover); }
   i { font-style: normal; }
   /* [SpaceColumnView.showExtensions] a favorite's fill, and its own under the pointer. */
-  .tiled { border-radius: 10px; background: var(--pill); }
+  .tiled { border-radius: round(10 * var(--cornerUnit), 1px); background: var(--pill); }
   .tiled:hover { background: light-dark(rgb(0 0 0 / 0.09), rgb(255 255 255 / 0.15)); }
 </style>

@@ -14,7 +14,7 @@ import look from "../src/page.json";
 import { over } from "../src/pages.svelte";
 import { fold, lingers, popoverLook, sheetAway, unfold } from "../src/motion";
 import { found, more } from "../src/symbols";
-import { css, mac } from "./mac";
+import { core, css, mac, number } from "./mac";
 
 /** The window is 1024 wide. */
 let app: Record<string, unknown> | undefined;
@@ -169,8 +169,15 @@ describe("the Site Control Center is a glass [SiteControlCenterView, its popover
     for (const i of [0, 1]) for (const page of [[0, 0, 0], [255, 255, 255]]) {
       const ground = over(surface[i]!, page), body = [0, 2, 4].map((n) => parseInt(text[i + 1]!.slice(n, n + 2), 16));
       expect(contrast(body, ground)).toBeGreaterThan(7);
-      for (const name of ["quiet", "manage"]) expect(contrast(over(both(rule, name)[i]!, ground), ground), name).toBeGreaterThan(4.5);
+      for (const name of ["quiet", "manage", "second"]) expect(contrast(over(both(rule, name)[i]!, ground), ground), name).toBeGreaterThan(4.5);
     }
+  });
+  it("on a dark one, what is off and the second lines are white that lets it through (#2918)", () => {
+    const tones = core("SiteControlCenterTones"), off = number(tones, "darkOffWhite"), second = number(tones, "darkSubtitleWhite");
+    expect(css("SiteControls.svelte", ".popover.themed")).toContain(`, rgb(255 255 255 / ${off}))`);
+    expect(both(plain, "inactive")[1]).toEqual([255, 255, 255, off]);
+    expect(both(plain, "second")[1]).toEqual([255, 255, 255, second]);
+    expect(css("SiteControls.svelte", ".switch small")).toContain("color: var(--second);");
   });
   it("only where the page behind it can be blurred", () => {
     const from = { controls, sidebar: false, width: 0, at: [490, 10, 20, 20] };

@@ -80,6 +80,29 @@ describe("a split kept as a favorite", () => {
     w.fire(tile.querySelector("[data-pane=p1]")!, "click");
     expect(w.last("selectTab")).toEqual({ do: "selectTab", id: "p1" });
   });
+  it("with an icon of its own is one tile with that icon, and opens the pane that had focus last [FavoriteTileCells.count, pressedPane]", () => {
+    const split = (more: object, faded = false) => w.retell((s) => inSpace(s, { selectedTab: undefined, favorites: [{ ...row("s", "Two"), url: undefined, split: { vertical: false, named: true, full: false, ...more }, children: [{ ...row("p1", "One"), faded }, { ...row("p2", "Other"), faded: true }] }] }));
+    split({ emoji: "🏠", last: "p2" });
+    const tile = () => one("[data-tile=s]")!;
+    expect(tile().querySelectorAll("[data-pane]")).toHaveLength(0);
+    expect(tile().querySelector(".own")!.textContent).toBe("🏠");
+    expect(tile().querySelector(".own")!.classList.contains("faded")).toBe(false);
+    w.fire(tile(), "click");
+    expect(w.last("selectTab")).toEqual({ do: "selectTab", id: "p2" });
+    split({ symbol: "house" }, true);
+    expect(tile().querySelector(".own svg")).not.toBeNull();
+    expect(tile().querySelector(".own")!.classList.contains("faded")).toBe(true);
+    w.fire(tile(), "click");
+    expect(w.last("selectTab")).toEqual({ do: "selectTab", id: "p1" });
+    split({});
+    expect([...tile().querySelectorAll("[data-pane]")].map((e) => e.classList.contains("faded"))).toEqual([false, true]);
+  });
+  it("Change Icon… opens the picker under its tile", () => {
+    w.retell((s) => inSpace(s, { favorites: [{ ...row("s", "Two"), url: undefined, split: { vertical: false, named: false, full: false }, children: [row("p1", "One"), row("p2", "Other")] }] }));
+    expect(w.menu(one("[data-tile=s]")!)).toContain("Change Icon…");
+    w.choose("Change Icon…");
+    expect(one(".popover [aria-label='Search emoji']")).not.toBeNull();
+  });
 });
 
 describe("a tab whose page opened a Peek", () => {

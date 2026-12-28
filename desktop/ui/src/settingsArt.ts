@@ -187,8 +187,6 @@ const all: Record<string, [Tint, (value: Values) => string]> = {
   sidebarSide: [peach, () => win(peach, 9, 5, { right: true }, text())],
   floatingSidebarOutline: [slate, () => win(slate, 9, 5, { sidebar: false }, text(5, 36, 24)) + floating("#292929", 0.32, 0.14, `<rect x="11.4" y="7.4" width="19.2" height="41.2" rx="2.6" fill="none" stroke="#fff" stroke-opacity="0.9" stroke-width="0.8"/>`)],
   pictureInPictureTucksAway: [sky, () => win(sky, 8, 9, { w: 60, h: 40 }, text(5, 28)) + lift(box(77, 17, 40, 24, 3, black) + glyph("chevron.left", 82.5, 29, 6, white))],
-  libraryClickBesideCloses: [lavender, () => win(lavender, 9, 5, {}, text(5, 36, 26)) + card(11, 13, 30, 40, glyph("chevron.left", 16, 18, 3.6, lavender.ink) + bar(19, 17, 12, 2, black, o(0.4))
-    + times(9, (i) => box(14 + (i % 3) * 8, 23 + Math.floor(i / 3) * 8, 6.4, 6.4, 1, [lavender.theme, mint.theme, peach.theme][(Math.floor(i / 3) + i % 3) % 3]!, o(0.8)))) + `<circle cx="61" cy="32" r="4.1" fill="none" stroke="${lavender.ink}" stroke-width="0.8"/>` + cursor(58, 29)],
   tabSize: [mint, sizes], selectedTabGlow: [mint, sizes],
   tabColors: [mint, (value) => { const tinted = (c: string) => value("tabColors", 0) ? { fill: c } : {}; return side(mint, 18, [row(green, 0.6, { open: true }), row(red, 0.5, tinted(red)), row(yellow, 0.8), row(green, 0.45, tinted(purple)), row(purple, 0.65), row(blue, 0.55, tinted(yellow))]); }],
   tabHoverCard: [peach, () => side(peach, 6, ([[blue, 0.6], [red, 0.5], [green, 0.8], [yellow, 0.45], [purple, 0.65]] as const).map(([c, w], i) => row(c, w, { w: 34, h: 7, open: !i })), 40)
@@ -227,6 +225,9 @@ const all: Record<string, [Tint, (value: Values) => string]> = {
   commandBarSiteColor: [rose, () => site("#4b2323", bar(14, 12, 15, 6, "#f00") + bar(32, 13.8, 22, 2.4, white, o(0.45)) + box(14, 22, 60, 0.6, 0, white, o(0.12)) + box(14, 26, 60, 7, 2, "#f00") + bar(18, 28.4, 30, 2.2, white, o(0.9)) + lines(18, 37, 2, 40, 2, 2.5, white, o(0.35)))],
   siteSearchHistory: [rose, () => site("#2a282a", bar(14, 11, 15, 6, "#f00") + bar(32, 12.8, 9, 2.4, white, o(0.75)) + box(41.5, 11.5, 19, 5, 1, white, o(0.3)) + box(14, 20, 60, 7, 2, "#f00") + glyph("magnifyingglass", 20, 23.5, 5, white) + bar(26, 22.4, 28, 2.2, white, o(0.9))
     + list([22, 9], (w, i) => glyph("magnifyingglass", 20, 33 + i * 8.5, 5, white, o(0.7)) + bar(26, 31.9 + i * 8.5, w, 2.2, white, o(0.5))))],
+  // The space's colour 72 % darker, its buttons 50 and 15 %.
+  dialogsInSpaceColor: [mauve, () => win(mauve, 9, 5, { rows: 3 }, text(5, 36, 4, 4)) + lift(box(26, 17, 32, 20, 3, "#2f2630") + box(30, 21, 14, 2, 0.8, white, o(0.9)) + box(30, 25, 20, 1.4, 0.8, white, o(0.45))
+    + box(35, 29.5, 9, 4.5, 1.2, "#544457") + box(46, 29.5, 9, 4.5, 1.2, "#8f7393"), 2, 0.3, 1)],
   commandBarRecentRows: [sky, () => command(sky, false, 6)], commandBarRows: [peach, () => command(peach, true, 6)], commandBarCurrentSpaceOnly: [mint, () => command(mint, false, 5, true)],
 
   // Tabs & Links ▸ New tabs.

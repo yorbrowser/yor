@@ -22,6 +22,7 @@
   import LockedSpace from "./LockedSpace.svelte";
   import Home from "./Home.svelte";
   import IconPicker from "./IconPicker.svelte";
+  import { sheets } from "./sheetTint.svelte";
   import { icons } from "./icons.svelte";
   import Menu from "./Menu.svelte";
   import MoreMenu from "./MoreMenu.svelte";
@@ -335,6 +336,8 @@
     if (state.newSpace && !shell?.newSpace) pager.out = 0;
     shell = state;
     icons.turns = state.icons ?? {};
+    // One that goes keeps its colours.
+    if (state.dialog || state.profileDialog || state.permission || state.page?.asks) sheets.tint = state.dialogTint;
     extensionLooks.all = state.extensionIcons ?? {};
     pageOver.popups = state.page?.popups ?? [];
   });

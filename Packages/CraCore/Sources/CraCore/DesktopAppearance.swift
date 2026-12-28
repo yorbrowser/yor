@@ -68,16 +68,16 @@ public struct DesktopAppearance: Encodable, Equatable, Sendable {
         css = changed.isEmpty ? nil : changed
     }
 
-    /// Those of look.css a setting reaches; `cardCorner` is a folder's card, less 4 a level [SidebarFolderCards].
+    /// Those of look.css a setting reaches; `cardCorner` is a folder's card, less 4 a level [SidebarFolderCards]; `cornerUnit` is
+    /// what a point of Arc's round is, for the other shapes of the sidebar: CSS keeps a corner within half its shape by itself.
     static func variables(_ size: TabSize, margin: Double, corner: Double) -> [String: Double] {
         let round = size.roundness
         return ["rowHeight": size.rowHeight, "tabFillCorner": size.tabFillCorner, "titleSize": size.textSize,
                 "tileHeight": size.tileHeight, "tileCorner": size.tileCorner, "tileFavicon": size.tileFavicon,
                 "spaceNameSize": size.spaceNameSize,
-                "cardCorner": SidebarFolderCards.cornerRadius(level: 0, roundness: round), "cardInnerCorner": SidebarFolderCards.cornerRadius(level: 1, roundness: round),
-                "cardDeepCorner": SidebarFolderCards.cornerRadius(level: 2, roundness: round),
+                "cardCorner": size.cardCorner(level: 0), "cardInnerCorner": size.cardCorner(level: 1), "cardDeepCorner": size.cardCorner(level: 2),
                 "fieldCorner": round.radius(arc: 12, side: CGFloat(TranslateURLLine.fieldHeight))].mapValues { Double($0) }
-            .merging(["contentInset": margin, "contentCornerRadius": corner]) { $1 }
+            .merging(["cornerUnit": Double(round.factor), "contentInset": margin, "contentCornerRadius": corner]) { $1 }
     }
 }
 

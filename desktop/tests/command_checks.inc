@@ -129,6 +129,9 @@ void PinnedAway() {
 
 void SpaceCommands() {
   Expect(Perform("editTheme") && Has("\"theme\":{") && Send(R"({"do":"closeTheme"})"), "Edit Theme…");
+  // "Dialogs in the space's color": the sheet's colours come with it, and with it alone.
+  Expect(Send(R"({"do":"setSetting","title":"dialogsInSpaceColor","url":"on"})") && !Has("\"dialogTint\"") && Perform("renameSpace") && Has("\"dialogTint\":{") && Has("\"sheet161c2f\":\"#") &&
+         Send(R"({"do":"setSetting","title":"dialogsInSpaceColor","url":"off"})") && Has("\"dialog\":{") && !Has("\"dialogTint\"") && Send(R"({"do":"dialog","n":1})") && !Has("\"dialog\":{"), "a dialog in the space's colour");
   Expect(Perform("renameSpace") && Has("\"dialog\":{") && Send(R"({"do":"dialog","n":0,"title":"Harbour"})") && Has("\"title\":\"Harbour\""), "Rename Space");
   Expect(Send(R"({"do":"createSpace","title":"Short","emoji":"🦀"})") && Has("\"title\":\"Short\"") && Perform("deleteSpace"), "Delete Space");
   if (Has("\"dialog\":{")) Expect(Send(R"({"do":"dialog","n":0})"), "asks first");

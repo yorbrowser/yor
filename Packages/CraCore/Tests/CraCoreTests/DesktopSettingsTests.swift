@@ -156,13 +156,15 @@ import Testing
     /// DesignPages.swift and TabsLinksPages.swift: the rows, and the one that hangs on another.
     @Test func designAndTabsHaveTheMacsRows() throws {
         func ids(_ page: DesktopSettings.Page, _ settings: AppSettings = AppSettings()) -> [String] { DesktopSettings.sections(page, settings).flatMap(\.rows).map(\.id) }
-        #expect(ids(.sidebar) == ["spaceHeader", "translucentSidebar", "sidebarFollowsPage", "sidebarSide", "floatingSidebarOutline", "libraryClickBesideCloses", "tabSize", "tabColors", "selectedTabGlow", "tabHoverCard", "favoriteLogoOutline", "favoritesPerRow", "stretchLastFavoritesRow", "narrowSidebar",
+        #expect(ids(.sidebar) == ["spaceHeader", "translucentSidebar", "sidebarFollowsPage", "sidebarSide", "floatingSidebarOutline", "tabSize", "tabColors", "selectedTabGlow", "tabHoverCard", "favoriteLogoOutline", "favoritesPerRow", "stretchLastFavoritesRow", "narrowSidebar",
                                   "folderCards", "showLoadedTabsInClosedFolders", "moreFolderIcons", "sidebarPlayer", "nowPlayingTint", "nowPlayingStyle", "nowPlayingArtworkGradient"])
         let never = try #require(DesktopSettings.setting("spaceHeader", to: "never", in: AppSettings()))
         #expect(!never.showSpaceHeader && SpaceHeaderChoice(never) == .never && DesktopSettings.setting("spaceHeader", to: "sometimes", in: never) == nil)
         let row = try #require(DesktopSettings.sections(.sidebar, AppSettings())[2].rows.first { $0.id == "favoritesPerRow" })
         #expect(row.range == [4, 8] && row.value == "4")
         #expect(DesktopSettings.setting("favoritesPerRow", to: "99", in: AppSettings())?.favoritesPerRow == 8 && DesktopSettings.setting("favoritesPerRow", to: "x", in: AppSettings()) == nil)
+        #expect(DesktopSettings.sections(.behavior, AppSettings())[0].rows.last?.id == "libraryClickBesideCloses")
+        #expect(ids(.commandBar).starts(with: ["commandBarSiteColor", "siteSearchHistory", "dialogsInSpaceColor"]))
         var settings = AppSettings()
         settings.followSidebarOrderOnClose = false
         settings.showToolbar = false

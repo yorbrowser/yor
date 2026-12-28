@@ -22,7 +22,7 @@ Le même relevé, compté dans les sources :
 | Quoi | Total | Fait | Partiel | Absent | Sans objet ou interne |
 |---|---|---|---|---|---|
 | Commandes (annexe A) | 136 | 134 | 0 | 0 | 2 |
-| Réglages enregistrés (annexe B) | 204 | 162 | 0 | 4 | 38 |
+| Réglages enregistrés (annexe B) | 206 | 163 | 0 | 4 | 39 |
 | Patchs du moteur du Mac (annexe C) | 119 | 60 | 0 | 21 à reprendre, 6 à trier | 32 |
 
 Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses essais ; L, plusieurs écrans ou un nouveau morceau du moteur.
@@ -36,6 +36,28 @@ Repris de la dernière fusion de Cra (moteur -16), il reste, hors des tableaux :
 - **Separate From Pinned Tab** : la commande et la page gardée vivante. (M)
 - **Une extension qui ne répond plus** : le Mac l'éteint et la rallume (`ExtensionPulse`, #1766) ; rien ici. (M, C++)
 - **Recherche des réglages** : ouvrir la feuille des listes de blocage sur la ligne trouvée. (S)
+
+### Les changements de Cra repris pour la 1.0.2 : l'allure
+
+La barre latérale, le lecteur et les couleurs, de Cra 1.0.5 à 1.0.6.
+
+| Porté | Où | Essai |
+|---|---|---|
+| Un favori en Split View garde l'icône qu'on lui donne | `SplitTile.svelte`, `hand.svelte.ts` | `sidebar-details.test.ts` |
+| Le point d'enregistrement d'un onglet, aux valeurs d'Arc | `TabRow.svelte` | `ui.test.ts` |
+| Corners change toutes les formes de la barre, pas les onglets seuls (#2923) | `DesktopAppearance.swift`, `look.css` | `DesktopAppearanceTests`, `look.test.ts` |
+| Dialogs in the space's color, éteint par défaut | `DesktopDialog.swift`, `sheetTint.svelte.ts` | `DesktopDialogTests`, `dialog.test.ts`, `command_checks.inc` |
+| Centre de contrôle sombre : ce qui est éteint et les secondes lignes laissent voir le fond (#2918) | `SiteControls.svelte` | `popover.test.ts` |
+| La carte du lecteur reste entre deux chansons, et une chanson jointe à la précédente part de 0:00 (#2878) | `DesktopPlayer.swift`, `DesktopIsland.swift` | `DesktopPlayerTests`, `DesktopIslandTests` |
+| Le lecteur avec pochette s'ouvre comme l'autre, et le tiroir du volume suit la carte (#2878) | `Island.svelte`, `Player.svelte`, `motion.ts` | `player.test.ts` |
+| Barre translucide : trois couleurs aussi fines que deux (#2979) | `DesktopPalette.swift` | `DesktopGlassTests` |
+| Click beside the Library closes it passe dans Tabs & Links ▸ Behavior | `DesktopSettings.swift` | `DesktopSettingsTests` |
+
+Venu avec la fusion : l'œil barré et la couleur de la fenêtre Incognito (#1702). Déjà là : le rouge lisible des erreurs dans les réglages sombres, et le
+bouton de la barre latérale sur la ligne de Précédent, Suivant et Actualiser.
+
+Sans objet : les boutons et la barre de commande en Liquid Glass (macOS 26), les ombres qu'AppKit coupait (#1237), et le groupe ⌘-clic qu'une
+extension reprend, tant que la barre latérale ne suit pas les groupes des extensions.
 
 ### Les changements de Cra repris pour la 1.0.0
 
@@ -588,10 +610,10 @@ marque de migration ou un ancien champ, sans ligne dans les réglages.
 
 - **fait** (152) : `siteSearchHistory`, `openPinnedTabsInToday`, `showLaunchAnimation`, `tabColors`, `translucentSidebar`, `tabHoverCard`, `swipeBetweenSpaces`, `searchEngine`, `customSearchEngines`, `newTabsAtTop`, `newFoldersAtTop`, `newTabButtonAtTop`, `showToolbar`, `toolbarShowsFullURL`, `memberName`, `peekClosesOnBack`, `hasSeenImportPrompt`, `introPlayed`, `peekLinksToOtherSites`, `peekInEveryTab`, `peekExpandInSourceTab`, `peekOnShiftClick`, `littleWindowOnOptionCommandClick`, `splitMorePanes`, `splitGrid`, `splitStacks`, `splitMiddleClickAddsPane`, `groupCommandClickedLinks`, `optionShiftClickOpensTabInGroup`, `linksStayInPinnedFolders`, `folderCards`, `recentTabsInCurrentSpace`, `backgroundTabsBelowCurrent`, `autoPictureInPicture`, `autoPictureInPictureOnSpaceSwitch`, `autoPictureInPictureSites`, `adAwayEnabled`, `anudeepEnabled`, `customBlocklists`, `disabledCustomBlocklists`, `strictListsVersion`, `personalBlockFilters`, `pausedFilterHosts`, `personalFiltersEnabled`, `warnBeforeQuitting`, `autoArchiveToast`, `httpsOnly`, `websiteAppearance`, `mediaLibraryEnabled`, `mediaFolders`, `mediaHidden`, `littleWindowArchiveAfter`, `restoreWindows`, `startOnNewTab`, `newTabOpens`, `newTabPageAddress`, `homeHiddenSites`, `homePage`, `blockCookieBanners`, `boostsEnabled`, `searchSuggestions`, `commandBarCurrentSpaceOnly`, `commandBarRecentRows`, `commandBarRows`, `followSidebarOrderOnClose`, `sidebarCloseDirection`, `reuseExistingTabs`, `reopenClosedTabCurrentSpaceOnly`, `reopenClosedTabKeepsSelection`, `resetPinnedTabsOnLaunch`, `loadPinnedTabsOnLaunch`, `renamedPinnedTabsShowPage`, `showLoadedTabsInClosedFolders`, `showSpaceHeader`, `showSpaceHeaderOnSingleSpace`, `sharedFavorites`, `floatingSidebarOutline`, `favoritesPerRow`, `stretchLastFavoritesRow`, `revealHiddenSidebarAtOnce`, `libraryClickBesideCloses`, `newDocumentApps`, `profileAutoArchive`, `tabSleepTimerEnabled`, `tabSleepAfter`, `tabSleepOnMemoryPressure`, `keepActiveSites`, `nowPlayingTint`, `sidebarPlayer`, `editAddressInPlace`, `suggestionsUnderToolbarAddress`, `linkRoutes`, `showReaderButton`, `readerFont`, `readerTextSize`, `readerWidth`, `readerTheme`, `appLinks`, `notifyMe`, `developerHosts`, `disabledDefaultDeveloperHosts`, `ignoreCacheHosts`, `tabContainersEnabled`, `autoHideToolbar`, `revealToolbarAtOnce`, `autoHideLittleWindowToolbar`, `autoHidePeekToolbar`, `siteIconsOnFolders`, `tabSwitcherRingsAcrossSpaces`, `folderPreviews`, `favoriteBadgeOffHosts`, `shareThemeWithWebsites`, `favoritePreviews`, `recentPagesPreviews`, `outlookMailPreviews`, `outlookCalendarPreviews`, `notionCalendarPreviews`, `pullRequestPreviews`, `favoriteLogoOutline`, `liveCalendar`, `calendarHoverPreview`, `calendarTimeToNextMeeting`, `calendarMeetingLink`, `fadeUnloadedPinnedTabs`, `fadeUnloadedTodayTabs`, `fadeUnloadedFavorites`, `commandBarSiteColor`, `edgeToEdgeContent`, `edgeToEdgeRoundedCorners`, `pageMargin`, `darkenWebsites`, `lightWebsites`, `selectedTabGlow`, `sidebarFollowsPage`, `sidebarDensity`, `tabTextSize`, `cornerRoundness`, `narrowSidebar`, `tabHeight`, `sidebarSide`, `defaultLinkDestination`, `littleWindowShortcutEverywhere`, `openLinksInForeground`, `recentGroupColors`, `powerSavingMode`, `powerSavingOnBatteryOnly`, `powerSavingLowBatteryOnly`, `fingerprintingProtection`, `perfRecording`, `perfHidesSiteNames`, `autoArchive`, `tabSleepAtCriticalMemory`.
 - **fait depuis** (5) : `tidyTabs`, `moreFolderIcons`, `manualTabHeaders`, `downloadLocations`, `adaptiveDarkSites`.
-- **ajoutés depuis** (7) : `soundEffects`, `nowPlayingStyle`, `nowPlayingArtworkGradient`, `sidePanelHeaderAbove`, `extensionPopupsAttachedToIcon`, `favoritesInDraggedOutWindows`, `language` (anglais et français : les autres langues n'ont pas encore 90 % des textes).
+- **ajoutés depuis** (8) : `dialogsInSpaceColor`, `soundEffects`, `nowPlayingStyle`, `nowPlayingArtworkGradient`, `sidePanelHeaderAbove`, `extensionPopupsAttachedToIcon`, `favoritesInDraggedOutWindows`, `language` (anglais et français : les autres langues n'ont pas encore 90 % des textes).
 - **absent** (4) : `adBlocker` (le choix uBlock Origin à la place des listes de Cra, avec son installation ; l'extension s'installe par son fichier .crx, et se partage ensuite entre profils), `translateWithGoogle` (envoie le texte à Google), `chatGPTInCommandBar` (IA), `askedToStar` (la ligne « Star » de la carte de mise à jour).
 - **interne** (11) : `siteSearchHistoryDefaultMigrated`, `autoArchiveDays`, `newTabButtonDefaultMigrated`, `showStatusBar`, `toolbarDefaultMigrated`, `littleWindowOnOptionCommandClickDefaultMigrated`, `splitStacksDefaultMigrated`, `backgroundTabsBelowCurrentDefaultMigrated`, `warnBeforeQuittingDefaultMigrated`, `autoArchiveEnabled`, `commandBarScopeMigrated`.
-- **sans objet** (27) : `disableSidebarEmptyWindowDrag`, `chromeEngine`, `fullscreenVideosOwnSpace`, `hapticFeedbackOnReorder`, `hapticFeedbackOnSpaceSwipe`, `keepInMenuBar`, `allowAppleEventsJavaScript`, `liquidGlassCommandBar`, `liquidGlassSidebarControls`, `glassStyle`, `sidebarGlassActiveOnly`, `sidebarGlassMonochromeTint`, `sidebarGlassOpacity`, `tidyTabTitles`, `tidyDownloads`, `tidyGroupNames`, `groupAutoColor`, `groupEmoji`, `fiveSecondPreviews`, `askOnPage`, `instantLinks`, `sendAnonymousData`, `shareUsageStats`, `crashReports`, `askedToShare`, `switchTabsFromBehind`, `pageTopWindowDrag` (ici un clic prend toujours le premier plan, et le haut de la fenêtre la déplace déjà).
+- **sans objet** (28) : `liquidGlassSidebarButtons`, `disableSidebarEmptyWindowDrag`, `chromeEngine`, `fullscreenVideosOwnSpace`, `hapticFeedbackOnReorder`, `hapticFeedbackOnSpaceSwipe`, `keepInMenuBar`, `allowAppleEventsJavaScript`, `liquidGlassCommandBar`, `liquidGlassSidebarControls`, `glassStyle`, `sidebarGlassActiveOnly`, `sidebarGlassMonochromeTint`, `sidebarGlassOpacity`, `tidyTabTitles`, `tidyDownloads`, `tidyGroupNames`, `groupAutoColor`, `groupEmoji`, `fiveSecondPreviews`, `askOnPage`, `instantLinks`, `sendAnonymousData`, `shareUsageStats`, `crashReports`, `askedToShare`, `switchTabsFromBehind`, `pageTopWindowDrag` (ici un clic prend toujours le premier plan, et le haut de la fenêtre la déplace déjà).
 
 ## Annexe C : les patchs du moteur
 

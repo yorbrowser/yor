@@ -27,6 +27,16 @@ import Testing
         #expect(css["contentInset"] == nil)
     }
 
+    /// The sidebar's other shapes follow Corners, and an open folder's card is never rounder than it has room for (#2923).
+    @Test func everyShapeFollowsCorners() throws {
+        #expect(look { $0.cornerRoundness = 0 }?.css?["cornerUnit"] == 0)
+        let low = try #require(look { $0.tabHeight = 28; $0.cornerRoundness = 200 }?.css)
+        let size = TabSize(height: 28, text: 14, roundness: CornerRoundness(percent: 200))
+        #expect(low["cornerUnit"] == 2 && low["cardCorner"] == Double(size.cardCorner(level: 0)))
+        #expect(size.cardCorner(level: 0) < SidebarFolderCards.cornerRadius(level: 0, roundness: size.roundness))
+        #expect(look { $0.tabHeight = 28 }?.css?["cornerUnit"] == nil)
+    }
+
     /// PageMargin and CardFill: a thin margin, none, and none with the corners kept.
     @Test func thePageStandsAsFarInAsAsked() throws {
         let thin = try #require(look { $0.pageMargin = 1 })

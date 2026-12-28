@@ -32,6 +32,13 @@ extension Shell {
         return true
     }
 
+    /// AppDelegate.dialogColor, while something is there to draw in it.
+    var dialogTint: [String: String]? {
+        guard store.settings.dialogsInSpaceColor, asking != nil || profileDialog != nil || permissionState != nil || !shared.pageAsks.isEmpty else { return nil }
+        let space = store.focusedSpace, theme = PageTint.theme(space: space.theme, pageColor: pageTint(of: space.id), enabled: true)
+        return DialogPalette.color(of: theme.resolved(systemDark: shownDark)).map(DesktopDialog.colours(tint:))
+    }
+
     /// Takes the sheet down with the button at `n`, or none.
     @discardableResult
     func answer(_ n: Int?, input: String = "") -> Bool {

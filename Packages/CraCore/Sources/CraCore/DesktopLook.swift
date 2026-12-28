@@ -28,7 +28,7 @@ public enum DesktopLook {
             ("captionWidth", CGFloat(DesktopWindowButtons.width)), ("captionHeight", CGFloat(DesktopWindowButtons.height)),
             ("lightsLeading", CGFloat(TrafficLightLayout.leading)), ("lightsPitch", CGFloat(TrafficLightLayout.systemPitch(macOSMajor: 26))),
             ("cardCorner", SidebarFolderCards.cornerRadius(level: 0)), ("cardInnerCorner", SidebarFolderCards.cornerRadius(level: 1)),
-            ("cardDeepCorner", SidebarFolderCards.cornerRadius(level: 2)), ("fieldCorner", 12),
+            ("cardDeepCorner", SidebarFolderCards.cornerRadius(level: 2)), ("fieldCorner", 12), ("cornerUnit", 1),
         ].map { ($0.0, Double($0.1)) }
         let lines = (theme.map { ($0.name, $0.value) } + measured.map { ($0.name, $0.value) } + shared).sorted { $0.0 < $1.0 }.map { name, value in
             "  --\(name): \(value == value.rounded() ? String(Int(value)) : String(value))px;"

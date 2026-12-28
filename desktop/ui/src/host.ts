@@ -323,7 +323,7 @@ export interface ShellState {
   bar?: Bar; toast?: { n: number; text: string; tab?: string; updates?: boolean; /** Its Save button is for this picture. */ saves?: number; /** The key in its text, drawn as a cap. */ keys?: string; /** A button shows the tab. */ show?: boolean; /** A button shares the address: with our menu, or Windows' panel. */ share?: "menu" | "panel" }; capture?: CaptureState; /** A new number: a capture was taken, and is heard. */ shutter?: number; portrait?: PortraitState; /** Share… lists what to do with a link. */ shares?: string; renaming?: string; makingSpace: boolean; newSpace?: NewSpace; settings?: SettingsState; importing?: ImportState; dialog?: DialogState; switcher?: SwitcherState; theme?: ThemeEditorState; permission?: PermissionState; downloads: { progress?: number; rows?: Download[]; flight?: DownloadFlight; renamed?: DownloadRenamed }; player?: PlayerState;
   /** SVG, by live folder plugin. */
   pluginIcons?: Record<string, string>;
-  profiles?: Profile[]; profileDialog?: ProfileDialogState;
+  profiles?: Profile[]; profileDialog?: ProfileDialogState; /** [DialogTint] The sheets' colours in the space's. */ dialogTint?: Record<string, string>;
   siteControls?: SiteControlsState;
   /** The developer bar's list of the profile's extensions. */
   developerExtensions?: { tiles: Tile[] };

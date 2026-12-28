@@ -4399,3 +4399,7 @@
 "This version can also load pages from these sites signed in as you, with the profile of the Space its folders are in, and can send what it reads to any of them:\n\n%@\n\nIts folders and settings stay. Only update plugins from people you trust." = "Cette version peut aussi charger des pages de ces sites avec vos sessions, avec le profil de l’espace où se trouvent ses dossiers, et peut envoyer ce qu’elle lit à chacun d’eux :\n\n%@\n\nSes dossiers et ses réglages restent. Ne mettez à jour que des modules de personnes de confiance.";
 "Update “%@” to %@?" = "Mettre à jour « %@ » vers la version %@ ?";
 "Update Plugin" = "Mettre à jour le module";
+
+/* Appearance: dialogs in the space's color */
+"Dialogs in the space’s color" = "Dialogues dans la couleur de l’espace";
+"Dialogs and permission cards take your space’s color." = "Les dialogues et les cartes d’autorisation prennent la couleur de votre espace.";

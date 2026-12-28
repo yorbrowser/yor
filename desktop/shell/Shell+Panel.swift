@@ -39,7 +39,7 @@ extension Shell {
         }, sidebar: false, sidebarWidth: 0, tracks: false, reveals: 0, toast: panel.active ? host.toastText : nil, makingSpace: false,
            settings: panel.kind == .settings ? host.settingsState : nil, forcedDark: forcedDark, downloads: .init(), peeks: [],
            importing: panel.kind == .importing ? host.importFlow?.state(systemDark: systemDark) : nil, panel: panel.kind.rawValue,
-           dialog: panel.active ? host.asking.map { $0.dialog.look(held: $0.held) } : nil, profiles: host.profileRows, profileDialog: panel.active ? host.profileDialogState : nil, pops: 0,
+           dialog: panel.active ? host.asking.map { $0.dialog.look(held: $0.held) } : nil, dialogTint: panel.active ? host.dialogTint : nil, profiles: host.profileRows, profileDialog: panel.active ? host.profileDialogState : nil, pops: 0,
            back: false, forward: false, loading: false, shareCra: panel.active ? host.shareCraState : nil)
     }
 

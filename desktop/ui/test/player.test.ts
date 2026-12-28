@@ -1,9 +1,12 @@
 // "Artwork gradient" (nowPlayingArtworkGradient): an open player takes its cover's colours [NowPlayingFillView.updateArtworkGradient].
+import { readFileSync } from "node:fs";
 import { flushSync } from "svelte";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { PlayerCard, PlayerState } from "../src/host";
 import { palettes } from "../src/picture";
-import { css, mac } from "./mac";
+import { bezier, cardEase, cardMs, rides } from "../src/motion";
+import { drawer } from "../src/player";
+import { core, css, mac, number } from "./mac";
 import { theWindow } from "./window";
 
 const w = theWindow();
@@ -53,5 +56,29 @@ describe("the open player's colours", () => {
     show({ island: true, cards: [card("a", { island })] });
     point(true);
     expect(washes()).toEqual([]);
+  });
+});
+
+describe("the player with artwork opens and folds as the plain one, and the volume drawer moves with the card (#2878)", () => {
+  const from = core("PlayerCardMotion"), island = (selector: string) => css("Island.svelte", selector);
+  const numbers = (text: string) => text.match(/\d*\.\d+|\d+/g)!.map(Number);
+  const [duration, ...curve] = [number(from, "duration"), ...numbers(/let curve:[^=]*= \(([^)]*)\)/.exec(from)![1]!)];
+  const fade = (name: string) => { const [s, ...c] = numbers(new RegExp(`let ${name}:[^=]*\\n?\\s*= \\((.*)\\)`).exec(from)![1]!); return `${s}s cubic-bezier(${c.join(", ")})`; };
+  it("on one curve, its contents on the card's top edge", () => {
+    for (const file of ["Island.svelte", "Player.svelte"]) expect(css(file, "article"), file).toContain(`--ride: ${duration}s cubic-bezier(${curve.join(", ")});`);
+    expect(island(".rest, .full")).toContain(`--in: opacity ${fade("titleFadeIn")}; --away: opacity ${fade("titleFadeOut")};`);
+    for (const [selector, how] of [[".rest", "--in"], [".open .rest", "--away"], [".full", "--away"], [".open .full", "--in"]] as const) expect(island(selector), selector).toContain(`transition: var(${how})`);
+    expect([island(".full"), island(".open .full")]).toEqual([expect.stringContaining("translate: 0 var(--drop); opacity: 0;"), expect.stringContaining("translate: 0 0; opacity: 1;")]);
+    show({ island: true, cards: [card("a", { island: { name: "Aria", leading: side, trailing: side } })] });
+    const full = document.querySelector<HTMLElement>(".full")!;
+    expect(parseFloat(full.style.getPropertyValue("--drop"))).toBe(parseFloat(full.style.height) - 30);
+  });
+  it("its slider from under the card's edge", () => {
+    expect([cardMs / 1000, cardEase(0.3)]).toEqual([duration, bezier(...(curve as [number, number, number, number]))(0.3)]);
+    const node = document.createElement("div"), way = (out: boolean, x: number) => { const r = rides(node, { by: drawer, out }), t = r.easing!(x); return parseFloat(r.css!(t, 1 - t).split(" ")[2]!); };
+    expect([way(false, 0), way(false, 1), way(true, 1), way(true, 0)]).toEqual([33, 0, 0, 33]);
+    // Both ways it is on the card's own curve: a fifth of the way in time, as far along coming as going.
+    expect(33 - way(false, 0.2)).toBeCloseTo(way(true, 0.8));
+    for (const file of ["Island", "Player"]) expect(readFileSync(`src/${file}.svelte`, "utf8")).toContain("in:rides={{ by: drawer }} out:rides={{ by: drawer, out: true }}");
   });
 });

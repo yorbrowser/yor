@@ -55,6 +55,8 @@ struct DesktopIslandTests {
         #expect(DesktopIsland.seek(by: -15, to: nil)?.hasSuffix(")(-15.0, null)") == true)
         #expect(DesktopIsland.seek(by: 0, to: 42)?.hasSuffix(")(0.0, 42.0)") == true)
         #expect(DesktopIsland.seek(by: 0, to: .infinity) == nil)
+        // #2878: inside the song, where YouTube Music joins several in one element.
+        #expect(DesktopIsland.seek(by: 0, to: 42)?.contains(NowPlayingMedia.song) == true)
     }
 
     @Test("Keeps the last pictures, and asks once")
