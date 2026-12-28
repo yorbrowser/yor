@@ -95,15 +95,15 @@
 
 <style>
   .veil { position: absolute; inset: 0; z-index: 4; }
-  .popover { --surface: light-dark(#f4f4f5, #272728); --accent: light-dark(var(--theme, #232325), #f0f1fe); --quiet: light-dark(#6e6e73, #979798);
+  .popover { --surface: light-dark(#f4f4f5, #272728); --accent: light-dark(var(--theme, #232325), #f0f1fe); --quiet: light-dark(#6e6e73, #979798); --second: light-dark(#6e6e73, rgb(255 255 255 / 0.47));
     position: absolute; top: var(--hangTop); box-sizing: border-box; width: 236px; padding: 9px 10px 10px; border-radius: 12px; color: light-dark(#232325, #dcdcdc); background: var(--surface);
     box-shadow: 0 8px 28px rgb(0 0 0 / 0.28), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.2), rgb(255 255 255 / 0.2)); }
-  /* SiteControlCenterColors' inactive. */
-  .popover { --inactive: light-dark(#c7c7cc, #6a6a6f); }
-  .popover.themed { --inactive: light-dark(color-mix(in srgb, var(--theme) 30%, transparent), #6a6a6f); }
+  /* SiteControlCenterColors' inactive: on a dark one a white that lets it through, as the second lines' (#2918). */
+  .popover { --inactive: light-dark(#c7c7cc, rgb(255 255 255 / 0.28)); }
+  .popover.themed { --inactive: light-dark(color-mix(in srgb, var(--theme) 30%, transparent), rgb(255 255 255 / 0.28)); }
   .popover.sidebar { top: calc(var(--off, 0px) + 46px + var(--addressHeight) - 4px + 13px); }
   /* The Mac's is its popover's own material, the arrow too: seen through as little as leaves every word over any page easy to read. */
-  .glass { --quiet: light-dark(#5a5a5e, #ababac); --manage: light-dark(rgb(0 0 0 / 0.66), rgb(255 255 255 / 0.62)); --surface: light-dark(rgb(244 244 245 / 0.9), rgb(39 39 40 / 0.9)); background: none; isolation: isolate; }
+  .glass { --quiet: light-dark(#5a5a5e, #ababac); --second: light-dark(#5a5a5e, rgb(255 255 255 / 0.62)); --manage: light-dark(rgb(0 0 0 / 0.66), rgb(255 255 255 / 0.62)); --surface: light-dark(rgb(244 244 245 / 0.9), rgb(39 39 40 / 0.9)); background: none; isolation: isolate; }
   .glass::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--surface); backdrop-filter: blur(30px) saturate(1.8); }
   @media (prefers-reduced-transparency: reduce) { .glass { --surface: light-dark(#f4f4f5, #272728); } }
   .actions, .grid { display: grid; grid-template-columns: repeat(4, 48px); gap: 8px; }
@@ -112,7 +112,7 @@
   .actions button:hover { scale: 1.02; background: linear-gradient(light-dark(#fff, #3c3c3c), light-dark(#f2f2f2, #272727)); }
   section { margin-top: 11px; }
   h2 { display: flex; justify-content: space-between; height: 17px; margin: 0 0 10px; font-size: 14px; line-height: 17px; font-weight: 700; color: light-dark(#2a2a2c, #d4d4d5); }
-  h2 button { font-size: 12px; line-height: 17px; font-weight: 600; color: var(--manage, light-dark(rgb(0 0 0 / 0.55), rgb(255 255 255 / 0.45))); opacity: 0; transition: opacity 0.1s; }
+  h2 button { font-size: 12px; line-height: 17px; font-weight: 600; color: var(--manage, light-dark(rgb(0 0 0 / 0.55), rgb(255 255 255 / 0.47))); opacity: 0; transition: opacity 0.1s; }
   section:hover h2 button, h2 button:focus-visible { opacity: 1; }
   .cell { position: relative; height: 32px; }
   .tile { display: grid; place-items: center; width: 48px; height: 32px; border-radius: 7px; background: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.07)); }
@@ -145,7 +145,7 @@
   .switch:hover i, .boost:hover i { scale: 1.025; }
   .switch.on i { color: var(--accent); }
   .switch > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; line-height: 17px; font-weight: 600; }
-  .switch small { overflow: hidden; text-overflow: ellipsis; display: block; font-size: 13px; line-height: 16px; font-weight: 400; color: var(--quiet); }
+  .switch small { overflow: hidden; text-overflow: ellipsis; display: block; font-size: 13px; line-height: 16px; font-weight: 400; color: var(--second); }
   hr { height: 1px; margin: 13px 0 12px; border: 0; background: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.18)); }
   footer { display: flex; justify-content: space-between; }
   .secure { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: 8px; font-size: 14px; font-weight: 600; background: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.04)); }
