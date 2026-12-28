@@ -259,8 +259,10 @@ struct ExtensionHotReloadTests {
         try fm.createSymbolicLink(atPath: src.appendingPathComponent("link.js").path, withDestinationPath: "sub/bg.js")
         #expect(!HotReloadSyncLimits.isUpToDate(copy: copy, with: src), "no copy yet")
         // As Add Unpacked Extension… leaves it, and as a reload does.
+        #if canImport(Darwin)
         try fm.copyItem(at: src, to: copy)
         #expect(HotReloadSyncLimits.isUpToDate(copy: copy, with: src))
+        #endif
         try HotReloadSyncLimits.copyFiltered(from: src, to: copy)
         #expect(HotReloadSyncLimits.isUpToDate(copy: copy, with: src))
 
@@ -290,7 +292,9 @@ struct ExtensionHotReloadTests {
         try fm.createDirectory(at: root.appendingPathComponent("real/ext"), withIntermediateDirectories: true)
         try fm.createSymbolicLink(atPath: root.appendingPathComponent("link").path, withDestinationPath: "real")
         #expect(HotReloadSyncLimits.realPath(root.appendingPathComponent("link/ext").path).hasSuffix("/real/ext"))
+        #if canImport(Darwin)
         #expect(HotReloadSyncLimits.realPath("/tmp").hasPrefix("/private/"))
+        #endif
         #expect(HotReloadSyncLimits.realPath("/no/such/folder") == "/no/such/folder")
     }
 }

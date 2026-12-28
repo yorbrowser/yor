@@ -1,3 +1,4 @@
+#if canImport(JavaScriptCore)
 import CraCore
 import Foundation
 import JavaScriptCore
@@ -113,3 +114,4 @@ struct TranslatePageScriptTests {
         #expect(MobileTranslate.newTexts("") == nil && MobileTranslate.newTexts(nil) == nil && MobileTranslate.newTexts("{}") == nil)
     }
 }
+#endif

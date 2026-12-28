@@ -300,6 +300,17 @@ public enum HotReloadSyncLimits {
         return String(cString: real)
     }
 
+    /// A copy with its source's date, which tells the two apart (`isUpToDate`): on Linux Foundation gives it today's, and a
+    /// Date is too coarse to set the same one again.
+    private static func copy(_ source: URL, to target: URL, fileManager: FileManager) throws {
+        try fileManager.copyItem(at: source, to: target)
+        #if canImport(Glibc)
+        var found = stat()
+        guard stat(source.path, &found) == 0 else { return }
+        _ = utimensat(AT_FDCWD, target.path, [found.st_atim, found.st_mtim], 0)
+        #endif
+    }
+
     /// Every folder and file of `source` that belongs in a copy, symlinks inside it followed, by path from its root.
     /// `packages` gets a node_modules folder as a whole: an extension may load files from it, but no one edits them there.
     private static func walk(_ source: URL, fileManager: FileManager,
@@ -365,7 +376,7 @@ public enum HotReloadSyncLimits {
                 let size = (try fileManager.attributesOfItem(atPath: src.path)[.size] as? NSNumber)?.uint64Value ?? 0
                 totalBytes &+= size
                 if totalBytes > maxTotalBytes { throw Failure.tooLarge(totalBytes) }
-                try fileManager.copyItem(at: src, to: destination.appendingPathComponent(relative))
+                try copy(src, to: destination.appendingPathComponent(relative), fileManager: fileManager)
             }, packages: { relative, src in
                 // One call clones 46,000 files in under a second where copying them one by one takes 13; it needs APFS
                 // and both on one disk.
@@ -373,7 +384,7 @@ public enum HotReloadSyncLimits {
                 #if canImport(Darwin)
                 if clonefile(src.path, target.path, 0) == 0 { return }
                 #endif
-                try fileManager.copyItem(at: src, to: target)
+                try copy(src, to: target, fileManager: fileManager)
             })
         } catch {
             try? fileManager.removeItem(at: destination)

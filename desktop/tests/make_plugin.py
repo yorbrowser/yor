@@ -1,4 +1,5 @@
-"""make_plugin.py <folder>: a live folder plugin of a person's own as a ZIP (tides.zip), and a file that is none (broken.zip)."""
+"""make_plugin.py <folder>: a live folder plugin of a person's own as a ZIP (tides.zip), its next version, which reads one more
+site (tides-2.zip), and a file that is none (broken.zip)."""
 import json
 import pathlib
 import sys
@@ -14,7 +15,9 @@ return {
 };
 """
 icon = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path d="M1 8h14"/></svg>'
-with zipfile.ZipFile(to / "tides.zip", "w", zipfile.ZIP_DEFLATED) as out:
-    for name, text in {"manifest.json": json.dumps(manifest), "main.js": script, "icon.svg": icon}.items():
-        out.writestr(f"tides/{name}", text)
+later = {**manifest, "version": "1.1.0", "sessionOrigins": ["https://tides.test", "https://moon.test"]}
+for zipped, says in {"tides.zip": manifest, "tides-2.zip": later}.items():
+    with zipfile.ZipFile(to / zipped, "w", zipfile.ZIP_DEFLATED) as out:
+        for name, text in {"manifest.json": json.dumps(says), "main.js": script, "icon.svg": icon}.items():
+            out.writestr(f"tides/{name}", text)
 (to / "broken.zip").write_bytes(b"not a plugin at all, whatever it is called")

@@ -65,8 +65,9 @@ replace("""            FileHandle.standardError.write(Data("FAIL: \\(message)\\n
         }
         checks += 1""")
 replace("""            try test()
-            // Each""", """            do { try test() } catch { expect(false, "threw \\(error)") }
-            // Each""")
+            // importTypedHistory""", """            do { try test() } catch { expect(false, "threw \\(error)") }
+            // importTypedHistory""")
+source = source.replace("CFRunLoopRunInMode(.defaultMode, 0.01, true)", "RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.01))")
 source = re.sub(r"\n( +)(return )?print\(\"Store([^\n]*)", r'\n\1print("Store\3\n\1exit(failed.allSatisfy { macAlone[$0.key] == $0.value } ? 0 : 1)', source)
 # The fixtures are beside the original.
 source = source.replace("#filePath", '"/src/Tests/StoreTests.swift"')

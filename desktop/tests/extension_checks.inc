@@ -135,6 +135,15 @@ void Plugins(const std::string& zips) {
   Until([] { return Has(R"("id":"test.tides","name":"Tides","on":true,"own":false)"); }, "it is there");
   Until([] { return !Has("Unsupported plugin ZIP"); }, "with nothing wrong");
   Expect(!Send(R"({"do":"plugins","title":"remove","url":"cra.rss"})"), "those that come with it stay");
+  // The same ZIP again changes nothing; its next version takes its place once asked, and only the site it adds is named.
+  add("tides.zip");
+  Until([] { return Has("Version 1.0.0 of \u201cTides\u201d is already installed."); }, "the installed version is no update");
+  add("tides-2.zip");
+  Until([] { return Has("Update \u201cTides\u201d to 1.1.0?") && Has("\u2022 https://moon.test"); }, "it says what the update may read as well");
+  Expect(!Has("\u2022 https://tides.test"), "not what was accepted before");
+  Expect(Send(R"({"do":"dialog","n":0})"), "updated");
+  add("tides-2.zip");
+  Until([] { return Has("Version 1.1.0 of \u201cTides\u201d is already installed."); }, "the next version is in");
   Expect(Send(R"({"do":"plugins","title":"turn","url":"test.tides","on":false})"), "turned off");
   Until([] { return Has(R"("id":"test.tides","name":"Tides","on":false)"); }, "it is off");
   Expect(Send(R"({"do":"plugins","title":"remove","url":"test.tides"})") && Has("Remove \u201cTides\u201d?") && Send(R"({"do":"dialog","n":0})"), "and removed");

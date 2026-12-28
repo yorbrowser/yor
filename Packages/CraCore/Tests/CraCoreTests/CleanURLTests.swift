@@ -15,11 +15,16 @@ struct CleanURLTests {
     func markdownLinksToTheWholeCopiedAddress(_ value: String) throws {
         let url = "https://example.com/read?n=\(value)&utm_source=mail&id=7#notes"
         let markup = CleanURL.markdown(title: "Read", url: url)
-        let rendered = try AttributedString(markdown: markup)
-        #expect(String(rendered.characters) == "Read")
         let destination = CleanURL.links([url])
         #expect(destination == "https://example.com/read?n=\(value)&id=7#notes")
+        // Foundation reads Markdown on Apple's systems only.
+        #if canImport(Darwin)
+        let rendered = try AttributedString(markdown: markup)
+        #expect(String(rendered.characters) == "Read")
         #expect(rendered.runs.compactMap { $0.link?.absoluteString } == [destination])
+        #else
+        #expect(markup == "[Read](\(destination))" || markup == "[Read](<\(destination)>)")
+        #endif
     }
 
     /// Every app reads paired parentheses as they are, and not every one reads the angle brackets.

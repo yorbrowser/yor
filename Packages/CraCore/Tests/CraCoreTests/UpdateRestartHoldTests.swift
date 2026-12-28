@@ -1,6 +1,8 @@
 import CraCore
 import Foundation
+#if canImport(JavaScriptCore)
 import JavaScriptCore
+#endif
 import Testing
 
 /// What an automatic update's restart waits for beyond the running downloads (#2909).
@@ -21,6 +23,7 @@ struct UpdateRestartHoldTests {
         #expect(UpdateRestartHold.asksPages(heldAt: now.addingTimeInterval(-600), now: now))
     }
 
+    #if canImport(JavaScriptCore)
     /// The question itself, against a page's stand-in: `handler` is what its beforeunload does with the event.
     private func answer(touched: Bool, handler: String) -> String? {
         let js = JSContext()!
@@ -40,4 +43,5 @@ struct UpdateRestartHoldTests {
         #expect(!UpdateRestartHold.wantsToStay(answer(touched: false, handler: "e => e.preventDefault()")), "never touched, as Chrome asks nothing")
         #expect(!UpdateRestartHold.wantsToStay(nil), "a page that doesn't answer")
     }
+    #endif
 }

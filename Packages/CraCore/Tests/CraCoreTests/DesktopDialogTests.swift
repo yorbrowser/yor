@@ -39,6 +39,14 @@ struct DesktopDialogTests {
         #expect(DesktopDialog.renameTab("Mail").input == "Mail" && DesktopDialog.renameTab("Mail").takes(0, input: "", held: false))
     }
 
+    /// PluginsPane.confirmUpdate: the sites it adds are named, and no others.
+    @Test func aPluginsUpdateNamesOnlyTheSitesItAdds() throws {
+        let manifest = try JSONDecoder().decode(LiveFolderPluginManifest.self, from: Data(#"{"id":"test.tides","name":"Tides","version":"1.1.0","apiVersion":1,"entry":"main.js","sessionOrigins":["https://tides.test","https://moon.test"]}"#.utf8))
+        let more = DesktopDialog.updatePlugin(manifest, adds: ["https://moon.test"]), same = DesktopDialog.updatePlugin(manifest, adds: [])
+        #expect(more.title == "Update “Tides” to 1.1.0?" && more.message.contains("• https://moon.test") && !more.message.contains("tides.test"))
+        #expect(same.message == "Its folders and settings stay." && same.look(held: false).buttons.last?.title == "Update Plugin")
+    }
+
     /// AppDelegate.offerGraphicsRelaunch: it comes by itself, so Return relaunches nothing.
     @Test(.bug("https://github.com/crabrowser/cra/issues/2637")) func slowGraphicsOfferARelaunchToAClick() {
         let look = DesktopDialog.graphics.look(held: false)

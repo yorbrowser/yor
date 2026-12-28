@@ -2097,7 +2097,7 @@
 /* SharedExtensions.swift */
 
 /* ShortcutPriority.swift */
-"again to " = "encore une fois pour : ";
+"again to %@" = "encore une fois pour : %@";
 
 /* SidebarModel.swift */
 "24 hours" = "24 heures";
@@ -4350,3 +4350,52 @@
 "Type your password to remove the lock from “%@”." = "Saisissez votre mot de passe pour retirer le verrou de « %@ ».";
 "Your computer can’t ask for your password right now." = "Votre ordinateur ne peut pas demander votre mot de passe pour l’instant.";
 "“%@” stays locked, and its tabs are kept. Try again later, or choose Remove Space Lock on the Mac that locked it: once synced, it opens here too." = "« %@ » reste verrouillé, et ses onglets sont conservés. Réessayez plus tard, ou choisissez Retirer le verrou de l’espace sur le Mac qui l’a verrouillé : une fois synchronisé, il s’ouvrira ici aussi.";
+
+/* LiveFolderPluginInstallPlan.swift, LiveFolderPluginInstaller.swift */
+"Can’t update “%@”" = "Mise à jour de « %@ » impossible";
+"“%@” comes with Cra and can’t be replaced." = "« %@ » est fourni avec Cra et ne peut pas être remplacé.";
+"Version %@ of “%@” is already installed." = "La version %@ de « %@ » est déjà installée.";
+"Version %@ of “%@” is already installed, which is newer. To use version %@ instead, remove the plugin, then add this version." = "La version %@ de « %@ », plus récente, est déjà installée. Pour utiliser la version %@ à la place, retirez le module, puis ajoutez cette version.";
+"Cra can’t tell whether version %@ of “%@” is newer than the installed %@. To use it anyway, remove the plugin, then add this version." = "Cra ne peut pas savoir si la version %@ de « %@ » est plus récente que la version installée, %@. Pour l’utiliser quand même, retirez le module, puis ajoutez cette version.";
+"Version %@ sets up its folders differently, so your current “%@” folders wouldn’t work with it. To use it, delete those folders, remove the plugin, add version %@, and create the folders again." = "La version %@ configure ses dossiers autrement : vos dossiers « %@ » actuels ne fonctionneraient pas avec elle. Pour l’utiliser, supprimez ces dossiers, retirez le module, ajoutez la version %@, puis recréez les dossiers.";
+"Version %@ can’t use one or more current “%@” folders because their setup address is missing or invalid. Fix or delete those folders, then add the plugin again." = "La version %@ ne peut pas utiliser un ou plusieurs de vos dossiers « %@ » : leur adresse de configuration manque ou n’est pas valide. Corrigez ou supprimez ces dossiers, puis ajoutez de nouveau le module.";
+"The update failed (%@), and the old plugin could not be restored (%@). The backup remains at %@." = "La mise à jour a échoué (%@) et l’ancien module n’a pas pu être rétabli (%@). La sauvegarde se trouve toujours ici : %@.";
+"The old plugin could not be restored (%@). The backup remains at %@." = "L’ancien module n’a pas pu être rétabli (%@). La sauvegarde se trouve toujours ici : %@.";
+
+/* SiteMoreMenu.swift */
+"Never Suggest" = "Ne jamais suggérer";
+
+/* resources/live-folder-plugins/github-enterprise */
+"New GitHub Enterprise Live Folder" = "Nouveau dossier dynamique GitHub Enterprise";
+"Add a folder that fills itself with pull requests from your company’s GitHub server." = "Ajoutez un dossier qui se remplit des pull requests du serveur GitHub de votre entreprise.";
+"Add a GitHub Enterprise Live Folder" = "Ajouter un dossier dynamique GitHub Enterprise";
+"Enter the address you open GitHub Enterprise at. The folder signs in with this Space’s Profile." = "Saisissez l’adresse à laquelle vous ouvrez GitHub Enterprise. Le dossier se connecte avec le profil de cet espace.";
+"That isn’t a GitHub Enterprise address" = "Ce n’est pas une adresse GitHub Enterprise";
+"Use the address you open GitHub Enterprise at, like https://github.example.com." = "Utilisez l’adresse à laquelle vous ouvrez GitHub Enterprise, par exemple https://github.example.com.";
+"Not signed in to GitHub Enterprise" = "Non connecté à GitHub Enterprise";
+"GitHub Enterprise rate limit exceeded" = "Limite de requêtes GitHub Enterprise dépassée";
+"Failed to update: unexpected GitHub Enterprise response" = "Échec de la mise à jour : réponse GitHub Enterprise inattendue";
+"Failed to update: GitHub Enterprise can’t be reached" = "Échec de la mise à jour : GitHub Enterprise est injoignable";
+"Sign In to GitHub Enterprise…" = "Se connecter à GitHub Enterprise…";
+"Sign back in to GitHub Enterprise." = "Reconnectez-vous à GitHub Enterprise.";
+"We’re having trouble connecting to GitHub Enterprise; click here to see your Pull Requests." = "Connexion à GitHub Enterprise difficile ; cliquez ici pour voir vos pull requests.";
+"GitHub Enterprise" = "GitHub Enterprise";
+
+/* LiveFolderPluginStore.swift, LiveFolderPluginUpdate.swift, PluginsPane.swift */
+"A plugin update is already in progress. Wait for it to finish, then try again." = "La mise à jour d’un module est déjà en cours. Attendez qu’elle se termine, puis réessayez.";
+"This plugin can no longer be updated. Add the plugin again." = "Ce module ne peut plus être mis à jour. Ajoutez-le de nouveau.";
+"Only installed user plugins can be updated." = "Seuls les modules que vous avez ajoutés peuvent être mis à jour.";
+"The plugin update couldn’t save its folders." = "La mise à jour du module n’a pas pu enregistrer ses dossiers.";
+"The updated plugin couldn’t be loaded." = "Le module mis à jour n’a pas pu être chargé.";
+"The plugin or one of its folders changed after confirmation. Add the plugin again." = "Le module ou l’un de ses dossiers a changé après votre confirmation. Ajoutez de nouveau le module.";
+"The old plugin couldn’t be loaded during recovery." = "L’ancien module n’a pas pu être chargé pendant la récupération.";
+"One or more current plugin folders have a missing or invalid setup address. Fix or delete those folders, then add the plugin again." = "L’adresse de configuration d’un ou de plusieurs dossiers du module manque ou n’est pas valide. Corrigez ou supprimez ces dossiers, puis ajoutez de nouveau le module.";
+"The plugin update can’t access the current folders." = "La mise à jour du module n’a pas accès aux dossiers actuels.";
+"The pending plugin update has invalid recovery information." = "Les informations de récupération de la mise à jour en attente ne sont pas valides.";
+"The plugin update couldn’t restore its folders." = "La mise à jour du module n’a pas pu rétablir ses dossiers.";
+"The update failed (%@), and its recovery information could not be removed (%@). Recovery information remains at %@." = "La mise à jour a échoué (%@) et ses informations de récupération n’ont pas pu être supprimées (%@). Elles se trouvent toujours ici : %@.";
+"The update failed (%@), and the old plugin could not be restored (%@). Recovery information remains at %@." = "La mise à jour a échoué (%@) et l’ancien module n’a pas pu être rétabli (%@). Les informations de récupération se trouvent toujours ici : %@.";
+"Its folders and settings stay." = "Ses dossiers et ses réglages restent.";
+"This version can also load pages from these sites signed in as you, with the profile of the Space its folders are in, and can send what it reads to any of them:\n\n%@\n\nIts folders and settings stay. Only update plugins from people you trust." = "Cette version peut aussi charger des pages de ces sites avec vos sessions, avec le profil de l’espace où se trouvent ses dossiers, et peut envoyer ce qu’elle lit à chacun d’eux :\n\n%@\n\nSes dossiers et ses réglages restent. Ne mettez à jour que des modules de personnes de confiance.";
+"Update “%@” to %@?" = "Mettre à jour « %@ » vers la version %@ ?";
+"Update Plugin" = "Mettre à jour le module";

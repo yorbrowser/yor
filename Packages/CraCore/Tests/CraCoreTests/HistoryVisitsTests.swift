@@ -1,6 +1,8 @@
 import CraCore
 import Foundation
+#if canImport(SQLite3)
 import SQLite3
+#endif
 import Testing
 
 /// ⌘T doesn't suggest an address that only sent the page on, nor one that answered with an error (#2928).
@@ -60,6 +62,7 @@ struct HistoryVisitsTests {
         #expect(entry(url, visits: visits, typed: 1).completesName(isPage: pages.contains) == completes)
     }
 
+    #if canImport(SQLite3)
     /// Another browser's history keeps every address of a redirect as visited, and marks the visit the chain ended on.
     /// The import brings those that sent the page on without visits, as if typed here.
     @Test(.bug("https://github.com/crabrowser/cra/issues/2928"))
@@ -102,4 +105,5 @@ struct HistoryVisitsTests {
         #expect(visits(WholeHistoryImport.engineQuery).keys.sorted()
                 == ["https://expired.example/", "https://mostly.example/", "https://www.youtube.com/watch?v=a"], "and the whole history's")
     }
+    #endif
 }

@@ -64,6 +64,7 @@ struct PictureInPictureFrontTests {
         #expect(!front.inFrontForWindow)
     }
 
+    #if canImport(CoreGraphics)
     /// Stage Manager on, Cra's browser window in the strip beside the app in use (SARRAF on Discord, 1.0.4, 23 Dec 2026): a
     /// press brought Cra forward, and macOS put its browser window on the stage in that app's place. Only WindowManager's
     /// picture of it covers a thumbnail, and going back behind that keeps nothing in the strip. The press leaves Cra behind.
@@ -79,6 +80,7 @@ struct PictureInPictureFrontTests {
         #expect(front.pressed(craActive: false, browserWindowElsewhere: true) == .stayBehind)
         #expect(!front.inFrontForWindow)
     }
+    #endif
 
     /// ⌘⇥ back to Cra in full screen on another Space with its video in Picture in Picture: the browser window comes
     /// forward (macOS took the window on every Space for Cra's and left the desktop on screen). A press on the Picture
