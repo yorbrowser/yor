@@ -28,14 +28,14 @@
 
 <style>
   .nav { display: flex; gap: 2px; }
-  button { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; }
+  button { display: grid; place-items: center; width: 32px; height: 32px; border-radius: round(8 * var(--cornerUnit), 1px); }
   /* [SidebarGlyphButton.refresh] */
   button:not(:active) { color: var(--topInk, var(--secondary)); }
   button:disabled { color: var(--topOff, color-mix(in srgb, var(--secondary) 35%, transparent)); }
   .glyph { position: absolute; display: grid; }
   /* [SidebarHeaderLayout.navButtons] 28 px, touching, 4 from the edge. */
   .narrow { gap: 0; margin-right: -2px; }
-  .narrow button { width: 28px; height: 28px; border-radius: 7px; }
+  .narrow button { width: 28px; height: 28px; border-radius: round(7 * var(--cornerUnit), 1px); }
   .narrow button :global(path) { stroke-width: 1.750; }
   /* In the strip over the page, which is as high as Windows' buttons at its other end. */
   .top { position: absolute; z-index: 1; left: 6px; top: 2px; }

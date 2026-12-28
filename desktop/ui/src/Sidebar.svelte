@@ -313,7 +313,7 @@
           </div>
         {/if}
         <!-- [FavoritesDropStrip] -->
-        {#if space.favorites.length}<div class={["toFavorites", { aimed: drag.over?.row === "strip" }]} role="presentation" ondragover={(e) => { if (canFavorite && !space.favorites.some((f) => f.id === drag.id)) overPlace(e, space.favoritesList, space.favorites.length, "strip"); }}>{#if drag.over?.row === "strip"}<svg aria-hidden="true"><rect x="0.5" y="0.5" rx="9.5" /></svg>{t("Add to Favorites")}{/if}</div>{/if}
+        {#if space.favorites.length}<div class={["toFavorites", { aimed: drag.over?.row === "strip" }]} role="presentation" ondragover={(e) => { if (canFavorite && !space.favorites.some((f) => f.id === drag.id)) overPlace(e, space.favoritesList, space.favorites.length, "strip"); }}>{#if drag.over?.row === "strip"}<svg aria-hidden="true"><rect x="0.5" y="0.5" /></svg>{t("Add to Favorites")}{/if}</div>{/if}
         {#if shell.moveTo}<h1 class="blank" oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(space, shell), e.clientX, e.clientY); }}>
           <span class="name">{space.title}</span><button class="moveTo" onclick={(e) => open(spaceMenu(space, shell), e.clientX, e.clientY)}>{t("Move to…")}</button>
         </h1>{:else if !space.headerHidden}<h1 class={{ pins: pins(space), folded: space.folded, bareName: bareName(space), lit: shell.renaming === space.id || menuOpen && menuOf === space.id, band: drag.over?.row === "name" && takes(space) }}
@@ -331,7 +331,7 @@
           {#if hand.cards}<DropGap list={lists[space.id]} />{/if}
           <DropLine list={lists[space.id]} />
           {#each space.pinned as row, i (row.id)}<TabRow {row} selected={space.selectedTab} pinned list={space.pinnedList} index={i} renaming={shell.renaming} ring={shell.ring ?? shell.switcherRing} {send} {menu} find={findRow} />{/each}
-          {#if pinHere(space)}<div class={["toPin", { aimed: drag.over?.list === space.pinnedList }]} role="presentation" ondragover={(e) => overPlace(e, space.pinnedList, 0, "pin")}><svg aria-hidden="true"><rect x="0.5" y="0.5" rx="9.5" /></svg><SpaceIcon icon={{ emoji: "", symbol: "pin" }} size={11} />{t("Drop to Pin")}</div>{/if}
+          {#if pinHere(space)}<div class={["toPin", { aimed: drag.over?.list === space.pinnedList }]} role="presentation" ondragover={(e) => overPlace(e, space.pinnedList, 0, "pin")}><svg aria-hidden="true"><rect x="0.5" y="0.5" /></svg><SpaceIcon icon={{ emoji: "", symbol: "pin" }} size={11} />{t("Drop to Pin")}</div>{/if}
           <div class="line">
             <Tidy tidy={space.today.length ? space.tidy : undefined} press={() => send({ do: "act", id: space.id, title: "tidy" })} />{#if space.today.length}<button class={{ after: space.tidy, kept: space.tidy === "running" }} aria-label={t("Clear Today")} {@attach tip(() => ({ text: t("Clear Today tabs"), keys: shell.tipKeys?.clearToday }))} onclick={() => send({ do: "act", id: space.id, title: "clearToday" })}>{t("Clear")}</button>{/if}
           </div>
@@ -390,10 +390,10 @@
   header.lowered { height: calc(var(--captionHeight) + 44px); padding: calc(var(--captionHeight) + 4px) 6px 0; }
   header.headless.topped { height: calc(var(--captionHeight) + 4px); padding: 0; }
   .right .toggle :global(svg) { scale: -1 1; }
-  header .toggle, .refreshes { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; transition: background 0.15s; }
+  header .toggle, .refreshes { display: grid; place-items: center; width: 32px; height: 32px; border-radius: round(8 * var(--cornerUnit), 1px); transition: background 0.15s; }
   header .toggle:not(:active), .refreshes { color: var(--topInk, var(--secondary)); }
   header .toggle.small { width: 28px; height: 28px; }
-  header .refreshes { width: 14px; margin-left: -4px; border-radius: 5px; }
+  header .refreshes { width: 14px; margin-left: -4px; border-radius: round(5 * var(--cornerUnit), 1px); }
   .toggle { position: absolute; left: 77px; }
   /* Without the circles the row starts where they did. */
   .caption { padding: 4px 0 0 6px; }
@@ -417,7 +417,7 @@
   section { --lift: 0 1px 1.6px light-dark(rgb(0 0 0 / 0.16), transparent); position: relative; grid-area: 1 / 1; color: var(--ink); display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0 var(--rowInset); }
   .tools { display: grid; margin-bottom: 8px; }
   .favorites { display: grid; gap: var(--tileGap); margin-bottom: 2px; }
-  .toFavorites { position: relative; display: grid; place-items: center; flex: none; height: 6px; border-radius: 10px; overflow: hidden; font-size: 11px; font-weight: 500; white-space: nowrap; color: var(--secondary); transition: height 0.15s ease-out; }
+  .toFavorites { position: relative; display: grid; place-items: center; flex: none; height: 6px; border-radius: round(10 * var(--cornerUnit), 1px); overflow: hidden; font-size: 11px; font-weight: 500; white-space: nowrap; color: var(--secondary); transition: height 0.15s ease-out; }
   .toFavorites.aimed { height: 36px; background: var(--hover); }
   .agent { position: absolute; right: 4px; bottom: 4px; color: light-dark(#1c1c1f, #fff); }
   .favorites button:has(.agent.glow) { animation: agent 2.4s ease-in-out infinite alternate; }
@@ -443,7 +443,7 @@
   .slot { height: var(--tileHeight); }
   .favorites button:active { scale: 0.99; }
   /* [SpaceHeaderView] 36 high, the icon's centre at 18.25, the name at 36, 13 pt semibold; its fill comes at once, with something pinned. */
-  h1 { position: relative; display: flex; align-items: center; flex: none; height: 36px; margin: 0 0 -1px; padding: 0 6.5px 0 36px; border-radius: 12px; font-size: var(--spaceNameSize); font-weight: 600; color: var(--sectionTitle); }
+  h1 { position: relative; display: flex; align-items: center; flex: none; height: 36px; margin: 0 0 -1px; padding: 0 6.5px 0 36px; border-radius: round(12 * var(--cornerUnit), 1px); font-size: var(--spaceNameSize); font-weight: 600; color: var(--sectionTitle); }
   h1.bareName { padding-left: 8px; }
   h1.pins.bareName:is(:hover, .lit, .folded, .band) { padding-left: 36px; }
   h1.pins:is(:hover, .lit) { background: light-dark(var(--hover), rgb(255 255 255 / 0.1)); }
@@ -460,13 +460,13 @@
   h1.blank { padding: 0 15px 0 8px; margin: -5px 0 -2.5px; }
   .moveTo { position: relative; z-index: 0; display: none; font-size: 11px; font-weight: 500; color: var(--tertiary); }
   aside:hover .moveTo, .moveTo:focus-visible { display: block; }
-  .moveTo:active::before { content: ""; position: absolute; z-index: -1; inset: 50% -12.5px auto -11px; height: 27.5px; translate: 0 -50%; border-radius: 8px; background: light-dark(var(--hover), rgb(255 255 255 / 0.1)); }
+  .moveTo:active::before { content: ""; position: absolute; z-index: -1; inset: 50% -12.5px auto -11px; height: 27.5px; translate: 0 -50%; border-radius: round(8 * var(--cornerUnit), 1px); background: light-dark(var(--hover), rgb(255 255 255 / 0.1)); }
   .emoji { position: absolute; left: 18.25px; translate: -50% 0; font-size: 14px; }
   .blank .name { height: auto; }
   .name { flex: 1; min-width: 0; height: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* The whole row is its button, but for the •••. */
   h1:not(.blank) .name::before { content: ""; position: absolute; inset: 0; }
-  .more { position: relative; top: 0.5px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; opacity: 0; color: var(--secondary); }
+  .more { position: relative; top: 0.5px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: round(7 * var(--cornerUnit), 1px); opacity: 0; color: var(--secondary); }
   h1:is(:hover, .lit) .more, .more:focus-visible { opacity: 1; }
   /* [SpaceListView.layoutRows] 3 pt on top and 1 over the first pinned row. It reaches the sidebar's sides, for the open row's shadow. */
   .lock { position: relative; flex: 1; min-height: 0; }
@@ -484,14 +484,14 @@
   nav > :global(*) { flex-shrink: 0; }
   /* [DividerRowView] 18 pt high and 18 in at both ends of the sidebar; Clear fades in while the pointer is over it, the line cut at once
      and whole again once the word has gone. With no tab under it, it takes no room. */
-  .band { position: absolute; inset-inline: calc(var(--rowInset) - 2px); border-radius: 10px; background: var(--hover); pointer-events: none; }
+  .band { position: absolute; inset-inline: calc(var(--rowInset) - 2px); border-radius: round(10 * var(--cornerUnit), 1px); background: var(--hover); pointer-events: none; }
   .line { display: flex; align-items: center; height: 18px; padding: 0 calc(18px - var(--rowInset)); }
   nav.pins .line { margin-top: calc(-1 * var(--rowSpacing)); }
   nav.noToday .line { height: 0; margin-top: 0; overflow: hidden; }
   /* [PinPlaceholderRowView] */
-  .toPin { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; height: var(--rowHeight); margin-bottom: var(--rowSpacing); border-radius: 10px; font-size: 12px; font-weight: 500; color: var(--secondary); }
+  .toPin { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; height: var(--rowHeight); margin-bottom: var(--rowSpacing); border-radius: round(10 * var(--cornerUnit), 1px); font-size: 12px; font-weight: 500; color: var(--secondary); }
   .toPin > svg:first-child, .toFavorites svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-  .toPin rect, .toFavorites rect { width: calc(100% - 1px); height: calc(100% - 1px); fill: none; stroke: var(--tertiary); stroke-dasharray: 4 3; stroke-opacity: 0.3; }
+  .toPin rect, .toFavorites rect { width: calc(100% - 1px); height: calc(100% - 1px); rx: max(0px, round(10 * var(--cornerUnit), 1px) - 0.5px); fill: none; stroke: var(--tertiary); stroke-dasharray: 4 3; stroke-opacity: 0.3; }
   .toPin.aimed { background: var(--hover); }
   .toPin.aimed rect, .toFavorites rect { stroke-opacity: 0.6; }
   .line button { max-width: 0; margin-left: 0; font-size: 10px; font-weight: 700; line-height: 14px; white-space: nowrap; color: var(--clear); opacity: 0; visibility: hidden; transition: opacity 0.15s ease-out, visibility 0s 0.15s, max-width 0s 0.15s, margin 0s 0.15s; }
@@ -513,7 +513,7 @@
   .rest { flex: 1 0 24px; }
   /* [SpaceDockView] 36 pt, 6 pt from the bottom. */
   footer { display: flex; align-items: center; flex: none; height: 36px; margin: 8px 8px 6px; }
-  .side { position: relative; display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; color: var(--secondary); transition: background 0.25s; }
+  .side { position: relative; display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: round(8 * var(--cornerUnit), 1px); color: var(--secondary); transition: background 0.25s; }
   .side.presses:active { color: light-dark(rgb(0 0 0 / 0.92), rgb(255 255 255 / 0.92)); }
   /* [SidebarPlusMark] an × while its menu is open: spring(response 0.2, damping 0.5). */
   .add svg { transition: rotate 0.35s linear(0, 0.205, 0.593, 0.927, 1.115, 1.163, 1.127, 1.063, 1.01, 0.98, 0.973, 0.98, 0.99, 1, 1.003, 1); }

@@ -15,7 +15,7 @@
 {:else}<button class="slot refresh" {@attach tip(() => ({ text: live.help }))} aria-label={live.help} onclick={() => act("refresh")}><Icon name="reload" size={12} line={1.4} /></button>{/if}
 
 <style>
-  .slot { display: grid; place-items: center; flex: none; width: 26px; height: 26px; margin-right: 4px; border-radius: 6px; color: var(--secondary); }
+  .slot { display: grid; place-items: center; flex: none; width: 26px; height: 26px; margin-right: 4px; border-radius: round(6 * var(--cornerUnit), 1px); color: var(--secondary); }
   button:hover { background: var(--hover); }
   .refresh { display: none; }
   :global(.row:hover) > .refresh, .refresh:focus-visible { display: grid; }

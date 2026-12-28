@@ -6,6 +6,7 @@ import { favoriteColumns, favoriteGrid } from "../src/favorites";
 import type { Look, SettingRow, ShellState } from "../src/host";
 import { fill, mainColour, outline, rim, sample } from "../src/tints";
 import fits from "./fit-samples.json";
+import { css } from "./mac";
 import samples from "./tint-samples.json";
 import { inSpace, theWindow } from "./window";
 
@@ -53,6 +54,15 @@ describe("Settings ▸ Design", () => {
     look({ css: { rowHeight: 32, contentInset: 0, contentCornerRadius: 0 }, margin: 0, corner: 0, fills: true });
     expect(win().style.getPropertyValue("--rowHeight")).toBe("32px");
     expect(document.querySelector("main")!.classList.contains("fills")).toBe(true);
+  });
+  it("Corners reaches every shape of the sidebar, not the tabs alone (#2923)", () => {
+    const of = (n: number) => `border-radius: round(${n} * var(--cornerUnit), 1px)`;
+    for (const [file, shape, n] of [["Sidebar", "h1", 12], ["Sidebar", ".more", 7], ["Sidebar", ".moveTo:active::before", 8], ["Sidebar", ".toFavorites", 10], ["Sidebar", ".toPin", 10], ["Sidebar", ".band", 10],
+      ["Sidebar", "header .toggle, .refreshes", 8], ["Sidebar", ".side", 8], ["Navigation", "button", 8], ["Navigation", ".narrow button", 7], ["TabRow", ".sound, .close", 7], ["SplitRow", ".cell", 8], ["SplitRow", ".close", 6],
+      ["Address", ".link, .sites", 8], ["FavoritesCard", ".card", 12], ["SidePin", ".tiled", 10], ["LiveAccessory", ".slot", 6], ["Island", "article", 10], ["Island", ".glyph", 7]] as const) expect(css(`${file}.svelte`, shape), `${file} ${shape}`).toContain(of(n));
+    expect(css("FavoritesCard.svelte", ".line rect")).toContain("rx: max(0px, round(12 * var(--cornerUnit), 1px) - 0.5px)");
+    look({ css: { cornerUnit: 2 } });
+    expect(win().style.getPropertyValue("--cornerUnit")).toBe("2px");
   });
   it("lights the open tab, in the space's own light", () => {
     const lit = (top: string) => ({ top, bottom: "#000", glow: "#0003", blur: 30, drop: 0.5 });

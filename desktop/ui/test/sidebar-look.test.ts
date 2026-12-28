@@ -57,7 +57,7 @@ describe("a tab's row", () => {
     const swift = core("TabRowTrailing"), at = (name: string) => number(swift, name);
     expect(css("TabRow.svelte", ".open")).toContain(`padding: 0 ${at("restingTail")}px 0 var(--rowLeading)`);
     expect(css("TabRow.svelte", ".row:hover > .open, .trails > .open, .row:has(> .close:focus-visible) > .open")).toBe(`padding-right: ${at("nameGap")}px;`);
-    expect(css("TabRow.svelte", ".sound, .close")).toContain(`width: 24px; height: 24px; margin-right: ${at("endInset")}px; border-radius: 7px`);
+    expect(css("TabRow.svelte", ".sound, .close")).toContain(`width: 24px; height: 24px; margin-right: ${at("endInset")}px; border-radius: round(7 * var(--cornerUnit), 1px)`);
   });
   it("keeps its Peek's icon in place under the pointer: its close button, dot and face are before it (#944)", () => {
     const swift = core("TabRowTrailing"), at = (name: string) => number(swift, name), px = (n: number) => `margin-right: ${n}px;`;

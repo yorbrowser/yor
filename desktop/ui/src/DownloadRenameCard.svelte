@@ -45,7 +45,7 @@
   s { top: 46.500px; font-size: 12px; line-height: 15px; color: var(--blue); text-decoration: none; }
   s span { background: linear-gradient(var(--blue), var(--blue)) 0 60% / 100% 1px no-repeat; animation: strike 0.15s 0.5s ease-in-out backwards; }
   @keyframes strike { from { background-size: 0 1px; } }
-  .mark { position: absolute; top: 4px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; color: rgb(128 128 128); }
+  .mark { position: absolute; top: 4px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: round(6 * var(--cornerUnit), 1px); color: rgb(128 128 128); }
   .dark .mark { color: rgb(140 140 140); }
   .mark:hover { background: rgb(128 128 128 / 0.18); }
   i { position: absolute; background: rgb(153 153 153); clip-path: polygon(50% 0, 56% 44%, 100% 50%, 56% 56%, 50% 100%, 44% 56%, 0 50%, 44% 44%); opacity: 0; pointer-events: none; animation: twinkle infinite alternate both; }

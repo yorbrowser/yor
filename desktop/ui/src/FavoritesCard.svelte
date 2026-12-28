@@ -18,7 +18,7 @@
 </script>
 
 <div class={["card", { dark, over, dragging }]} role="presentation" ondragover={drag}>
-  <svg class="line" aria-hidden="true"><rect x="0.5" y="0.5" width={Math.max(0, width - 1)} height={height - 1} rx="11.5" fill="none" stroke="var(--cardInk)" stroke-dasharray={over ? undefined : dashes} /></svg>
+  <svg class="line" aria-hidden="true"><rect x="0.5" y="0.5" width={Math.max(0, width - 1)} height={height - 1} fill="none" stroke="var(--cardInk)" stroke-dasharray={over ? undefined : dashes} /></svg>
   <div class="inside">
     <svg class="badge" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9.500" fill="var(--cardInk)" /><path fill="var(--cardStar)" d="m10 4.200 1.750 3.550 3.920.57-2.840 2.760.67 3.900L10 13.140l-3.500 1.840.67-3.900-2.840-2.760 3.920-.57Z" /></svg>
     <strong>{t("Drag to add Favorites")}</strong>
@@ -28,14 +28,14 @@
 </div>
 
 <style>
-  .card { position: relative; flex: none; height: 93.500px; margin-bottom: 12px; border-radius: 12px; background: rgb(255 255 255 / 0.14); --words: var(--ink); }
+  .card { position: relative; flex: none; height: 93.500px; margin-bottom: 12px; border-radius: round(12 * var(--cornerUnit), 1px); background: rgb(255 255 255 / 0.14); --words: var(--ink); }
   .dark { background: rgb(0 0 0 / 0.135); --words: rgb(255 255 255 / 0.85); }
   .over { background: rgb(255 255 255 / 0.32); }
   .dark.over { background: none; }
   .line { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-  .line rect { stroke-opacity: 0.3; }
+  .line rect { rx: max(0px, round(12 * var(--cornerUnit), 1px) - 0.5px); stroke-opacity: 0.3; }
   /* The space's colour just inside the line, faint at the top. */
-  .dragging::before { content: ""; position: absolute; inset: 1px; padding: 1px; border-radius: 11px; opacity: 0.85; background: linear-gradient(rgb(from var(--cardEdge) r g b / 0.235), var(--cardEdge)); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
+  .dragging::before { content: ""; position: absolute; inset: 1px; padding: 1px; border-radius: max(0px, round(12 * var(--cornerUnit), 1px) - 1px); opacity: 0.85; background: linear-gradient(rgb(from var(--cardEdge) r g b / 0.235), var(--cardEdge)); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
   .inside { position: absolute; inset: 0; color: var(--words); text-align: center; pointer-events: none; }
   .over .inside { opacity: 0.5; }
   .badge { position: absolute; left: calc(50% - 10px); top: 9.750px; }

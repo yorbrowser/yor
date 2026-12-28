@@ -226,7 +226,7 @@
   .peek { --iconSide: 16px; display: grid; place-items: center; flex: none; width: 24px; margin-right: 6px; pointer-events: none; }
   .peeks:not(:hover, .trails) > .open, .peeks.over > .open { padding-right: 11px; }
   .row:hover .dot, .row:hover .agent, .over:hover > .close { display: none; }
-  .sound, .close { display: grid; place-items: center; flex: none; width: 24px; height: 24px; margin-right: 6px; border-radius: 7px; color: var(--rowGlyph); --hoverFade: 0.1s; }
+  .sound, .close { display: grid; place-items: center; flex: none; width: 24px; height: 24px; margin-right: 6px; border-radius: round(7 * var(--cornerUnit), 1px); color: var(--rowGlyph); --hoverFade: 0.1s; }
   .sound { position: absolute; top: calc(50% - 12px); margin: 0; }
   .close { display: none; color: var(--rowClose); }
   .close.wide { width: 26px; height: 26px; margin-right: 4px; }

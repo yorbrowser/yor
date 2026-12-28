@@ -46,7 +46,7 @@
 
 <style>
   .split { display: flex; align-items: stretch; gap: 4px; flex: 1; min-width: 0; height: 100%; padding: 0 4px; }
-  .cell { position: relative; display: flex; align-items: center; flex: 1; min-width: 0; margin: 4px 0; border-radius: 8px; }
+  .cell { position: relative; display: flex; align-items: center; flex: 1; min-width: 0; margin: 4px 0; border-radius: round(8 * var(--cornerUnit), 1px); }
   /* [TabSharing] */
   .shared::after { content: ""; position: absolute; inset: 0; border: 2px solid light-dark(#ffcc00, #ffd60a); border-radius: inherit; pointer-events: none; }
   .open .cell { background: light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.07)); }
@@ -55,7 +55,7 @@
   .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-align: left; text-overflow: ellipsis; }
   /* [UnloadedTabFade] The icon and the title, not the ✕. */
   .faded > .open > :global(*), .named.faded > :global(*) { opacity: 0.5; }
-  .close { display: none; place-items: center; flex: none; width: 24px; height: 24px; margin-right: 2px; border-radius: 6px; color: var(--rowClose); --hoverFade: 0.1s; }
+  .close { display: none; place-items: center; flex: none; width: 24px; height: 24px; margin-right: 2px; border-radius: round(6 * var(--cornerUnit), 1px); color: var(--rowClose); --hoverFade: 0.1s; }
   .close.row { align-self: center; margin: 0 2px 0 1px; }
   .cell:hover .close, .split:hover .close.row, .close:focus-visible { display: grid; }
   .named { display: flex; align-items: center; gap: 11px; flex: 1; min-width: 0; padding-left: 6px; }
