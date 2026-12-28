@@ -256,19 +256,22 @@ extension Shell {
             if !asked { store.recordQuerySelection(query: query, url: url) }
             if let peek = barPeek, peeks[peek] != nil { return loadPeek(url, in: peek) }
             let selected = store.selectedTab, fillsEmpty = selected?.isEmptyTab == true
+            // The home page's New Tab: a new tab, whose address Air Traffic Control may send elsewhere (#3024).
+            let onHomePage = mode == .newTab && onEmptyHomeTab
             if !asked, opensTypedNewTab(url, fillsSelected: mode == .editURL || fillsEmpty) { return }
             // A pinned tab keeps to its host: another host's address opens a Today tab (Arc).
             let leavesPinned = !fillsEmpty && store.selectedTabID.map(store.isPinned) == true
                 && PinnedNavigation.typedURLOpensNewTab(url, from: selected?.tab?.url ?? "")
-            let route = store.settings.space(forTypedURL: url).flatMap { store.space($0) == nil ? nil : $0 }
+            let route = typedRoute(url)
             let group = commandBar.group.flatMap { store.item($0)?.isFolder == true ? $0 : nil }
             let focused = store.focusedSpaceID
             let destination = TypedDestination.of(loadsInSelectedTab: (mode == .editURL || fillsEmpty) && selected != nil && !leavesPinned,
-                                                  route: route, focused: focused, group: group)
+                                                  route: route, focused: focused, group: group, onHomePage: onHomePage)
             if address, !asked { store.recordTyped(url: url, profile: store.profileID(space: destination.space(focused: focused))) }
             // Its route may be a Little Window, which leaves this window's tab as it is (#2320).
-            if mode == .newTab, destination != .selectedTab, !store.isStandalone(window: window), case .littleWindow(let space)? = store.settings.littleWindow(forTypedURL: url) {
-                return shared.openLittle(url, space: space.flatMap { store.space($0) != nil && !store.isIncognito(space: $0) ? $0 : nil }, from: self)
+            if mode == .newTab, destination != .selectedTab || onHomePage, !store.isStandalone(window: window), case .littleWindow(let space)? = store.settings.littleWindow(forTypedURL: url) {
+                shared.openLittle(url, space: openable(space), from: self)
+                return onHomePage ? closeEmptyHomeTab() : ()
             }
             if store.isLocked(space: destination.space(focused: focused)) {
                 return opens(in: destination.space(focused: focused)) { [weak self] in

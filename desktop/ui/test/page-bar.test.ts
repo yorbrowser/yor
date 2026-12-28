@@ -24,6 +24,14 @@ describe("the page's bar", () => {
     for (const [rule, name] of [["draw 0.15s 0.17s", "checkDrawDuration"], ["undraw 0.16s 1.1s", "checkUndrawDuration"]] as const) expect([css("CopyLink.svelte", ".played path").includes(rule), number(mac, name)]).toEqual([true, +/ ([\d.]+)s/.exec(rule)![1]!]);
     expect([number(mac, "checkInStart"), number(mac, "holdUntil"), number(mac, "linkInStart")]).toEqual([0.17, 1.1, 1.25]);
   });
+  it("has Translate's glyph breathe while the page is being translated (#2991)", () => {
+    const right = (busy?: boolean) => ({ bar: { ...pane({}).bar!, right: [{ kind: "translate" as const, enabled: true, onHover: false, busy }] } });
+    shown(right(true));
+    expect([document.querySelector("[data-translate]")!.getAttribute("aria-label"), document.querySelector("[data-translate]")!.classList.contains("busy")]).toEqual(["Translating…", true]);
+    shown(right());
+    expect([document.querySelector("[data-translate]")!.getAttribute("aria-label"), document.querySelector("[data-translate]")!.classList.contains("busy")]).toEqual(["Translation Options", false]);
+    expect(css("PaneBar.svelte", ".busy > :global(*)")).toContain(`breathe ${number(core("PageTranslation"), "pulseDuration")}s`);
+  });
   it("lights the address 24 high, and glows round the pane in use as the Mac's", () => {
     shown();
     expect(css("PaneBar.svelte", ".url::before")).toContain("inset: 2px 0; border-radius: 7px;");

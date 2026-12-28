@@ -34,6 +34,8 @@ struct TranslateState: Encodable {
     /// The page shown, when it has the button.
     var page: UUID?
     var translated: Bool?
+    /// It is being translated: a light crosses the line (#2991).
+    var working: Bool?
     var line: String?
     var narrow: String?
     var popover: Popover?
@@ -276,7 +278,7 @@ extension Shell {
         var state = TranslateState()
         if little == nil, shownPeek == nil, let id = store.selectedTabID, let page = shared.translations[id], let on = translateButton(id) {
             let words = DesktopTranslation.words(page, target: target(of: id))
-            (state.page, state.translated, state.line, state.narrow) = (id, on ? true : nil, words.line, words.narrow)
+            (state.page, state.translated, state.working, state.line, state.narrow) = (id, on ? true : nil, page.isTranslating ? true : nil, words.line, words.narrow)
         }
         state.popover = translatePopover
         state.selection = selectionPopover

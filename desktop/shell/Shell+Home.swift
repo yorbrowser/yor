@@ -360,11 +360,51 @@ extension Shell {
     /// openHomeSite: in the New Tab on screen, else in a new tab.
     private func open(site: FrequentSites.Site, behind: Bool) {
         if behind {
-            let tab = store.createTab(url: site.url, select: false, window: window, fresh: true)
+            let route = typedRoute(site.url).flatMap { store.isLocked(space: $0) ? nil : $0 }
+            let tab = store.createTab(url: site.url, in: route, select: false, window: window, fresh: true)
             return order("load", id: tab.id)
         }
         commandBar.close()
+        // An empty split pane was asked to be filled; the home page's New Tab, or a window without a tab, follows the rules.
+        if store.selectedTabID == nil || onEmptyHomeTab, opensByRule(site.url) { return }
         fill(with: site.url)
+    }
+
+    /// The tab in front is the New Tab made for the home page, still empty: a new tab like any other to Air Traffic Control, not an
+    /// empty pane someone asked to fill (#3024).
+    var onEmptyHomeTab: Bool { home.tab != nil && store.selectedTabID == home.tab && store.selectedTab?.isEmptyTab == true }
+
+    /// It goes when its address opened in a Little Window. One left for another tab closes by itself (settleHome).
+    func closeEmptyHomeTab() {
+        guard onEmptyHomeTab, let id = home.tab else { return }
+        home.tab = nil
+        close(id)
+    }
+
+    /// The space Air Traffic Control sends an address opened from the command bar or the home page to.
+    func typedRoute(_ url: String) -> UUID? {
+        guard !store.isStandalone(window: window) else { return nil }
+        return store.settings.space(forTypedURL: url).flatMap { store.space($0) == nil ? nil : $0 }
+    }
+
+    /// AppDelegate.openableSpace.
+    func openable(_ space: UUID?) -> UUID? { space.flatMap { store.space($0) != nil && !store.isIncognito(space: $0) ? $0 : nil } }
+
+    /// MainWindowController.opensHomeSiteByRule: a Little Window, or another space with the window going along. False without such a rule.
+    private func opensByRule(_ url: String) -> Bool {
+        if !store.isStandalone(window: window), case .littleWindow(let space)? = store.settings.littleWindow(forTypedURL: url) {
+            shared.openLittle(url, space: openable(space), from: self)
+            closeEmptyHomeTab()
+            return true
+        }
+        guard let space = typedRoute(url), space != store.focusedSpaceID else { return false }
+        opens(in: space) { [weak self] in
+            guard let self else { return }
+            if let existing = store.reusableTab(for: url, in: space, fresh: true) { return store.selectTab(existing, in: space) }
+            store.focusSpace(space)
+            store.createTab(url: url, in: space, fresh: true)
+        }
+        return true
     }
 
     private func fill(with url: String) {

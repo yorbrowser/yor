@@ -169,6 +169,8 @@ public struct DesktopPaneBar: Codable, Equatable, Sendable {
         public var onHover = false
         /// Reader's, filled while it is open; Translate's, on a translated page.
         public var on: Bool?
+        /// Translate's, while the page is being translated (#2991).
+        public var busy: Bool?
     }
 
     public var left: [Item]
@@ -185,9 +187,9 @@ public struct DesktopPaneBar: Codable, Equatable, Sendable {
     /// Over a Developer Mode site (DesktopDeveloperBar.swift).
     public var developer: Developer?
 
-    /// `translate`: the page offers it, and whether it is translated.
+    /// `translate`: the page offers it, and whether it is translated; `translating`: it is being.
     public init(empty: Bool, inSplit: Bool, sidebarVisible: Bool, focused: Bool, back: Bool = false, forward: Bool = false, loading: Bool = false,
-                pinned: [String] = [], address: ToolbarAddressText? = nil, colour: String? = nil, reader: ToolbarComposition.ReaderButton = .none, translate: Bool? = nil) {
+                pinned: [String] = [], address: ToolbarAddressText? = nil, colour: String? = nil, reader: ToolbarComposition.ReaderButton = .none, translate: Bool? = nil, translating: Bool = false) {
         func composition(hovered: Bool) -> ToolbarComposition {
             ToolbarComposition(kind: empty ? .emptyPane : .normal, inSplit: inSplit, sidebarVisible: sidebarVisible, focusedPane: focused, hovered: hovered,
                                canGoBack: back, canGoForward: forward, isLoading: loading, pinnedExtensions: pinned, translatable: translate != nil, reader: reader)
@@ -196,7 +198,7 @@ public struct DesktopPaneBar: Codable, Equatable, Sendable {
         let items = { (full: [ToolbarComposition.Item], shown: [ToolbarComposition.Item]) in
             full.map { item in
                 var out = Item(item, onHover: !shown.contains(item))
-                if item == .translate, translate == true { out.on = true }
+                if item == .translate { (out.on, out.busy) = (translate == true ? true : nil, translating ? true : nil) }
                 return out
             }
         }

@@ -1654,7 +1654,7 @@ void Translate() {
   Frames(page, R"({\"1\":\"new\",\"7\":\"new\"})", from);
   Ordered("__craTranslate = {", from, "a frame gets the script");
   Ordered("globalThis.__craTranslate.start(1,'en',false)", from, "and starts");
-  Expect(Has("\"line\":\"Translation Available\""), "not translated yet");
+  Expect(Has("\"line\":\"Translating…\"") && Has("\"working\":true") && !Has("\"translated\":true"), "not translated yet: it says so (#2991)");
   Frames(page, R"({\"1\":\"{\\\"u\\\":[[1,\\\"Guten Tag\\\"],[2,\\\"Ein <b i=\\\\\\\"0\\\\\\\">Haus</b>\\\"]],\\\"more\\\":false,\\\"out\\\":2}\",\"7\":\"{\\\"u\\\":[],\\\"more\\\":false,\\\"out\\\":0}\"})", from);
   Ordered("\"do\":\"translatorOpen\",\"text\":", from, "the translator's page opens");
   Expect(orders.find("translatorSay") == std::string::npos, "and is told nothing before it is there");
@@ -1664,7 +1664,7 @@ void Translate() {
   Expect(say.find("Guten Tag") != std::string::npos && say.find("de-en") != std::string::npos && say.find("model.deen.bin.zst") != std::string::npos, "with the models to use");
   Translator(R"({\"n\":1,\"from\":0,\"texts\":[\"Good day\"],\"done\":false})");
   Ordered("__craTranslate?.put(1,[[1,\\\"Good day\\\"]])", from, "the first is in the page at once");
-  Expect(Has("\"line\":\"Translated\"") && Has("\"text\":\"Translated to English\"") && Has("\"translated\":true"), "which reads translated");
+  Expect(Has("\"line\":\"Translated\"") && Has("\"text\":\"Translated to English\"") && Has("\"translated\":true") && !Has("\"working\":true"), "which reads translated");
   Ordered("\"do\":\"translateMenu\",\"id\":\"" + page + "\",\"text\":\"Use Original\"", from, "its menu has the way back (#2895)");
   Translator(R"({\"n\":1,\"from\":1,\"texts\":[\"A <b i=\\\"0\\\">house</b>\"],\"done\":true})");
   Ordered("__craTranslate?.put(1,[[2,", from, "then the second");
@@ -1865,6 +1865,36 @@ void HomePage() {
   }
   Expect(newTab() && home("site", ",\"url\":\"github.com\",\"on\":true") && Has("\"home\":{") && Send("{\"do\":\"barEscape\"}"), "or opens behind it");
   while (!shown().empty()) Expect(Send("{\"do\":\"closeTab\",\"id\":\"" + shown() + "\"}"), "closed");
+  // Its New Tab is a new tab like any other to Air Traffic Control (#3024).
+  const std::string here = Space(), own = window;
+  const auto goes = [&](const std::string& space) { return Send("{\"do\":\"focusSpace\",\"id\":\"" + space + "\"}") && Space() == space; };
+  Expect(Send(R"({"do":"createSpace","title":"Shells","emoji":"🐚"})") && Space() != here, "another space");
+  const std::string shells = Space();
+  const std::string routes = R"({"do":"openSettings","title":"behavior"})", asks = R"({"do":"setSetting","title":"routes","url":""})", done = R"({"do":"routes","title":"close"})";
+  Expect(goes(here) && Send(routes) && Send(asks) && Send(R"({"do":"routes","title":"add"})"), "a rule");
+  const std::string rule = [] {
+    const size_t list = state.find("\"routes\":[{"), blank = state.find("\"text\":\"\"", list);
+    return state.substr(state.rfind("\"id\":\"", blank) + 6, 36);
+  }();
+  const auto ruled = [&](const std::string& what, const std::string& to) { return Send("{\"do\":\"routes\",\"id\":\"" + rule + "\",\"title\":\"" + what + "\",\"url\":\"" + to + "\"}"); };
+  Expect(ruled("text", "ruled.test") && ruled("match", "host") && ruled("opens", shells) && Send(done) && Send(R"({"do":"closeSettings"})"), "one site is for that space");
+  Expect(newTab() && act("addWebsite") && dialog("Ruled", "ruled.test/card") && Has("\"host\":\"ruled.test\""), "its card");
+  Expect(home("site", ",\"url\":\"ruled.test\"") && Space() == shells && Has("https://ruled.test/card") && !Has(mark), "opens there, and the New Tab left empty closes");
+  Expect(goes(here) && newTab() && Send(R"({"do":"barQuery","title":"ruled.test/typed"})") && Send(R"({"do":"barReturn"})") && Space() == shells && Has("https://ruled.test/typed") && !Has(mark), "and so does its address, typed");
+  Expect(goes(here) && newTab() && Send(R"({"do":"barQuery","title":"free.test/typed"})") && Send(R"({"do":"barReturn"})") && Space() == here && Has("https://free.test/typed") && !Has(mark), "one without a rule fills the New Tab");
+  Expect(Send(routes) && Send(asks) && ruled("opens", "little") && Send(done) && Send(R"({"do":"closeSettings"})"), "the rule asks for a Little Window");
+  for (const bool typed : {false, true}) {
+    Expect(newTab() && (typed ? Send(R"({"do":"barQuery","title":"ruled.test/little"})") && Send(R"({"do":"barReturn"})") : home("site", ",\"url\":\"ruled.test\"")), "its page");
+    Settle();
+    Expect(!Has(mark) && Space() == here, "leaves no New Tab behind");
+    Expect(NewWindow(false) == 1 && Has("\"little\":{") && Has(typed ? "https://ruled.test/little" : "https://ruled.test/card"), "it is in one");
+    cra_shell_window_closed(window.c_str());
+    Turn(own);
+  }
+  Expect(Send(routes) && Send(asks) && Send("{\"do\":\"routes\",\"id\":\"" + rule + "\",\"title\":\"remove\"}") && Send(done) && Send(R"({"do":"closeSettings"})"), "the rule goes");
+  Expect(newTab() && home("removeSite", ",\"url\":\"ruled.test\"") && Send("{\"do\":\"barEscape\"}"), "and the card");
+  for (size_t at; (at = state.find("\"url\":\"https://free.test/typed\"")) != std::string::npos;) Expect(Send("{\"do\":\"closeTab\",\"id\":\"" + state.substr(state.rfind("\"id\":\"", at) + 6, 36) + "\"}"), "closed");
+  Expect(goes(shells) && Send(R"({"do":"perform","title":"deleteSpace"})") && Send(R"({"do":"dialog","n":0})") && !Has("ruled.test") && goes(here), "and the space, once asked");
   Expect(Send("{\"do\":\"openSettings\",\"title\":\"general\"}") && Send("{\"do\":\"setSetting\",\"title\":\"newTabOpens\",\"url\":\"commandBar\"}") && Send("{\"do\":\"closeSettings\"}") && !Has("\"home\":{"), "the bar again");
 }
 

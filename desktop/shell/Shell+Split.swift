@@ -176,7 +176,8 @@ extension Shell {
                               loading: nav.loading, pinned: pinned,
                               address: easel ? .init(host: host) : ToolbarAddressText.make(url: url, host: host, showsFullURL: store.settings.toolbarShowsFullURL),
                               colour: easel ? EaselTones(dark: shownDark).barColor : ToolbarColor.hex(reported: nav.colour, remembered: item.tab?.themeColor),
-                              reader: shared.reader.button(item.id).shown(store.settings.showReaderButton), translate: easel ? nil : translateButton(item.id))
+                              reader: shared.reader.button(item.id).shown(store.settings.showReaderButton), translate: easel ? nil : translateButton(item.id),
+                              translating: shared.translations[item.id]?.isTranslating == true)
     }
 
     /// PaneToolbarView.addressMenu.

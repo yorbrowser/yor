@@ -1,6 +1,7 @@
 import { flushSync } from "svelte";
 import { describe, expect, it } from "vitest";
 import type { ShellState, TranslatePopover, TranslationSettings } from "../src/host";
+import { core, css, number } from "./mac";
 import { theWindow } from "./window";
 
 const options: TranslatePopover["options"] = [
@@ -27,6 +28,15 @@ describe("Page translation", () => {
     expect(document.querySelector("[data-address] .line")!.textContent).toBe("Translate");
     tell({ ...w.now, translate: undefined });
     expect(document.querySelector("[data-address] .line")).toBeNull();
+  });
+
+  it("has a light cross the word while the page is being translated (#2991)", () => {
+    const tell = w.retell(offered({ line: "Translating…", narrow: "Translating…", working: true }));
+    const line = () => document.querySelector("[data-address] .line")!;
+    expect([line().textContent, line().classList.contains("working")]).toEqual(["Translating…", true]);
+    tell({ ...w.now, translate: { page: page(), line: "Translated", narrow: "Translated", translated: true } });
+    expect(line().classList.contains("working")).toBe(false);
+    expect(css("Address.svelte", ".working")).toContain(`animation: shine ${number(core("PageTranslation"), "shineDuration")}s`);
   });
 
   it("asks in the popover, whose Options has the languages", () => {

@@ -164,6 +164,8 @@ public enum DesktopTranslation {
 
         public var shows: String? { if case .translated(let to) = phase { to } else { nil } }
         public var isOriginal: Bool { phase == .original }
+        /// Yor is at it (#2991).
+        public var isTranslating: Bool { if case .translating = phase { true } else { false } }
     }
 
     public enum Offer: Equatable, Sendable {
@@ -197,7 +199,8 @@ public enum DesktopTranslation {
     /// The Mac's words for it, its languages named in Yor's language.
     public static func words(_ page: Page, target: String) -> (prompt: String, button: String, line: String, narrow: String) {
         if page.shows != nil { return (L10n.tr("Translated from \(name(page.source))."), L10n.tr("Use Original"), L10n.tr("Translated"), L10n.tr("Translated")) }
-        return (L10n.tr("Translate this page to \(name(target))?"), L10n.tr("Translate"), L10n.tr("Translation Available"), L10n.tr("Translate"))
+        let line = page.isTranslating ? L10n.tr("Translating…") : nil
+        return (L10n.tr("Translate this page to \(name(target))?"), L10n.tr("Translate"), line ?? L10n.tr("Translation Available"), line ?? L10n.tr("Translate"))
     }
     public static func translated(to language: String) -> String { L10n.tr("Translated to \(name(language))") }
     /// Arc's error toast.

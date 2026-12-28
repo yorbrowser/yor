@@ -48,7 +48,7 @@
   const glyphs: Partial<Record<BarItem["kind"], IconName>> = { translate: "translate", reader: "reader", none: "more" };
   const drawn: Partial<Record<BarItem["kind"], BarGlyphName>> = { back: "back", forward: "forward", extension: "sites", toggleSidebar: "sidebar", sites: "sites", addSplit: "split", options: "split", close: "close" };
   const commands: Partial<Record<BarItem["kind"], string>> = { back: "goBack", forward: "goForward", reload: "reload", toggleSidebar: "toggleSidebar", addSplit: "addSplitView", close: "closeSplitPane" };
-  const name = (i: BarItem) => (i.kind === "reload" ? (stops ? t("Stop") : t("Reload")) : i.kind === "reader" ? (i.on ? t("Hide Reader") : t("Show Reader")) : i.kind === "extension" ? icons[i.id!]?.name ?? t("Extension") : names[i.kind as keyof typeof names]);
+  const name = (i: BarItem) => (i.kind === "reload" ? (stops ? t("Stop") : t("Reload")) : i.kind === "reader" ? (i.on ? t("Hide Reader") : t("Show Reader")) : i.kind === "extension" ? icons[i.id!]?.name ?? t("Extension") : i.busy ? t("Translating…") : names[i.kind as keyof typeof names]);
   /** The Mac's words, with the shortcut. */
   const says = (i: BarItem) => {
     const text = i.kind === "reload" && !stops ? t("Refresh") : i.kind === "sites" ? t("Extensions") : name(i), key = keys?.[commands[i.kind] ?? ""];
@@ -125,7 +125,7 @@
   <div class="group right" data-pins style:right={room ? `${room + past}px` : undefined}>
     <Popups id={pane.id} {open} />
     {#each right as item (item.kind + (item.id ?? ""))}
-      <button class={[item.kind]} data-control data-pin={item.kind === "extension" ? item.id : undefined} {@attach item.kind === "extension" ? moved : undefined} data-bar-sites={(item.kind === "sites" && pane.focused) || undefined} data-translate={item.kind === "translate" ? pane.id : undefined} aria-label={name(item)} title={says(item)} onclick={(e) => press(item, e)} oncontextmenu={(e) => its(item, e)}>
+      <button class={[item.kind, { busy: item.busy }]} data-control data-pin={item.kind === "extension" ? item.id : undefined} {@attach item.kind === "extension" ? moved : undefined} data-bar-sites={(item.kind === "sites" && pane.focused) || undefined} data-translate={item.kind === "translate" ? pane.id : undefined} aria-label={name(item)} title={says(item)} onclick={(e) => press(item, e)} oncontextmenu={(e) => its(item, e)}>
         {#if item.kind === "extension" && icons[item.id!]?.icon}<ExtensionIcon id={item.id!} icon={icons[item.id!]!.icon!} />
         {:else if drawn[item.kind]}<BarGlyph name={drawn[item.kind]!} />
         {:else}<Icon name={glyphs[item.kind]!} size={item.kind === "translate" ? 18 : 17} line={1.3} filled={item.on} />{/if}
@@ -165,4 +165,8 @@
   .url span { display: block; overflow: hidden; text-overflow: ellipsis; }
   b { font-weight: inherit; color: var(--barInk); }
   .placeholder { position: absolute; top: 2px; translate: -50% 0; height: 28px; font-size: 13px; font-weight: 500; color: var(--placeholder); white-space: nowrap; }
+  /* [TranslateURLLine.pulseDuration] The page is being translated: its glyph breathes until it is (#2991). */
+  .busy > :global(*) { animation: breathe 0.7s ease-in-out infinite alternate; }
+  @keyframes breathe { to { opacity: 0.35; } }
+  @media (prefers-reduced-motion: reduce) { .busy > :global(*) { animation: none; } }
 </style>

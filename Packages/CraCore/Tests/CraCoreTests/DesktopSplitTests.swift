@@ -148,6 +148,9 @@ import Testing
         #expect(alone.left.map(\.kind) == ["toggleSidebar", "back", "forward", "reload"])
         #expect(alone.right.map(\.kind) == ["sites", "addSplit"])
 
+        let translates = [(nil, false), (false, false), (false, true), (true, false)].map { DesktopPaneBar(empty: false, inSplit: false, sidebarVisible: true, focused: true, address: address, translate: $0.0, translating: $0.1).right.first { $0.kind == "translate" } }
+        #expect(translates.map { $0?.on } == [nil, nil, nil, true] && translates.map { $0?.busy } == [nil, nil, true, nil] && translates[0] == nil && translates[1] != nil)
+
         let empty = DesktopPaneBar(empty: true, inSplit: true, sidebarVisible: true, focused: true)
         #expect(empty.left.map(\.kind) == ["back", "forward"] && empty.right.map(\.kind) == ["close"] && empty.fill == nil)
     }

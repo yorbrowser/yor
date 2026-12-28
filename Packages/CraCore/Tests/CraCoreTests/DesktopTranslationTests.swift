@@ -73,6 +73,11 @@ struct DesktopTranslationTests {
         var page = DesktopTranslation.Page(url: "https://a.example", language: "de")
         var words = DesktopTranslation.words(page, target: "fr")
         #expect(words.prompt == "Translate this page to French?" && words.button == "Translate" && words.line == "Translation Available" && words.narrow == "Translate")
+        #expect(!page.isTranslating)
+        // #2991, not in Arc.
+        page.phase = .translating(to: "fr")
+        words = DesktopTranslation.words(page, target: "fr")
+        #expect(page.isTranslating && words.line == "Translating…" && words.narrow == "Translating…")
         page.phase = .translated(to: "fr")
         words = DesktopTranslation.words(page, target: "fr")
         #expect(words.prompt == "Translated from German." && words.button == "Use Original" && words.line == "Translated")

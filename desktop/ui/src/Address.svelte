@@ -51,7 +51,7 @@
     <!-- [SidebarAddressField.lockSymbol]: http, off this computer. -->
     <svg class="lock" width="12" height="12" viewBox="0 0 12 12" fill="currentColor" role="img" aria-label={t("Not Secure")}><path d="M3.700 5V3.500a2.300 2.300 0 0 1 4.400-.9" fill="none" stroke="currentColor" stroke-width="1.400" /><path d="M2.900 5h5L2 11.200a1 1 0 0 1-.1-.4V6a1 1 0 0 1 1-1ZM9.700 5.700 4.200 11.500h4.900a1 1 0 0 0 1-1V6.400a1 1 0 0 0-.4-.7Z" /><path d="M10.800 1.300 1.200 11.300" fill="none" stroke="currentColor" stroke-width="1.200" stroke-linecap="round" /></svg>{/if}<span bind:this={words}>{#if translate}<i>{shownAddress(tab!.url!)}</i>
     <!-- [TranslateURLLine] -->
-    <span class="line" role="button" tabindex="-1" onkeydown={() => {}} onclick={(e) => { e.stopPropagation(); send({ do: "translate", title: "open", id: tab!.id, on: true }); }}>{shell.sidebarWidth < 212 ? translate.narrow : translate.line}</span>
+    <span class={["line", { working: translate.working }]} role="button" tabindex="-1" onkeydown={() => {}} onclick={(e) => { e.stopPropagation(); send({ do: "translate", title: "open", id: tab!.id, on: true }); }}>{shell.sidebarWidth < 212 ? translate.narrow : translate.line}</span>
   {:else}{tab?.url && !shell.ring ? shownAddress(tab.url) : t("Search...")}{/if}</span>
   {#if tab?.url && !shell.ring}
     <Popups id={shell.peek?.id ?? tab.id} {open} />
@@ -80,6 +80,10 @@
   .translate i, .line { display: block; font-style: normal; line-height: 16px; }
   .translate i { margin-top: 1.5px; color: var(--secondary); }
   .line { width: fit-content; max-width: 100%; font-size: 12px; color: color-mix(in srgb, var(--ink, currentColor) 80%, transparent); }
+  /* [TranslateURLLine.shineDuration] While the page is being translated a soft light crosses the word, at 45 % of its ink elsewhere (#2991). */
+  .working { mask: linear-gradient(90deg, rgb(0 0 0 / 0.45) 40%, #000 50%, rgb(0 0 0 / 0.45) 60%) 90% 0 / 300% 100% no-repeat; animation: shine 1.4s ease-in-out infinite; }
+  @keyframes shine { to { mask-position: 10% 0; } }
+  @media (prefers-reduced-motion: reduce) { .working { mask: none; animation: none; } }
   .line:hover { text-decoration: underline; text-underline-offset: 1px; }
   /* They fade both ways, the address under them until they have gone. */
   .link, .sites { display: none; opacity: 0; transition: opacity 0.15s, display 0.15s allow-discrete; place-items: center; width: 28px; height: 28px; border-radius: round(8 * var(--cornerUnit), 1px); color: var(--secondary); }

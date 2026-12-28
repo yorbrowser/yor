@@ -235,7 +235,7 @@ export interface ExtensionsState { sections: { title: string; rows: ExtensionRow
 export interface PluginsState { rows: { id: string; name: string; version: string; own: boolean; on: boolean }[]; adds: boolean; busy?: boolean; problems: string[] }
 /** Shell+Watch.swift. */
 /** Page translation (Shell+Translate.swift): the shown page's button and line, its popover, and a selection's. */
-export interface TranslateState { page?: string; translated?: boolean; line?: string; narrow?: string; popover?: TranslatePopover; selection?: TranslatedSelection }
+export interface TranslateState { page?: string; translated?: boolean; /** It is being translated. */ working?: boolean; line?: string; narrow?: string; popover?: TranslatePopover; selection?: TranslatedSelection }
 export interface TranslatePopover { page: string; /** Under the sidebar's address. */ field?: boolean; prompt: string; detail?: string; button: string; options: PaneMenuRow[][]; /** Before a download, or while it goes on. */ asks?: boolean; progress?: number }
 export interface TranslatedSelection { page: string; x: number; y: number; side: "below" | "above" | "right" | "left"; text?: string; note?: string; asks?: string; progress?: number }
 export interface TranslationRow { id: string; title: string; detail?: string }
@@ -461,7 +461,7 @@ export interface HomeState {
   alone?: boolean;
 }
 export interface Place { x: number; y: number; width: number; height: number }
-export interface BarItem { kind: "back" | "forward" | "reload" | "extension" | "toggleSidebar" | "sites" | "translate" | "reader" | "addSplit" | "options" | "close" | "none" | "copyURL" | "divider" | "capturePortrait" | "capturePage" | "jsConsole" | "networkPanel" | "inspectElement" | "extensions"; enabled: boolean; id?: string; onHover: boolean; /** Reader is open; the page is translated. */ on?: boolean }
+export interface BarItem { kind: "back" | "forward" | "reload" | "extension" | "toggleSidebar" | "sites" | "translate" | "reader" | "addSplit" | "options" | "close" | "none" | "copyURL" | "divider" | "capturePortrait" | "capturePage" | "jsConsole" | "networkPanel" | "inspectElement" | "extensions"; enabled: boolean; id?: string; onHover: boolean; /** Reader is open; the page is translated. */ on?: boolean; /** It is being translated. */ busy?: boolean }
 export interface PaneBarState { left: BarItem[]; right: BarItem[]; lead: string; host: string; path: string; loading: boolean; fill?: string; ink?: string; dim?: string; hover?: string; /** Under the address. */ addressHover?: string; rule?: string; /** Arc's, over a Developer Mode site; `typed`: what it reads was typed there and left. */ developer?: { address: string; typed?: boolean; glyph: "lock" | "info" | "insecure"; divider: string; selection: string } }
 export interface PaneMenuRow { action: string; title: string; /** Its picture. */ layout?: SplitPicture; keys?: string; on?: boolean; under?: PaneMenuRow[] }
 export interface PaneState { id: string; title: string; /** Its whole address, for its tip. */ url?: string; frame: Place; focused: boolean; empty: boolean; easel?: boolean; /** Its whole address, when a click edits it in place. */ edit?: string; /** Its address's own menu. */ addressMenu?: PaneMenuRow[][]; bar?: PaneBarState; /** Its bar hides until it is needed (`floatBar`), and the page has its room. */ floats?: boolean; /** Dragged by its bar: its place is the room. */ lifted?: boolean; options: PaneMenuRow[][] }
