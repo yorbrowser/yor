@@ -587,6 +587,7 @@
 "Warn before quitting" = "Avertir avant de quitter";
 "Ctrl+Q asks “Quit Cra?” first." = "Ctrl+Q demande d’abord « Quitter Cra ? ».";
 "Enable Picture in Picture when you leave a video tab" = "Activer l’image dans l’image en quittant un onglet vidéo";
+"Also when you minimize the window" = "Aussi quand vous réduisez la fenêtre";
 "Also when you switch to another space" = "Aussi quand vous changez d’espace";
 "New tabs at the top" = "Nouveaux onglets en haut";
 "A new tab goes above your other tabs instead of below them." = "Un nouvel onglet se place au-dessus des autres au lieu d’en dessous.";

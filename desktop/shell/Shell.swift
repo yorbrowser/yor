@@ -702,6 +702,8 @@ final class Shell {
     var capturedFile: URL?
     /// The window is out of sight.
     var covered = false
+    /// Out of sight because it is minimized.
+    var minimized = false
     /// How many captures were heard.
     var shutters = 0
     var portrait: DesktopPortrait?
@@ -1121,7 +1123,7 @@ final class Shell {
         case .filePicked: return command.path.flatMap(pickedForEasel) ?? picked(file: command.path)
         case .pictureFound, .pictureInPicture, .pictureLines: return shared.picture(command)
         case .windowCovered:
-            covered = command.on == true
+            (covered, minimized) = (command.on == true, command.on == true && command.n == 1)
             NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: nil)
         case .pageSharing, .shareInstead: return run(sharing: command)
         case .evaluated: return shared.answered(command)

@@ -148,6 +148,7 @@ public enum DesktopSettings {
         "soundEffects": .init(symbol: "speaker.wave.2.fill", colour: .blue), "showLaunchAnimation": .init(symbol: "sparkles", colour: .blue), "swipeBetweenSpaces": .init(symbol: "hand.draw.fill", colour: .blue),
         "shareThemeWithWebsites": .init(symbol: "paintpalette.fill", colour: .purple), "boostsEnabled": .init(symbol: "paintbrush.fill", colour: .purple),
         "autoPictureInPicture": .init(symbol: "play.square", colour: .purple), "autoPictureInPictureOnSpaceSwitch": .init(symbol: "square.stack", colour: .purple),
+        "autoPictureInPictureOnMinimize": .init(symbol: "minus.rectangle", colour: .purple),
     ]
 
     /// `on`: filled.
@@ -268,7 +269,7 @@ public enum DesktopSettings {
                 }
                 // Under Wayland no program places its own window.
                 if id == "pictureInPictureTucksAway", !windowsMove { return nil }
-                if id == "autoPictureInPictureOnSpaceSwitch", !settings.autoPictureInPicture { return nil }
+                if ["autoPictureInPictureOnSpaceSwitch", "autoPictureInPictureOnMinimize"].contains(id), !settings.autoPictureInPicture { return nil }
                 if id == "adBlockingLevel", !settings.blocksAdsAndTrackers { return nil }
                 if id == "nowPlayingStyle", !SettingsGate.playerArtwork.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "nowPlayingArtworkGradient", !SettingsGate.playerGradient.isOpen(SettingsGate.State(settings: settings)) { return nil }
@@ -345,7 +346,7 @@ public enum DesktopSettings {
         case .behavior: [(nil, ["reuseExistingTabs", "tidyTabs", "manualTabHeaders", "sharedFavorites", "favoritesInDraggedOutWindows", "openPinnedTabsInToday", "autoArchiveToast", "followSidebarOrderOnClose", "sidebarCloseDirection", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
                                 "recentTabsInCurrentSpace", "tabSwitcherRingsAcrossSpaces", "fadeUnloadedTabs", "resetPinnedTabsOnLaunch", "loadPinnedTabsOnLaunch", "renamedPinnedTabsShowPage"]),
                          (L10n.tr("Links"), ["routes", "linkHandlers", "installedApps", "appLinks"]),
-                         (L10n.tr("Videos"), ["pictureInPictureTucksAway", "autoPictureInPicture", "autoPictureInPictureOnSpaceSwitch"])]
+                         (L10n.tr("Videos"), ["pictureInPictureTucksAway", "autoPictureInPicture", "autoPictureInPictureOnSpaceSwitch", "autoPictureInPictureOnMinimize"])]
         case .newTabs: [(nil, ["newTabsAtTop", "newFoldersAtTop", "newTabButtonAtTop", "openLinksInForeground", "backgroundTabsBelowCurrent", "groupCommandClickedLinks", "optionShiftClickOpensTabInGroup", "linksStayInPinnedFolders"])]
         case .views: [(L10n.tr("Little Window"), ["littleWindowShortcutEverywhere", "littleWindowOnOptionCommandClick", "openExternalLinksInLittleWindow", "autoHideLittleWindowToolbar", "littleWindowArchiveAfter"]),
                       (L10n.tr("Peek"), ["peekOnShiftClick", "peekLinksToOtherSites", "peekInEveryTab", "peekExpandInSourceTab", "autoHidePeekToolbar", "peekClosesOnBack"]),
@@ -636,6 +637,7 @@ public enum DesktopSettings {
         case "pictureInPictureTucksAway":
             .toggle(L10n.tr("Tuck Picture in Picture away at the screen’s edge"), L10n.tr("Drag it past the left or right edge. Click the strip to bring it back."), \.pictureInPictureTucksAway)
         case "autoPictureInPictureOnSpaceSwitch": .toggle(L10n.tr("Also when you switch to another space"), "", \.autoPictureInPictureOnSpaceSwitch)
+        case "autoPictureInPictureOnMinimize": .toggle(L10n.tr("Also when you minimize the window"), "", \.autoPictureInPictureOnMinimize)
         case "newTabsAtTop": .toggle(L10n.tr("New tabs at the top"), L10n.tr("A new tab goes above your other tabs instead of below them."), \.newTabsAtTop)
         case "newFoldersAtTop": .toggle(L10n.tr("New folders at the top"), L10n.tr("New folders go above your pinned tabs."), \.newFoldersAtTop)
         case "optionShiftClickOpensTabInGroup":

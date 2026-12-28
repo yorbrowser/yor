@@ -2243,6 +2243,13 @@ void Player() {
   orders.clear();
   Expect(Send(R"({"do":"windowCovered","on":true})") && told("\"do\":\"pictureLook\""), "covered, its video is asked for");
   Expect(page("pictureFound", song, ",\"title\":\"none\"") && Send(R"({"do":"windowCovered","on":false})"), "and back");
+  // Minimized, unless that is switched off (#2863): the engine says so with a 1.
+  orders.clear();
+  Expect(Send(R"({"do":"windowCovered","on":true,"n":1})") && told("\"do\":\"pictureLook\"") && page("pictureFound", song, ",\"title\":\"none\"") && Send(R"({"do":"windowCovered","on":false})"), "minimized, as covered");
+  Expect(Send(R"({"do":"openSettings","title":"behavior"})") && Has("Also when you minimize the window") && Send(R"({"do":"setSetting","title":"autoPictureInPictureOnMinimize","url":"off"})") && Send(R"({"do":"closeSettings"})"), "but for its switch");
+  orders.clear();
+  Expect(Send(R"({"do":"windowCovered","on":true,"n":1})") && !told("\"do\":\"pictureLook\"") && Send(R"({"do":"windowCovered","on":false})"), "off, the video plays on in its tab");
+  Expect(Send(R"({"do":"windowCovered","on":true})") && told("\"do\":\"pictureLook\"") && page("pictureFound", song, ",\"title\":\"none\"") && Send(R"({"do":"windowCovered","on":false})"), "covered is as before");
   Expect(page("pageCapturing", song, ",\"on\":true"), "a call");
   orders.clear();
   Expect(Send("{\"do\":\"selectTab\",\"id\":\"" + quiet + "\"}") && told("\"do\":\"callHidden\"") && !told("\"do\":\"pictureLook\""), "left, is asked for its own window");
