@@ -284,10 +284,33 @@ private struct Ground {
                 : DesktopGlass.backdrop(theme, dark: dark, lightMaterial: lightMaterial, macOSDark: systemDark, active: active)
         }
         let tint = translucent && fades ? faded : css(thin)
-        let over = { (active: Bool, limit: Double) in "\(tint), \(DesktopGlass.css(layer(active), limit: limit))" }
+        let over = { (active: Bool, limit: Double) in
+            translucent && overlay != nil && !fades ? thinned(over: layer(active), limit: limit) : "\(tint), \(DesktopGlass.css(layer(active), limit: limit))"
+        }
         // What the colours let through already counts.
         let bare = max(0.01, 1 - (thin.map(\.a).min() ?? 1))
         return DesktopGlass(blurred: over(true, 1), sharp: translucent ? over(true, min(1, DesktopGlass.sharpShare / bare)) : nil, resting: over(false, 1))
+    }
+
+    /// Three colours over the glass as thin as two (SidebarGlass.overlayThinning, #2979). The Mac masks the gradient and the third
+    /// colour together, which one CSS background can't, so the mask is worked out into the layers: the third colour takes the
+    /// veil's grey it covers with it, and the veil under the gradient gives as much way. Where the third colour covers more than
+    /// the veil does, it also makes up for the gradient's own colour under it, as that is by the sidebar.
+    private func thinned(over backdrop: SidebarBackdrop, limit: Double) -> String {
+        guard let third else { return css(thin) }
+        let last = Double(Self.sampleCount - 1), alpha = firstAlpha
+        var top: [SpaceGradient.RGBA] = [], under: [SpaceGradient.RGBA] = []
+        for i in 0..<Self.sampleCount {
+            let t = Double(i) / last, share = SpaceGradient.overlayOpacity(at: t)
+            let veil = DesktopGlass.veil(dim: backdrop.dim, lift: backdrop.liftTop + (backdrop.liftBottom - backdrop.liftTop) * t, limit: limit)
+            let covers = min(share, veil.alpha), beside = thin[i / 2]
+            let mixed = { (third: Double, own: Double) in
+                covers > 0 ? min(1, max(0, (alpha * share * third + (1 - alpha) * covers * veil.grey - alpha * (share - covers) * own) / covers)) : third
+            }
+            top.append(.init(r: mixed(third.r, beside.r), g: mixed(third.g, beside.g), b: mixed(third.b, beside.b), a: covers))
+            under.append(.init(r: veil.grey, g: veil.grey, b: veil.grey, a: veil.alpha >= 1 ? 1 : max(0, 1 - (1 - veil.alpha) / (1 - covers))))
+        }
+        return "linear-gradient(180deg, \(list(top, 1))), linear-gradient(135deg, \(list(thin, SpaceGradient.reach))), linear-gradient(180deg, \(list(under, 1)))"
     }
 
     /// PageTint.glassFade, for one colour from the window's top down.
@@ -296,14 +319,15 @@ private struct Ground {
         return "linear-gradient(180deg, \(c) \(Int(PageTint.opaqueBand))px, \(c.dropLast()) / \((firstAlpha * 1000).rounded() / 1000)) \(Int(end))px)"
     }
 
+    private func list(_ colours: [SpaceGradient.RGBA], _ reach: Double) -> String {
+        colours.enumerated().map { i, c in
+            let place = (Double(i) / Double(colours.count - 1) * reach * 10000).rounded() / 100
+            let alpha = c.a >= 1 ? "" : " / \((c.a * 1000).rounded() / 1000)"
+            return DesktopPalette.css(RGB(c.r, c.g, c.b)).dropLast() + "\(alpha)) \(place)%"
+        }.joined(separator: ", ")
+    }
+
     private func css(_ base: [SpaceGradient.RGBA]) -> String {
-        let list = { (colours: [SpaceGradient.RGBA], reach: Double) in
-            colours.enumerated().map { i, c in
-                let place = (Double(i) / Double(colours.count - 1) * reach * 10000).rounded() / 100
-                let alpha = c.a >= 1 ? "" : " / \((c.a * 1000).rounded() / 1000)"
-                return DesktopPalette.css(RGB(c.r, c.g, c.b)).dropLast() + "\(alpha)) \(place)%"
-            }.joined(separator: ", ")
-        }
         let gradient = "linear-gradient(135deg, \(list(base, SpaceGradient.reach)))"
         return overlay.map { "linear-gradient(180deg, \(list($0, 1))), \(gradient)" } ?? gradient
     }

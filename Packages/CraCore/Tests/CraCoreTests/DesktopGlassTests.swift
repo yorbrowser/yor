@@ -102,4 +102,26 @@ import Testing
         #expect(DesktopPalette(theme: pale, systemDark: false, translucent: true).dark)
         #expect(!DesktopPalette(theme: deep, systemDark: true, translucent: true).dark)
     }
+
+    /// #2979: a third colour covered 90 % of the glass at its bottom. It is as thin there as one with two (SidebarGlass.overlayThinning),
+    /// the colours' shares are the Mac's, and under the moon white titles are read over it on a dark desktop.
+    @Test func aThirdColourLeavesTheGlassAsThinAsTwoDo() throws {
+        let own = "#F25E6B", third = "#F4E8B0", grey = 255 * 0.02
+        for intensity in [0.5, 0.9] {
+            let three = DesktopPalette(theme: theme([own, own, third], intensity, "dark"), systemDark: true, translucent: true)
+            let glass = try #require(three.glass), two = try #require(DesktopPalette(theme: theme([own, own], intensity, "dark"), systemDark: true, translucent: true).glass)
+            for (css, thin) in [(glass.blurred, two.blurred), (try #require(glass.sharp), try #require(two.sharp)), (glass.resting, two.resting)] {
+                for end in [0, 1] {
+                    let shows = { (css: String) in try drawn(css, over: 1)[end][0] - drawn(css, over: 0)[end][0] }
+                    #expect(abs(try shows(css) - shows(thin)) < 2, "\(intensity) \(end)")
+                }
+            }
+            let a = SidebarGlass.alpha(intensity: intensity), b = SpaceGradient.overlayLayerOpacity(at: 1, baseOpacity: a), kept = SidebarGlass.overlayThinning(at: 1, alpha: a)
+            let foot = try drawn(glass.blurred, over: 0)[1]
+            for (drawn, (t, g)) in zip(foot, [(0xF4, 0xF2), (0xE8, 0x5E), (0xB0, 0x6B)] as [(Double, Double)]) {
+                #expect(abs(drawn - (kept * (b * t + (1 - b) * a * g) + (1 - a) * grey)) < 2)
+            }
+            #expect(try contrast(three, on: foot) >= 4.5)
+        }
+    }
 }
