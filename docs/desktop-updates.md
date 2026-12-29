@@ -6,7 +6,7 @@ banner and the words are the Mac's (`SoftwareUpdater`, `UpdaterWindow`, `UpdateB
 
 | Installed by | What an update does |
 |---|---|
-| `Yor-Setup-….exe` | Once Yor has ended, the new setup runs silently over the old version (`/S /WAIT=<process> /OPEN=<0 or 1> /D=<folder>`) |
+| `Yor-Setup-….exe` | Once Yor has ended, the new setup runs silently over the old version (`/S /WAIT=<process> /OPEN=<0 or 1> /D=<folder>`). It ends the agents' `yor-mcp.exe`, which has Yor's library open even with Yor closed. When a program still has Yor's folder, as one opened from Yor may, what is in the folder is replaced instead of the folder |
 | `.AppImage` | The file is replaced, under the name it has |
 | `yor-linux-x64.tar.zst`, unpacked or installed by its `install.sh` | The folder is replaced. Needs `tar` and `zstd` |
 | `.deb`, `.rpm`, `.pkg.tar.zst` | Cra says that a version is out, and downloads nothing by itself. A click downloads the package, another installs it: `pkexec` asks for the person's password, then `cra/install-package.sh` copies the package where only root writes, checks its SHA-256 again and gives it to `apt-get`, `dnf` or `zypper`, or `pacman`. Closed, the question changes nothing. Needs `pkexec`; without it, the next line |

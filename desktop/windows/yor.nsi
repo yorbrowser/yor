@@ -120,8 +120,68 @@ FunctionEnd
   ${EndIf}
 !macroend
 
+; The programs agents started run from Yor's folder and have its library as long as the agent is there. They hold nothing of the
+; person's, and an agent starts its own again.
+!macro EndHelpers
+  nsExec::Exec 'taskkill /F /IM yor-mcp.exe'
+  Pop $1
+  ${If} $1 == 0
+    Sleep 500   ; their files are let go a moment after
+  ${EndIf}
+!macroend
+
 !insertmacro CloseIt ""
 !insertmacro CloseIt "un."
+
+; All of the folder $R1 but its mark goes into $R2, one name after the other. $R3: 1 when something didn't go.
+Function MoveInside
+  StrCpy $R3 0
+  CreateDirectory "$R2"
+  ${Do}
+    ; From the start each time: what was there has gone.
+    FindFirst $R4 $R5 "$R1\*"
+    ${DoWhile} $R5 != ""
+      ${If} $R5 != "."
+      ${AndIf} $R5 != ".."
+      ${AndIf} $R5 != "${MARK}"
+        ${Break}
+      ${EndIf}
+      FindNext $R4 $R5
+    ${Loop}
+    FindClose $R4
+    ${If} $R5 == ""
+      ${Break}
+    ${EndIf}
+    ClearErrors
+    Rename "$R1\$R5" "$R2\$R5"
+    ${If} ${Errors}
+      StrCpy $R3 1
+      ${Break}
+    ${EndIf}
+  ${Loop}
+FunctionEnd
+!macro MoveInside from to
+  StrCpy $R1 "${from}"
+  StrCpy $R2 "${to}"
+  Call MoveInside
+!macroend
+
+; Yor's folder can't be renamed while a program is in it, as one opened from Yor may be for days: what is in it changes places with
+; the new version's instead, all or nothing. $R3: 1 when it didn't. A folder with nothing but its mark is all this can leave if
+; it is cut short, and the next setup goes on from there.
+Function SwapInside
+  !insertmacro MoveInside "$INSTDIR" "$INSTDIR.yor-old"
+  ${If} $R3 == 0
+    !insertmacro MoveInside "$INSTDIR.yor-new" "$INSTDIR"
+    ${If} $R3 == 0
+      Return
+    ${EndIf}
+    !insertmacro MoveInside "$INSTDIR" "$INSTDIR.yor-new"
+  ${EndIf}
+  !insertmacro MoveInside "$INSTDIR.yor-old" "$INSTDIR"
+  RMDir "$INSTDIR.yor-old"
+  StrCpy $R3 1
+FunctionEnd
 
 ; Asks until Yor, or the Cra it takes the place of, is closed. It closes neither without the person's word: a page may hold something
 ; not sent yet.
@@ -131,6 +191,10 @@ Function ${un}AskToClose
     StrCpy $0 0
     !insertmacro InUse "$INSTDIR\${YOR_EXE}"
     !insertmacro InUse "$INSTDIR\chrome.dll"
+    ; Yor is closed: only the programs agents started may have its library still, and nobody closes those by hand.
+    ${If} $0 == 0
+      !insertmacro EndHelpers
+    ${EndIf}
     !insertmacro InUse "$INSTDIR\yor\YorShell.dll"
     !if "${un}" == ""
       ${If} $Old != ""
@@ -332,13 +396,10 @@ Section "Yor" Main
   ${EndIf}
   ; Opened again meanwhile?
   Call AskToClose
-  ; The programs agents started hold files here, and start again by themselves.
-  nsExec::Exec 'taskkill /F /IM yor-mcp.exe'
-  Pop $R0
-  ClearErrors
   ; Windows' antivirus reads the new files for a while, and a folder with an open file in it can't be renamed.
   StrCpy $R0 0
   ${Do}
+    !insertmacro EndHelpers   ; one may have started again
     ClearErrors
     ${If} ${FileExists} "$INSTDIR\${MARK}"
       Rename "$INSTDIR" "$INSTDIR.yor-old"
@@ -354,6 +415,14 @@ Section "Yor" Main
       Rename "$INSTDIR.yor-old" "$INSTDIR"
     ${EndIf}
     IntOp $R0 $R0 + 1
+    ${If} $R0 > 3
+    ${AndIf} ${FileExists} "$INSTDIR\${MARK}"
+      Call SwapInside
+      ${If} $R3 == 0
+        RMDir /r "$INSTDIR.yor-new"
+        ${Break}
+      ${EndIf}
+    ${EndIf}
     ${If} $R0 < ${PATIENCE}
       Sleep 1000
       ${Continue}

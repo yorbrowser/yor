@@ -18,6 +18,7 @@ spec.loader.exec_module(registration)
 
 PREFIX = pathlib.Path(os.environ["WINEPREFIX"])
 ONE, TWO, PRESS = sys.argv[1:4]
+HELPER = sys.argv[-1]
 UNINSTALL = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Yor"
 RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
 failed = 0
@@ -165,8 +166,8 @@ def open_ones():
     return {int(p, 16) for p in re.findall(r"([0-9a-f]{8})\s+\d+\s+\S*\s*'yor\.exe'", listed)}
 
 
-def by_itself(setup, closes=True):
-    """How it ended, and whether Yor was opened after."""
+def by_itself(setup, closes=True, beside=()):
+    """How it ended, and whether Yor was opened after. `beside`: the other programs that stay open meanwhile."""
     running = subprocess.Popen(["wine", str(home / "yor.exe"), "/k"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(3)
     [pid] = open_ones()
@@ -184,6 +185,11 @@ def by_itself(setup, closes=True):
         time.sleep(0.5)
     # The Yor it opened stays open.
     subprocess.run(["wine", "taskkill", "/f", "/im", "yor.exe"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for each in beside:
+        if each.poll() is None:
+            each.kill() if each.stdin is None else each.communicate(b"exit\r\n", timeout=20)
+    if beside:
+        subprocess.run(["wine", "taskkill", "/f", "/im", "yor-mcp.exe"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     subprocess.run(["wineserver", "-w"])
     found = waits, ended, opened
     print("   waited, exit code, opened:", *found)
@@ -194,6 +200,36 @@ check("an update of Yor's own waits for it, goes in, and opens it", by_itself(ON
 check("with the desktop's shortcut as it was", desktop.is_file())
 wine(TWO, "/S")
 check("one that can't leaves the old version, and opens it", by_itself(ONE, closes=False) == (True, 3, True) and (home / "locales/new.pak").exists())
+
+# An agent is connected: its yor-mcp.exe has Yor's library, whether Yor is open or not.
+def agent():
+    shutil.copy(HELPER, home / "yor/yor-mcp.exe")
+    helper = subprocess.Popen(["wine", str(home / "yor/yor-mcp.exe")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(2)
+    return helper
+
+
+check("an update of Yor's own goes in while an agent is connected", by_itself(ONE, beside=[agent()]) == (True, 0, True)
+      and (home / "locales/old one.pak").exists() and not (home / "locales/new.pak").exists())
+agent()
+check("and so does the installer run by hand", subprocess.run(["wine", TWO, "/S"], stderr=subprocess.DEVNULL).returncode == 0 and (home / "locales/new.pak").exists())
+subprocess.run(["wineserver", "-w"])
+# A program opened from Yor began in Yor's folder: Windows doesn't let that one be renamed while it runs, but what is in it goes.
+inside = subprocess.Popen(["wine", "cmd", "/k"], cwd=home, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+check("and while a program opened from Yor is still in its folder", by_itself(ONE, beside=[inside]) == (True, 0, True)
+      and (home / "locales/old one.pak").exists() and not (home / "locales/new.pak").exists()
+      and all((home / f).is_file() for f in ("yor.exe", "chrome.dll", "yor/YorShell.dll", "yor/ui/index.html", ".yor-package", "uninstall.exe"))
+      and sorted(p.name for p in home.parent.iterdir() if p.name.startswith("Yor")) == ["Yor"])
+wine(TWO, "/S")
+# One in Yor's folder and one in a folder of it: some of the rest has gone by then, and all of it is back. (Wine renames a folder with an
+# open file in it, Windows doesn't.)
+before = sorted(str(p.relative_to(home)) for p in home.rglob("*"))
+two = [subprocess.Popen(["wine", "cmd", "/k"], cwd=each, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for each in (home, home / "yor")]
+time.sleep(3)
+stopped = by_itself(ONE, beside=two)
+check("a folder that is never let go leaves the old version whole, and opens it", stopped == (True, 2, True)
+      and sorted(str(p.relative_to(home)) for p in home.rglob("*")) == before and sorted(p.name for p in home.parent.iterdir() if p.name.startswith("Yor")) == ["Yor"])
+wine(TWO, "/S")
 check("the version is in its folder", (home / "yor/version").read_text().strip() == "1.0.1")
 
 # Never over something else.

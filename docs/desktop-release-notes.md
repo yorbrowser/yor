@@ -1,4 +1,4 @@
-Yor 1.0.2, for Linux and Windows, on x86-64: a cleaner command bar, video that stays where you want it, and Cra's changes up to December 29.
+Yor 1.0.3, for Linux and Windows, on x86-64: updates that go in on Windows while an agent is connected, and incognito windows with the right extensions.
 
 | System | File | Install |
 |---|---|---|
@@ -13,18 +13,11 @@ From an older version: install it over yours. Your data stays, also when Yor is 
 
 New in this one:
 
-- **The command bar.** Links that only send you on to another page, like the ones in emails, are no longer suggested. Return opens the address it completed. A site can be kept out of the suggestions: Site Control Center ▸ ⋯ ▸ Never Suggest.
-- **New tabs on the Home Page** follow your Air Traffic Control routes, for an address you type and for the cards.
-- **Video.** When you minimize Yor, a video can now stay in its tab instead of popping out: turn off "Also when you minimize the window" in Settings ▸ Tabs & Links ▸ Behavior. The small window shows up at once on Linux. The player's card stays between two songs.
-- **Translation.** The address says "Translating…" while a page is being translated, and the page's menu can bring the original back.
-- **Updates.** An automatic update no longer restarts Yor over a form you haven't sent, or right after a download.
-- **Looks.** Corners reaches every shape in the sidebar. A favorite in Split View can have its own icon. Dialogs can take your space's color, if you turn it on in Settings.
-- **Extensions.** A popup you drag stays where you left it, whether it opened under its button or from a shortcut. The ones of a container rest when it has no page open. A plugin can be updated from its ZIP.
-- **Print preview** has its right size again.
-- **Agents.** The page in front of you no longer shrinks while an agent takes its picture.
-- **Small things.** A double click in an address takes one part of the site's name. History deleted for a time in the past leaves Yor's too.
+- **Updates on Windows.** An update no longer fails with "couldn't be installed" when an agent such as Claude Code is connected to Yor, or when a program you opened from Yor is still running. If it failed for you, 1.0.3 goes in by itself.
+- **Incognito windows** belong to their space's profile, so the extensions you allow in incognito there run (PR #5, @JTCHE).
+- **Title bar delay.** When the title bar hides, you choose how long the pointer rests at the top before it comes out, from 0 to 500 ms: Settings ▸ Design ▸ Pages (PR #6, @JTCHE).
 
-[What 1.0.1 brought](https://github.com/yorbrowser/yor/releases/tag/desktop-v1.0.1).
+[What 1.0.2 brought](https://github.com/yorbrowser/yor/releases/tag/desktop-v1.0.2).
 
 Known gaps: the Windows installer isn't signed, there is no ARM version, there are no AI features, a space can't be locked from Yor yet, and Chromium's own speech recognition is off, as it would fetch its models from Google. Netflix plays on Linux; on Windows, and Disney+ on both, it is untried.
 Tell us what breaks in the issues, or on [Discord](https://discord.gg/dT5fgt6yVk).

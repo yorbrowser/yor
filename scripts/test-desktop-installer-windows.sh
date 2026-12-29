@@ -18,10 +18,10 @@ ALPHA4=c0b9fcd0e
 mkdir "$WORK/alpha4"; git -C "$REPO" archive "$ALPHA4" LICENSE desktop/windows engine/chromium resources/licenses scripts | tar -xC "$WORK/alpha4"
 IMAGE="$IMAGE" "$WORK/alpha4/scripts/made-up-setups-windows.sh" "$WORK/old" 0.1.0-alpha.4 0.1.0-alpha.5
 # What presses the uninstaller's buttons.
-cp "$REPO/desktop/tests/press_uninstaller.nsi" "$REPO/desktop/tests/old_cra.nsi" "$WORK/"
-podman run --rm --network none --userns=keep-id --security-opt label=disable -e HOME=/tmp -v "$WORK":/work cra-nsis:3.11 sh -c "makensis -V2 -WX /work/press_uninstaller.nsi && makensis -V2 -WX /work/old_cra.nsi"
+cp "$REPO/desktop/tests/press_uninstaller.nsi" "$REPO/desktop/tests/old_cra.nsi" "$REPO/desktop/tests/agent_helper.nsi" "$WORK/"
+podman run --rm --network none --userns=keep-id --security-opt label=disable -e HOME=/tmp -v "$WORK":/work cra-nsis:3.11 sh -c "makensis -V2 -WX /work/press_uninstaller.nsi && makensis -V2 -WX /work/old_cra.nsi && makensis -V2 -WX /work/agent_helper.nsi"
 podman run --rm --init --network none --userns=keep-id --security-opt label=disable -v "$REPO":/src:ro -v "$WORK":/work:ro -v "$SHOTS":/shots -e HOME=/tmp/home \
   -e WINEDEBUG="${WINEDEBUG:--all}" -e WINEPREFIX=/tmp/home/wine -e WINEDLLOVERRIDES="mscoree,mshtml=" "$IMAGE" timeout 1500 bash -euo pipefail -c '
   mkdir -p /tmp/home; Xvfb :7 -screen 0 1240x800x24 >/dev/null 2>&1 & export DISPLAY=:7; sleep 1; openbox >/dev/null 2>&1 &
   wineboot -i >/dev/null 2>&1; wineserver -w
-  python3 /src/desktop/tests/installer_test.py /work/out1/yor-setup-x64.exe /work/out2/yor-setup-x64.exe /work/press.exe /work/old/out1/cra-setup-x64.exe /work/links.exe'
+  python3 /src/desktop/tests/installer_test.py /work/out1/yor-setup-x64.exe /work/out2/yor-setup-x64.exe /work/press.exe /work/old/out1/cra-setup-x64.exe /work/links.exe /work/yor-mcp.exe'
