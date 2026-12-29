@@ -12,18 +12,27 @@ extension Shell {
             shared.openLittle(url, space: little?.target.picked, page: page.id, from: self, tab: littlePage?.id)
             return page.id
         }
+        let made = pageTurn.madeIn
+        pageTurn.madeIn = nil
         // A pinned tab's sign-in window peeks (browserManagerPeekPopupHost).
         let peeksPopup = pageTurn.peeksPopup
         pageTurn.peeksPopup = nil
         if select, let opener, opener == peeksPopup, store.item(opener) != nil { return openPeek(url, from: opener) }
         // A link in a Peek leaves it, for a tab below the one the Peek waits on (PeekTrigger.leavesPeek).
         // A page an agent works in out of sight, or beside the person's, opens nothing in front of them (MCPServer.keepsPagesTabBehind).
-        let select = select && opener.map { MCPServer.shared.keepsPagesTabBehind($0, onScreen: agents.visibleTabIDs.contains($0)) } != true
-        let source = opener.map { peeks[$0]?.source ?? $0 }.flatMap { store.item($0) == nil ? nil : $0 }
-        let space = source.flatMap { store.spaceID(ofItem: $0) } ?? store.focusedSpaceID, standalone = isStandalone(space)
-        let routed = routedSpace(url, from: space), profile = source.map { profileFolder(of: $0) } ?? store.profileDirectoryName(space: space)
+        var select = select && opener.map { MCPServer.shared.keepsPagesTabBehind($0, onScreen: agents.visibleTabIDs.contains($0)) } != true
+        var source = opener.map { peeks[$0]?.source ?? $0 }.flatMap { store.item($0) == nil ? nil : $0 }
+        // Another profile's extension opened it: it waits in a space on that profile (openExtensionPage, #1792).
+        let shown = store.focusedSpaceID, waits = !isStandalone(shown) && DesktopPageProfile.waits(
+            made, space: store.profileDirectoryName(space: shown), openTab: store.selectedTabID.flatMap(profileFolder(of:)))
+        if waits {
+            select = false
+            if let from = source, DesktopPageProfile.differs(made, profileFolder(of: from)) { source = nil }
+        }
+        let space = source.flatMap { store.spaceID(ofItem: $0) } ?? (waits ? spaceOn(profile: made) : shown), standalone = isStandalone(space)
+        let routed = waits ? nil : routedSpace(url, from: space), profile = made ?? source.map { profileFolder(of: $0) } ?? store.profileDirectoryName(space: space)
         // The tab that shows its address already keeps its page: the one made here closes (popupTabHost).
-        if !standalone, let existing = store.reusableTab(for: url, in: routed ?? space, referrer: source, window: window) {
+        if !standalone, !waits, let existing = store.reusableTab(for: url, in: routed ?? space, referrer: source, window: window) {
             if select { store.selectTab(existing, in: routed ?? space, window: window) }
             let unwanted = UUID()
             order("unload", id: unwanted)
@@ -36,7 +45,7 @@ extension Shell {
         } ?? (nil, nil)
         let tab = store.createTab(url: url, in: routed ?? space, select: select, parent: slot?.parent, index: slot?.index, window: window, referrer: source).id
         // Made on another profile than its tab's: it goes, and the tab loads the address on its own (#868).
-        let elsewhere = !standalone && (profileFolder(of: tab) ?? "Default") != (profile ?? "Default")
+        let elsewhere = !standalone && DesktopPageProfile.differs(profile, profileFolder(of: tab))
         if elsewhere { order("unload", id: tab) }
         if !select {
             if elsewhere { order("load", id: tab) }

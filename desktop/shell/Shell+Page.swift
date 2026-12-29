@@ -11,6 +11,8 @@ struct PageTurn: Equatable {
     /// Which side's menu the page's history was asked for.
     /// The pinned tab whose pop-up, on its way, goes in a Peek.
     var peeksPopup: UUID?
+    /// The Chromium folder of the page the engine is about to give a tab (pageMadeIn).
+    var madeIn: String?
     var historyAsked: (page: UUID, forward: Bool, newTab: Bool)?
     var histories = 0
     /// Ctrl+F waits for the page's selection.

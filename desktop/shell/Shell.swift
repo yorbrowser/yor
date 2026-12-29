@@ -98,6 +98,8 @@ struct ShellCommand: Decodable {
         case openBar
         /// Ad blocking (Shell+Blocking.swift). From the engine: whether it took the network rules `id`, a page's new document, its
         /// end, and whether the page at `path` may not open `url`. Then `title` done to the block lists.
+        /// The page the engine opens next (cra_shell_open) was made on `profile`, its Chromium folder.
+        case pageMadeIn
         case rulesTaken, videosReady, pageCommitted, pageGone, popupOpens, blockLists
         /// The import window (Shell+Import.swift): `title` done in it. From the engine: how many rows of a history it took, whether
         /// it has the passwords and cookies.
@@ -1075,7 +1077,7 @@ final class Shell {
         }
         if let ran = run(little: command) { return ran }
         if let id = command.id, peeks[id] != nil, let ran = run(peekPage: command, id) { return ran }
-        if ![.pointer, .fetches, .fetched, .hiddenPage, .agentPage, .rulesTaken, .pageCommitted, .pageGone, .popupOpens, .pageChanged, .pageAudible, .evaluated, .pictureFound, .pictureInPicture, .pictureLines, .pageSharing, .windowCovered, .pageNav, .pageCapturing, .paneArea, .download, .downloadRemoved, .downloadStarted, .extensions, .captured, .capture, .activateWindow, .deactivateWindow, .windowFrame, .pageLanguage, .translator].contains(command.do) { tellArchived() }
+        if ![.pointer, .fetches, .fetched, .hiddenPage, .agentPage, .rulesTaken, .pageCommitted, .pageGone, .popupOpens, .pageMadeIn, .pageChanged, .pageAudible, .evaluated, .pictureFound, .pictureInPicture, .pictureLines, .pageSharing, .windowCovered, .pageNav, .pageCapturing, .paneArea, .download, .downloadRemoved, .downloadStarted, .extensions, .captured, .capture, .activateWindow, .deactivateWindow, .windowFrame, .pageLanguage, .translator].contains(command.do) { tellArchived() }
         switch command.do {
         case .openTab:
             guard let url = command.url, !url.isEmpty else { return false }
@@ -1237,6 +1239,7 @@ final class Shell {
             shared.pageWent(id)
             shared.translationGone(id)
             shared.translatedOnce.remove(id)
+        case .pageMadeIn: pageTurn.madeIn = command.profile
         case .popupOpens:
             guard let url = command.url, let opener = command.path else { return false }
             return BlockLists.shared.blocksPopup(url: url, opener: opener)

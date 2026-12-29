@@ -88,8 +88,28 @@ void OpensBesideItsPage() {
   Expect(Setting("behavior", "reuseExistingTabs", "off"), "off again");
 }
 
+// A page an extension of another profile opens by itself (chrome.tabs.create) waits in a space on that profile (#1792, #107).
+void ExtensionsPage() {
+  std::string folder;
+  const std::string far = ProfileSpace("Lagune", folder), home = NewSpace("Wharf"), page = Loaded("Work", "https://work.test/");
+  const auto made = [](const std::string& in) { return Send(R"({"do":"pageMadeIn","profile":")" + in + "\"}"); };
+  orders.clear();
+  Expect(made(folder), "the engine says which profile made the next page");
+  const std::string sale = Opened("https://sale.test/", page, true);
+  Expect(TodayOf(sale) == TodayOf(far) && Space() == home && Selected() == page && !Told("unload", sale) && !Told("load", sale), "it is in the profile's space, behind, with the page it has");
+  Expect(made(folder), "with no page to come from");
+  Expect(TodayOf(Opened("https://sale.test/two", "", true)) == TodayOf(far) && Space() == home && Selected() == page, "the same");
+  Expect(made(folder) && TodayOf(Opened("https://sale.test/three", sale, true)) == TodayOf(far) && Space() == home && Selected() == page, "or from that profile's last page, out of sight");
+  Expect(made("Default"), "one of the space's own profile");
+  const std::string welcome = Opened("https://welcome.test/", "", true);
+  Expect(TodayOf(welcome) == TodayOf(home) && Selected() == welcome, "comes forward");
+  Expect(Do("selectTab", page), "back");
+  const std::string link = Opened("https://work.test/link", page, true);
+  Expect(TodayOf(link) == TodayOf(home) && Selected() == link, "and it was said of one page only");
+}
+
 void Opening(const std::string& only) {
-  const std::pair<const char*, void (*)()> all[] = {{"clears", ClearsLast}, {"routes", RoutesLinks}, {"beside", OpensBesideItsPage}};
+  const std::pair<const char*, void (*)()> all[] = {{"clears", ClearsLast}, {"routes", RoutesLinks}, {"beside", OpensBesideItsPage}, {"extension", ExtensionsPage}};
   for (const auto& [name, check] : all) {
     if (only.empty() || only == name) check();
   }
