@@ -55,4 +55,22 @@ describe("a folder's preview", () => {
     wait(300);
     expect(said()).toEqual(["f", "close", "g"]);
   });
+  it("stays away while a name is typed or the spaces are swiped (#2431)", () => {
+    let tell = show();
+    tell({ ...w.now, renaming: "a name" });
+    over("f"); wait(400);
+    expect(said()).toEqual([]);
+    tell({ ...w.now, renaming: undefined });
+    tell = show();
+    w.fingers({ phase: "began", touch: true });
+    document.querySelector("header")!.dispatchEvent(new WheelEvent("wheel", { deltaX: 40, bubbles: true })); flushSync();
+    over("f"); wait(400);
+    expect(said()).toEqual([]);
+    // One that is there goes as either begins.
+    tell = show();
+    over("f"); wait(400);
+    tell({ ...w.now, folderPreview: { id: "f", title: "f", tabs: [], adds: false, height: 98 } });
+    tell({ ...w.now, renaming: "a name" });
+    expect(said()).toEqual(["f", "close"]);
+  });
 });
