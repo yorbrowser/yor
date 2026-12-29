@@ -68,6 +68,7 @@
   const pick = (id: string) => { close(false); send({ do: "selectTab", id }); };
   const add = () => { const id = preview!.id; close(false); send({ do: "act", id, title: "newTabInGroup" }); };
   function key(event: KeyboardEvent) {
+    if (event.isComposing) return;
     const by = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
     if (!by && event.key !== "Enter" && event.key !== "Escape") return;
     event.preventDefault(); event.stopPropagation();

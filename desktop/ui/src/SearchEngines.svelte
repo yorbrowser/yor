@@ -20,6 +20,7 @@
   const saveSite = (host: string) => send({ do: "engine", title: "site", url: place, keyword: host });
   const stopSite = () => { site = undefined; send({ do: "engine", title: "clear" }); };
   const enter = (run: () => void, leave?: () => void) => (e: KeyboardEvent) => {
+    if (e.isComposing) return;
     if (e.key === "Enter") run();
     else if (e.key === "Escape" && leave) { e.preventDefault(); leave(); }
   };

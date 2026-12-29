@@ -64,6 +64,7 @@
   $effect(() => { if (little.menu) return () => { asked = ""; selected = 0; }; });
   $effect(() => { list?.children[selected]?.scrollIntoView?.({ block: "nearest" }); });
   function step(event: KeyboardEvent, count: number, pick: (n: number) => void) {
+    if (event.isComposing) return;
     const by = { ArrowDown: 1, ArrowUp: -1 }[event.key];
     if (by && count) selected = (selected + by + count) % count;
     else if (event.key === "Enter" && count) pick(selected);

@@ -1,7 +1,10 @@
 // Small ways of the Mac's window: when the list scrolls by itself, what a hover, a rename or a drag changes, and how things come and go.
-import { flushSync } from "svelte";
+import { type Component, flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Row, ShellState } from "../src/host";
+import BoostList from "../src/BoostList.svelte";
+import type { Command, Row, ShellState } from "../src/host";
+import type { MenuItem } from "../src/menus";
+import SearchEngines from "../src/SearchEngines.svelte";
 import peekLook from "../src/peek.json";
 import { css, mac, number } from "./mac";
 import { inSpace, row, theWindow } from "./window";
@@ -324,5 +327,62 @@ describe("the Library, as something chosen in the command bar closes it [closeLi
     };
     expect(gone({ bar })).toEqual([true, false]);
     expect(gone({})).toEqual([true, true]);
+  });
+});
+
+describe("Enter and Escape while a word is being composed", () => {
+  const w = theWindow(), said: Command[] = [];
+  let alone: Record<string, unknown> | undefined;
+  afterEach(() => { if (alone) void unmount(alone); alone = undefined; said.length = 0; });
+  const show = (what: Component<any>, props: object) => { alone = mount(what, { target: document.body, props: { send: (c: Command) => said.push(c), open: (items: MenuItem[]) => items.filter((i) => i !== "line").find((i) => i.title === "Rename")!.pick!(), ...props } }); flushSync(); };
+  /** The keys are the input method's until the word is there [NSTextInputClient]. */
+  const theirs = (field: () => Element | null) => {
+    const on = field()!, before = [w.sent.length, said.length];
+    expect(on).toBeInstanceOf(HTMLInputElement);
+    for (const [key, code] of [["Enter", 13], ["Escape", 27]] as const) expect(w.key(key, code, { isComposing: true }, on).defaultPrevented, key).toBe(false);
+    expect([w.sent.length, said.length, field() === on]).toEqual([...before, true]);
+    return on;
+  };
+  const field = (name: string) => () => document.querySelector(`input[aria-label="${name}"]`);
+
+  it("in a row's name", () => {
+    w.retell((s) => ({ ...inSpace(s, { today: list("a") }), renaming: "a" }));
+    const on = theirs(field("Name"));
+    w.key("Enter", 13, {}, on);
+    expect(w.last("renameItem")).toMatchObject({ id: "a", on: true });
+  });
+  it("in the search of a folder's preview", () => {
+    w.retell((s) => ({ ...inSpace(s, { pinned: [{ ...row("f", "f", { children: list("1") }), expanded: false, count: 1 }] }), folderPreviews: true, folderPreview: { id: "f", title: "f", tabs: [], adds: true, height: 98 } }) as unknown as ShellState);
+    theirs(field("Search f…"));
+  });
+  it("in a theme's colour", () => {
+    w.menu(document.querySelector("h1")!);
+    w.choose("Edit Theme Color…");
+    const on = theirs(field("Hex color"));
+    w.key("Enter", 13, {}, on);
+    expect(w.last("theme")).toMatchObject({ title: "hex" });
+  });
+  it("in a search engine's fields", () => {
+    show(SearchEngines, { engines: { list: [], sites: [], taken: 0 } });
+    const on = field("Address")() as HTMLInputElement;
+    on.value = "https://a.test/?q=%s";
+    w.fire(on, "input");
+    theirs(field("Address"));
+    w.key("Enter", 13, {}, on);
+    expect(said).toEqual([{ do: "engine", title: "add", url: "https://a.test/?q=%s" }]);
+  });
+  it("in a Boost's name", () => {
+    show(BoostList, { boosts: [{ id: "b", name: "Dark", host: "a.test", on: true, builtIn: false, canShare: false }], dark: false });
+    w.fire(document.querySelector(".list .row")!, "contextmenu");
+    const on = theirs(field("Name")) as HTMLInputElement;
+    on.value = "Darker";
+    w.key("Enter", 13, {}, on);
+    expect(said).toHaveLength(1);
+  });
+  it("in the spaces of a Little Window's menu", () => {
+    w.retell((s) => ({ ...s, little: { id: "L", url: "http://a.test/", card: false, host: "a.test", insecure: true, space: "Space", chevron: true, tones: { light: false }, extensions: [], extensionsOpen: false, menu: [row("a", "Studio")] } }) as unknown as ShellState);
+    const on = theirs(field("Search Spaces"));
+    w.key("Enter", 13, {}, on);
+    expect(w.last("little")).toMatchObject({ title: "openIn", url: "a" });
   });
 });

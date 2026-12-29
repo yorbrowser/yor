@@ -35,7 +35,7 @@
         <span class="title">{#if renaming !== row.id}{row.name}{/if}</span><span class="detail">{row.host}</span>
       </button>
       {#if renaming === row.id}<input {@attach focus} aria-label={t("Name")} value={row.name} spellcheck="false" onblur={(e) => rename(row, e.currentTarget.value)}
-        onkeydown={(e) => { e.stopPropagation(); if (e.key === "Enter") rename(row, e.currentTarget.value); else if (e.key === "Escape") renaming = undefined; }} onkeyup={(e) => e.preventDefault()} />{/if}
+        onkeydown={(e) => { e.stopPropagation(); if (e.isComposing) return; if (e.key === "Enter") rename(row, e.currentTarget.value); else if (e.key === "Escape") renaming = undefined; }} onkeyup={(e) => e.preventDefault()} />{/if}
       <button class="switch" role="switch" aria-checked={row.on} aria-label={t("Boost on")} onclick={() => send(boost("toggle", { id: row.id }))}></button>
     </div>
   {/each}
