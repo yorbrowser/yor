@@ -39,6 +39,11 @@ public struct DesktopPermissions: Sendable {
         return true
     }
 
+    /// The page `page` is the tab `tab` from now on (a Peek's or a Little Window's made one): what it asked is still to answer there.
+    public mutating func move(from page: UUID, to tab: UUID) {
+        for at in asks.indices where asks[at].tab == page { asks[at].tab = tab }
+    }
+
     /// The request the window asks now.
     public func asking(shownTab: UUID?) -> Ask? {
         asks.first { !PermissionAsk.waits(tabShown: $0.tab == shownTab, sheetUp: false) }

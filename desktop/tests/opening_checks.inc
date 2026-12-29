@@ -108,8 +108,33 @@ void ExtensionsPage() {
   Expect(TodayOf(link) == TodayOf(home) && Selected() == link, "and it was said of one page only");
 }
 
+// A permission a Peek's or a Little Window's page asks for goes with the page into its tab.
+void PermissionMoves() {
+  NewSpace("Asks");
+  const std::string source = Loaded("Mail", "https://mail.test/");
+  const auto asks = [](const std::string& id, int n) { return Do("permissionAsked", id, ",\"n\":" + std::to_string(n) + ",\"x\":4,\"url\":\"https://call.test/\""); };
+  const auto peeks = [&] {
+    Expect(Do("linkOpens", source, R"(,"url":"https://call.test/","title":"window","n":4,"y":0.1)") && !PeekId().empty(), "a Peek");
+    Expect(Send(R"({"do":"peekFrom","id":")" + PeekId() + R"(","x":0,"y":0,"width":100,"height":200,"screen":[50,50,0]})") && Do("peekFound", PeekId()) && Do("peek", PeekId(), Quoted("title", "landed")), "stands");
+    return PeekId();
+  };
+  Expect(asks(peeks(), 21) && Has("\"permission\":{") && Do("peek", PeekId(), Quoted("title", "expand")) && PeekId().empty() && Has("\"permission\":{"), "expanded, its tab asks");
+  orders.clear();
+  Expect(Send(R"({"do":"permission","n":21,"on":true})") && Ordered("allowPermission") && !Has("\"permission\":{"), "and the answer is the page's");
+  Expect(Do("selectTab", source) && asks(peeks(), 22) && Do("peek", PeekId(), Quoted("title", "split")) && Has("\"split\":{") && Has("\"permission\":{") && Send(R"({"do":"permission","n":22,"on":false})"), "so does a pane");
+
+  const std::string first = window;
+  Expect(Send(R"({"do":"openLinkInLittle","url":"https://call.test/little"})") && NewWindow(false) == 1 && Has("\"little\":{"), "a Little Window");
+  const std::string little = window;
+  const size_t at = state.find("\"url\":\"https://call.test/little\""), id = state.rfind("\"id\":\"", at);
+  Expect(asks(state.substr(id + 6, 36), 23) && Has("\"permission\":{") && Send(R"({"do":"little","title":"open"})"), "asks, and becomes a tab");
+  cra_shell_window_closed(little.c_str());
+  Turn(first);
+  Expect(Has("\"permission\":{") && Send(R"({"do":"permission","n":23,"on":true})"), "which asks");
+}
+
 void Opening(const std::string& only) {
-  const std::pair<const char*, void (*)()> all[] = {{"clears", ClearsLast}, {"routes", RoutesLinks}, {"beside", OpensBesideItsPage}, {"extension", ExtensionsPage}};
+  const std::pair<const char*, void (*)()> all[] = {{"clears", ClearsLast}, {"routes", RoutesLinks}, {"beside", OpensBesideItsPage}, {"extension", ExtensionsPage}, {"permission", PermissionMoves}};
   for (const auto& [name, check] : all) {
     if (only.empty() || only == name) check();
   }

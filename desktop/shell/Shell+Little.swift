@@ -348,6 +348,7 @@ extension Shell {
         let tab = store.createTab(url: page.url, title: littleTitle, in: space, select: true, window: window, container: littleContainer).id
         (pageNavs[tab], connections[tab]) = (pageNavs[page.id], connections[page.id])
         shared.holders[tab] = window
+        permissions.move(from: page.id, to: tab)
         little?.promote()
         _ = little?.leave()
         littlePage = nil
