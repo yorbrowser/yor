@@ -11,6 +11,22 @@ std::string NewSpace(const std::string& title) {
   Expect(Send(R"({"do":"createSpace","title":")" + title + R"(","emoji":""})") && Space() != before, "a space of its own");
   return Space();
 }
+// Of another profile, whose Chromium folder is `folder`.
+std::string ProfileSpace(const std::string& title, std::string& folder) {
+  const std::string made = NewSpace(title);
+  Expect(Send(R"({"do":"newProfile","title":")" + title + R"(","ids":[")" + made + "\"]}"), "with a profile of its own");
+  const std::string probe = Tab("Probe " + title), row = state.substr(0, state.find("\"title\":\"Probe " + title));
+  const size_t at = row.rfind("\"profile\":\"Profile ");
+  Expect(at != std::string::npos, "whose folder its tabs load in");
+  folder = row.substr(at + 11, row.find('"', at + 11) - at - 11);
+  Expect(Act(probe, "archive"), "put away");
+  return made;
+}
+std::string Opened(const std::string& url, const std::string& opener, bool select) {
+  char id[37] = "";
+  Expect(Open(url.c_str(), opener.empty() ? nullptr : opener.c_str(), select, id) == 1, "a page's new tab");
+  return id;
+}
 bool Told(const std::string& verb, const std::string& id) { return Ordered("\"do\":\"" + verb + "\",\"id\":\"" + id + "\""); }
 bool PageAnswers(const std::string& id, bool leaves) { return Do("pageAnswered", id, leaves ? ",\"on\":true" : ",\"on\":false"); }
 
@@ -30,8 +46,36 @@ void ClearsLast() {
   Expect(Act(newer, "archive") && Perform("clearToday") && PageAnswers(last, true) && !In("today", "Prawn"), "else it goes once it is let go");
 }
 
+// Air Traffic Control for the tabs a page opens (#868).
+void RoutesLinks() {
+  std::string folder;
+  const std::string there = NewSpace("Pier"), far = ProfileSpace("Fjord", folder), home = NewSpace("Dock"), page = Loaded("Links", "https://links.test/");
+  Route("routed.test", there);
+  Route("fjord.test", far);
+  orders.clear();
+  const std::string behind = Opened("https://routed.test/a", page, false);
+  Expect(TodayOf(behind) == TodayOf(there) && Space() == home && Selected() == page && !Told("unload", behind), "a Ctrl-click's page goes to the space its route names, behind");
+  const std::string other = Opened("https://fjord.test/a", page, false);
+  Expect(TodayOf(other) == TodayOf(far) && Told("unload", other) && orders.find("\"do\":\"unload\",\"id\":\"" + other) < orders.find("\"do\":\"load\",\"id\":\"" + other), "on another profile it is loaded anew there, and the page made here goes");
+  orders.clear();
+  const std::string front = Opened("https://routed.test/b", page, true);
+  Expect(Space() == there && Selected() == front && !Told("unload", front) && Do("focusSpace", home), "one in front takes the window along");
+  const std::string across = Opened("https://fjord.test/b", page, true);
+  Expect(Space() == far && Selected() == across && Told("unload", across) && !Told("load", across) && Do("focusSpace", home), "and loads anew on another profile");
+  const std::string plain = Opened("https://plain.test/", page, false);
+  Expect(TodayOf(plain) == TodayOf(home) && !Told("unload", plain), "one with no route stays with its page");
+
+  // Pop-ups Chromium held back.
+  Expect(Do("selectTab", page) && Send(R"({"do":"pagePopups","id":")" + page + R"(","text":"{\"ids\":[1,2],\"urls\":[\"https://fjord.test/pop\",\"https://plain.test/pop\"]}"})") && Send(R"({"do":"page","title":"popup"})"), "two pop-ups");
+  const auto listed = [](const std::string& url, const std::string& space) {
+    const size_t at = state.find("\"url\":\"" + url + "\""), list = state.rfind("\"id\":\"" + space + "\"", at), next = state.find("\"todayList\":\"", list);
+    return at != std::string::npos && list != std::string::npos && state.find("\"todayList\":\"", at) == next;
+  };
+  Expect(listed("https://fjord.test/pop", far) && listed("https://plain.test/pop", home), "follow their routes too");
+}
+
 void Opening(const std::string& only) {
-  const std::pair<const char*, void (*)()> all[] = {{"clears", ClearsLast}};
+  const std::pair<const char*, void (*)()> all[] = {{"clears", ClearsLast}, {"routes", RoutesLinks}};
   for (const auto& [name, check] : all) {
     if (only.empty() || only == name) check();
   }

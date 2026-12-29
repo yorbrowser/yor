@@ -21,14 +21,19 @@ extension Shell {
         let select = select && opener.map { MCPServer.shared.keepsPagesTabBehind($0, onScreen: agents.visibleTabIDs.contains($0)) } != true
         let source = opener.map { peeks[$0]?.source ?? $0 }.flatMap { store.item($0) == nil ? nil : $0 }
         let space = store.focusedSpaceID, standalone = isStandalone(space)
-        let (slot, grouped) = source.map {
+        let routed = routedSpace(url, from: space), profile = source.map { profileFolder(of: $0) } ?? store.profileDirectoryName(space: space)
+        let (slot, grouped) = routed != nil ? (nil, nil) : source.map {
             linkSlot(from: $0, space: space, trying: LinkTabPlacement.popupSlots(
                 background: !select, backgroundTabsBelowCurrent: store.settings.backgroundTabsBelowCurrent, standalone: standalone,
                 pinnedFolderLinks: store.settings.linksStayInPinnedFolders))
         } ?? (nil, nil)
-        let tab = store.createTab(url: url, select: select, parent: slot?.parent, index: slot?.index, referrer: source).id
+        let tab = store.createTab(url: url, in: routed ?? space, select: select, parent: slot?.parent, index: slot?.index, window: window, referrer: source).id
+        // Made on another profile than its tab's: it goes, and the tab loads the address on its own (#868).
+        let elsewhere = !standalone && (profileFolder(of: tab) ?? "Default") != (profile ?? "Default")
+        if elsewhere { order("unload", id: tab) }
         if !select {
-            if !standalone, grouped == nil, let source { store.linkOpenedUngrouped(tab, from: source) }
+            if elsewhere { order("load", id: tab) }
+            if !standalone, routed == nil, grouped == nil, let source { store.linkOpenedUngrouped(tab, from: source) }
             openedBehind(tab)
             DesktopExtensionTabs.shared.openedInBackground(tab)
         }
@@ -48,10 +53,23 @@ extension Shell {
     /// openLinkTab(inBackground:inGroup:): a link's tab at `slot` in `source`'s group, loaded behind the page.
     func openBehind(_ url: String, from source: UUID, in slot: LinkTabPlacement.Slot) {
         let space = store.spaceID(ofItem: source) ?? store.focusedSpaceID
-        if !isStandalone(space), let existing = store.reusableTab(for: url, in: space, referrer: source, window: window) { return store.selectTab(existing, in: space, window: window) }
-        let tab = store.createTab(url: url, in: space, select: false, parent: slot.parent, index: slot.index, window: window, referrer: source).id
+        openLink(url, from: source, space: space, routed: routedSpace(url, from: space), behind: true) { slot }
+    }
+
+    /// openLinkTab, from `source` in `space`: the tab that shows it already, else a new one in the space a rule names or at `slot`.
+    private func openLink(_ url: String, from source: UUID, space: UUID, routed: UUID?, behind: Bool, slot: () -> LinkTabPlacement.Slot?) {
+        let into = routed ?? space
+        if !isStandalone(space), let existing = store.reusableTab(for: url, in: into, referrer: source, window: window) { return store.selectTab(existing, in: into, window: window) }
+        let slot = routed == nil ? slot() : nil
+        let tab = store.createTab(url: url, in: into, select: !behind, parent: slot?.parent, index: slot?.index, window: window, referrer: source).id
+        guard behind else { return }
         openedBehind(tab)
         order("load", id: tab)
+    }
+
+    /// The space Air Traffic Control names for a link of `space`'s (linkRouteSpace, #868).
+    private func routedSpace(_ url: String, from space: UUID) -> UUID? {
+        store.settings.space(forLinkURL: url, currentSpaceID: space, isStandalone: isStandalone(space)) { store.space($0) != nil && !store.isStandalone(space: $0) }
     }
 
     /// Pop-ups Chromium held back on `page`, as tabs of its (BrowserManager.openBlockedPopups): the one `n`, or all.
@@ -61,14 +79,11 @@ extension Shell {
         let space = store.spaceID(ofItem: source) ?? store.focusedSpaceID
         for o in BlockedPopups.openings(picked, backgroundTabsBelowCurrent: store.settings.backgroundTabsBelowCurrent,
                                         pageHasSlot: store.linkTabSlot(below: source, afterEarlierLinks: false, space: space) != nil,
-                                        pinnedPage: store.isPinned(source), newTabsAtTop: store.settings.newTabsAtTop, routedSpace: { _ in nil }) {
-            let slot = linkSlot(from: source, space: space, trying: LinkTabPlacement.popupSlots(
-                background: true, backgroundTabsBelowCurrent: o.afterEarlierLinks, standalone: isStandalone(space),
-                pinnedFolderLinks: store.settings.linksStayInPinnedFolders)).slot
-            let tab = store.createTab(url: o.popup.url, in: space, select: o.shown, parent: slot?.parent, index: slot?.index, window: window, referrer: source).id
-            if !o.shown {
-                openedBehind(tab)
-                order("load", id: tab)
+                                        pinnedPage: store.isPinned(source), newTabsAtTop: store.settings.newTabsAtTop, routedSpace: { routedSpace($0, from: space) }) {
+            openLink(o.popup.url, from: source, space: space, routed: routedSpace(o.popup.url, from: space), behind: !o.shown) {
+                linkSlot(from: source, space: space, trying: LinkTabPlacement.popupSlots(
+                    background: true, backgroundTabsBelowCurrent: o.afterEarlierLinks, standalone: isStandalone(space),
+                    pinnedFolderLinks: store.settings.linksStayInPinnedFolders)).slot
             }
         }
     }
