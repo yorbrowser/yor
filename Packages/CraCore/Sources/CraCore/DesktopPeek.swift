@@ -280,7 +280,7 @@ public struct DesktopPeeks: Equatable, Sendable {
             pageAlpha: Double(P.pageAlpha), pageInset: Double(P.pageInset), dismissInset: Double(P.dismissInset),
             fade: [0, ms(P.openFadeDuration)], buttons: [ms(P.openButtonsDelay), ms(P.openButtonsDuration)], closeFade: [ms(P.closeFadeDelay), ms(P.closeFadeDuration)],
             open: spring(P.openSpring), openFor: ms(P.openMotionDuration), heightLag: ms(P.openHeightLag),
-            closeScale: ms(P.closeScaleDuration), closeToArea: ms(P.closeToAreaDuration), closeButtons: ms(P.closeButtonsDuration), lead: 30, still: ms(Design.Motion.fade),
+            closeScale: ms(P.closeScaleDuration), closeToArea: ms(P.closeToAreaDuration), closeButtons: ms(P.closeButtonsDuration), lead: ms(1.0 / 60), still: ms(Design.Motion.fade),
             easeOut: curve(.easeOut), close: curve(.close),
             back: spring(P.backdropSpring), comeBack: spring(P.backdropReturnSpring), hover: spring(PeekControlLook.hoverSpring), press: spring(PeekControlLook.pressSpring),
             pill: spring(PeekCloseHold.spring),

@@ -2,6 +2,7 @@
 import { flushSync } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Row, ShellState } from "../src/host";
+import peekLook from "../src/peek.json";
 import { css, mac, number } from "./mac";
 import { inSpace, row, theWindow } from "./window";
 
@@ -261,5 +262,45 @@ describe("find in page under a bar that hides until it is needed [FindBarPlaceme
     expect(at()[0]).toBe("0px 32px");
     tell({ ...w.now, peek: { ...peek!, floats: undefined } });
     expect(at()[0]).toBe("0px");
+  });
+});
+
+describe("the page behind a Peek [showPeekVeil]", () => {
+  const w = theWindow(), real = Element.prototype.getBoundingClientRect;
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); Element.prototype.getBoundingClientRect = real; });
+  it("steps back from the click on, while the link is still looked for, and not once more as the card comes", () => {
+    // The page's card as a browser lays it out, drawn at its scale.
+    Element.prototype.getBoundingClientRect = function (this: HTMLElement) {
+      if (this.tagName !== "MAIN") return new DOMRect();
+      const [x = 1, y = 1] = (this.style.transform.match(/[\d.]+/g) ?? []).map(Number);
+      return new DOMRect(338 + 430 * (1 - x), 10 + 370 * (1 - y), 860 * x, 740 * y);
+    };
+    window.matchMedia = ((query: string) => ({ matches: !query.includes("reduced-motion"), addEventListener() {}, removeEventListener() {} })) as never;
+    Element.prototype.animate = (() => ({ cancel() {}, onfinish: null, finished: new Promise(() => {}) })) as never;
+    const back = () => { flushSync(); return Number(/scale\(([\d.]+)/.exec(document.querySelector("main")!.style.transform)?.[1] ?? 1); };
+    const peek = { id: "P", url: "https://a.test/", title: "A", phase: "finding", fill: "red", ink: "red" } as unknown as ShellState["peek"];
+    const tell = w.retell((s) => ({ ...s, peek }));
+    vi.advanceTimersByTime(100);
+    const found = back();
+    expect(found).toBeLessThan(1);
+    tell({ ...w.now, peek: { ...peek!, phase: "opening", origin: [400, 300, 90, 20] } });
+    expect(back()).toBe(found);
+    vi.advanceTimersByTime(50);
+    expect(back()).toBeLessThan(found);
+    // Closed before its card came, the page comes back as it left [hidePeekVeil]; one expanded leaves it there at once.
+    tell({ ...w.now, peek: undefined });
+    expect(back()).toBe(1);
+    tell({ ...w.now, peek });
+    vi.advanceTimersByTime(100);
+    tell({ ...w.now, peek: undefined });
+    vi.advanceTimersByTime(20);
+    expect(back()).toBeLessThan(1);
+    vi.advanceTimersByTime(2000);
+    expect(back()).toBe(1);
+  });
+  it("and its card starts a frame after it is there [PeekChrome.lead]", () => {
+    const lead = /static let lead: CFTimeInterval = 1\.0 \/ (\d+)/.exec(mac("Windows/PeekChrome"))![1];
+    expect(peekLook.lead).toBe(Math.round(1000 / Number(lead)));
   });
 });

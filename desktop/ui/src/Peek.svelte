@@ -81,15 +81,19 @@
     drawn(() => { landed = true; moment = undefined; lands(true); act("landed"); });
   }
   const phase = $derived(peek.phase);
+  /** [showPeekVeil] The page behind steps back from the click on, while the engine still looks for the link. */
+  let stoodBack = false;
   $effect(() => {
     const to = phase;
     untrack(() => {
-      if (to === "opening") {
+      if (to === "finding") { stoodBack = true; veil(true, moves()); }
+      else if (to === "opening") {
         const from = box(peek.origin);
         cancelAnimationFrame(turn);
-        if (!moves()) { veil(true, false); return run(look.still, (t) => still(card, t, false), land); }
+        if (!stoodBack) veil(true, moves());
+        if (!moves()) return run(look.still, (t) => still(card, t, false), land);
         moment = opening(from, card, 0);
-        const wait = performance.now() + look.lead, hold = () => { if (performance.now() < wait) turn = requestAnimationFrame(hold); else { veil(true, true); run(openMs, (t) => opening(from, card, t), land); } };
+        const wait = performance.now() + look.lead, hold = () => { if (performance.now() < wait) turn = requestAnimationFrame(hold); else run(openMs, (t) => opening(from, card, t), land); };
         hold();
       } else if (to === "shown" && !seen) {
         // Back with its tab.

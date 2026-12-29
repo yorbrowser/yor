@@ -438,11 +438,12 @@
     if (!moving) { backness = to; return; }
     each(standingMs, (t) => (backness = from + (to - from) * standing(t, on)), () => { backness = to; returning = false; });
   }
-  let peeked: string | undefined, popped: number | undefined;
+  let peeked: string | undefined, popped: number | undefined, sought = false;
   $effect.pre(() => {
-    const id = peek?.id, pops = shell?.pops;
+    const id = peek?.id, pops = shell?.pops, seeks = peek?.phase === "finding";
     untrack(() => {
-      if (id !== peeked) { peeked = id; peekLanded = false; peekAt = undefined; if (!returning) veil(false, false); }
+      if (id !== peeked) { peeked = id; peekLanded = false; peekAt = undefined; if (!returning) veil(false, !id && sought && moves()); }
+      sought = seeks;
       if (pops !== popped && popped !== undefined && moves()) each(peekLook.pop[1]!, (t) => (pop = popAt(t)), () => (pop = 1));
       popped = pops;
     });
