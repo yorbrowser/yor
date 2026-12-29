@@ -141,6 +141,18 @@ class RebrandStrings(unittest.TestCase):
         self.assertEqual(da[now["IDS_HELP"]], "Besoeg Chrome Hjaelp")
         self.assertEqual(da["7"], "Hent Chrome-udvidelser")  # another part's
 
+    def test_a_text_for_chrome_and_for_chromium_keeps_one_translation(self):
+        """A certificate's page has both: under one name they are one text, and grit stops on a second translation of it."""
+        alone, xtb = self.work / "alone.grd", self.work / "components/strings/components_strings_da.xtb"
+        alone.write_text('<part file="components/ssl_errors_strings.grdp" />')
+        ids = dict(fake_ids(alone))
+        xtb.write_text(f'<translation id="{ids["IDS_CERT_CHROME"]}">Chrome stoler ikke paa det.</translation>\n'
+                       f'<translation id="{ids["IDS_CERT_CHROMIUM"]}">Chromium stoler ikke paa det.</translation>\n')
+        rb.warnings(self.work, fake_ids)
+        now = dict(fake_ids(alone))
+        self.assertEqual(english(alone)["IDS_CERT_CHROMIUM"], "Its security certificate is not trusted by Yor.")
+        self.assertEqual(TRANSLATION.findall(xtb.read_text()), [(now["IDS_CERT_CHROMIUM"], "Yor stoler ikke paa det.")])
+
     def test_the_bubbles_say_yor_on_windows_and_linux(self):
         for grd, parts in rb.OTHERS.items():
             whole = self.work / grd

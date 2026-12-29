@@ -8,6 +8,7 @@
     <messages fallback_to_english="true">
       <part file="not_here_strings.grdp" />
       <part file="security_interstitials_strings.grdp" />
+      <part file="ssl_errors_strings.grdp" />
     </messages>
   </release>
 </grit>
