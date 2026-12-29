@@ -437,9 +437,9 @@
   .favorites button:has(.agent.tint) { box-shadow: inset 0 0 0 1.5px #865fef; }
   @keyframes agent { from { box-shadow: 0 0 0 1px rgb(65 96 255 / 0.6), 0 0 6px rgb(134 95 239 / 0.6); } to { box-shadow: 0 0 0 1px rgb(65 96 255), 0 0 12px rgb(240 167 117); } }
   @media (prefers-reduced-motion: reduce) { .favorites button:has(.agent.glow) { animation: none; box-shadow: 0 0 0 1px rgb(65 96 255 / 0.8), 0 0 9px rgb(134 95 239 / 0.8); } }
-  .favorites button { position: relative; --iconSide: var(--tileFavicon); display: grid; place-items: center; height: var(--tileHeight); border-radius: var(--tileCorner); background: var(--pill);
-    transition: background 0.15s, scale 0.2s cubic-bezier(0.34, 1.7, 0.64, 1); }
-  .favorites button:hover { background: var(--pillHover); }
+  .favorites button { position: relative; --iconSide: var(--tileFavicon); display: grid; place-items: center; height: var(--tileHeight); border-radius: var(--tileCorner); background: color-mix(in srgb, var(--pillHover) calc(100% * var(--hovered)), var(--pill));
+    transition: --hovered 0.15s, scale 0.2s cubic-bezier(0.34, 1.7, 0.64, 1); }
+  .favorites button:hover { --hovered: 1; }
   /* [FavoriteFill, FavoriteRim, FavoriteTileShadow] */
   .favorites button.selected { background: var(--openFill); box-shadow: 0 1px 4px rgb(0 0 0 / 0.1); }
   .favorites button.selected::before { content: ""; position: absolute; inset: 0; padding: 2px; border-radius: inherit; background: var(--rim); opacity: var(--rimAlpha); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
@@ -448,8 +448,8 @@
   /* [FavoriteTileView.unreadDot] */
   .unread { position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--ink); opacity: 0.6; }
   .favorites small { position: absolute; top: 3px; right: 5px; font-size: 9px; font-weight: 600; line-height: 12px; }
-  .favorites button.painted { background: var(--tile); }
-  .favorites button.painted:hover, .favorites button.painted.selected { background: linear-gradient(var(--paint), var(--paint)) var(--tile); }
+  .favorites button.painted { --wash: color-mix(in srgb, var(--paint) calc(100% * var(--hovered)), transparent); background: linear-gradient(var(--wash), var(--wash)) var(--tile); }
+  .favorites button.painted.selected { --wash: var(--paint); }
   /* [UnloadedTabFade.opacity] */
   .favorites button.faded > :global(*) { opacity: 0.5; }
   .favorites button.waits { opacity: 0; }
