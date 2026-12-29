@@ -217,7 +217,7 @@ extension Shell {
     /// MainWindowController.separatePinnedTab: the page it is on in a new tab of Today, and it goes back to its own, open.
     private func separatePinned(_ id: UUID) -> Bool {
         guard let tab = store.item(id)?.tab, store.isPinned(id), tab.liveItemURL == nil, tab.url != tab.savedURL else { return false }
-        _ = store.createTab(url: tab.url, title: tab.savedTitle, in: store.spaceID(ofItem: id), select: false, index: 0, window: window)
+        _ = store.createTab(url: tab.url, title: tab.savedTitle, in: store.spaceID(ofItem: id), select: false, index: 0, window: window, container: tab.containerID)
         reset(id)
         store.selectTab(id)
         return true

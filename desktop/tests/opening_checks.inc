@@ -133,8 +133,19 @@ void PermissionMoves() {
   Expect(Has("\"permission\":{") && Send(R"({"do":"permission","n":23,"on":true})"), "which asks");
 }
 
+// Separate From Pinned Tab keeps the page in its container (#1535).
+void SeparatesInContainer() {
+  NewSpace("Jars");
+  const std::string pin = Loaded("Jar", "https://jar.test/");
+  Expect(Do("pinTab", pin) && Act(pin, "moveToContainer", Quoted("url", kWork)) && Do("pageChanged", pin, Quoted("url", "https://jar.test/away")), "a pinned tab in a container, away from its page");
+  Expect(Act(pin, "separatePinned") && In("today", "https://jar.test/away"), "separated");
+  const std::string row = state.substr(0, state.find("\"url\":\"https://jar.test/away\""));
+  Expect(row.substr(row.rfind("\"children\":")).find("\"container\":{") != std::string::npos, "its page's tab is in the container too");
+}
+
 void Opening(const std::string& only) {
-  const std::pair<const char*, void (*)()> all[] = {{"clears", ClearsLast}, {"routes", RoutesLinks}, {"beside", OpensBesideItsPage}, {"extension", ExtensionsPage}, {"permission", PermissionMoves}};
+  const std::pair<const char*, void (*)()> all[] = {{"clears", ClearsLast}, {"routes", RoutesLinks}, {"beside", OpensBesideItsPage}, {"extension", ExtensionsPage}, {"permission", PermissionMoves},
+                                                    {"container", SeparatesInContainer}};
   for (const auto& [name, check] : all) {
     if (only.empty() || only == name) check();
   }
