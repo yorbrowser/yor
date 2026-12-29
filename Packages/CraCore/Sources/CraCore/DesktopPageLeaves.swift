@@ -35,6 +35,9 @@ public struct DesktopPageLeaves: Equatable, Sendable {
 
     public var isEmpty: Bool { leaves.isEmpty }
 
+    /// The page `id` has yet to answer.
+    public func asks(_ id: UUID) -> Bool { leaves.contains { $0.pages.contains(id) } }
+
     /// Asks `pages` for `what`. Again while they are asked starts over: a window that went took its answers with it.
     public mutating func ask(_ what: What, pages: [UUID], window: UUID) {
         leaves.removeAll { $0.what == what || !$0.pages.isDisjoint(with: pages) }

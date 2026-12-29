@@ -69,6 +69,7 @@ int main() {
 
   Expect(MeanColour({0xFF0000, 0x0000FF}) == "#800080" && MeanColour({0x102030}) == "#102030" && MeanColour({}).empty(), "a bar's colour");
   Expect(KeyScrolls(32) && KeyScrolls(40) && KeyScrolls(9) && !KeyScrolls('D') && !KeyScrolls(13), "keys that move a page");
+  Expect(KeyEdits('D', false) && KeyEdits(8, false) && !KeyEdits('V', true) && !KeyEdits(17, false) && !KeyEdits(16, false) && !KeyEdits(91, false), "keys that change what is in it");
 
   Expect(IsNowhere("") && IsNowhere("about:blank") && IsNowhere("chrome://newtab/") && IsNowhere("chrome://new-tab-page/"),
          "nowhere yet");

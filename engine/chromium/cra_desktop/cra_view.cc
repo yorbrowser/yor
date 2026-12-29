@@ -10,6 +10,7 @@
 #include "base/command_line.h"
 #include "base/containers/fixed_flat_map.h"
 #include "base/functional/bind.h"
+#include "base/hash/hash.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
 #include "base/logging.h"
@@ -535,6 +536,8 @@ class CraView::Page : public content::WebContentsObserver {
   scoped_refptr<base::RefCountedMemory> picture;
   // The last time a button went down in it.
   base::TimeTicks pressed;
+  // And of a key that may have changed what is in it.
+  base::TimeTicks typed;
   // The same for a click or a Return, which opens a link as one does, until a link has it; and the keys held then, as
   // cra_shell_key has them, 8 for the middle button.
   base::TimeTicks clicked;
@@ -550,6 +553,11 @@ class CraView::Page : public content::WebContentsObserver {
   }
   // The shell's tab has no page.
   void Gone() {
+    TellState();
+    Left();
+  }
+  // The same of one being destroyed, which can't be asked any more.
+  void Left() {
     if (!id.empty()) {
       ShellLibrary::Get().Send("", Json(base::DictValue().Set("do", "pageGone").Set("id", std::exchange(id, ""))));
     }
@@ -579,6 +587,7 @@ class CraView::Page : public content::WebContentsObserver {
     if (navigation->IsInPrimaryMainFrame() && navigation->HasCommitted() && !navigation->IsErrorPage()) {
       new_document_ |= !navigation->IsSameDocument();
       TellPage();
+      StateSoon();
       // A site's next view, without a load: YouTube, GitHub. A place in the same page isn't one.
       if (navigation->IsSameDocument() && !navigation->GetURL().EqualsIgnoringRef(navigation->GetPreviousPrimaryMainFrameURL())) {
         Repaints();
@@ -595,11 +604,13 @@ class CraView::Page : public content::WebContentsObserver {
     }
   }
   void RenderViewReady() override { TellEnded("", 0); }
-  void WebContentsDestroyed() override { Gone(); }
+  void WebContentsDestroyed() override { Left(); }
   // For a load that began before it had its id.
   void TellLoad() { TellNav(); }
   // Goes by another id from now on.
   void Rename(const std::string& to) {
+    TellState();
+    told_state_ = 0;
     ShellLibrary::Get().Send("", Json(base::DictValue().Set("do", "pageGone").Set("id", id)));
     id = to;
     TellAll();
@@ -612,18 +623,55 @@ class CraView::Page : public content::WebContentsObserver {
     TellMedia(web_contents());
     TellIcon(web_contents());
     TellSharing(web_contents());
+    // Only a change of it is told.
+    if (web_contents()->IsCurrentlyAudible()) {
+      OnAudioStateChanged(true);
+    }
+    StateSoon();
+  }
+  // Its back and forward list, for the tab's next page to open with (BrowserManager.saveHistory): each time it settles, so that a
+  // burst of loads tells it once, and as it goes out of sight or closes. Never an incognito page's.
+  void TellState() {
+    state_.Stop();
+    // A Peek's is asked for as it closes.
+    if (id.empty() || web_contents()->GetBrowserContext()->IsOffTheRecord() || view_->peek_tabs_.contains(id)) {
+      return;
+    }
+    base::DictValue told = PageState(web_contents());
+    if (told.FindString("text")->empty()) {
+      return;
+    }
+    told.Set("do", "pageState");
+    told.Set("id", id);
+    const std::string json = Json(told);
+    if (const size_t state = base::FastHash(json); state != told_state_) {
+      told_state_ = state;
+      ShellLibrary::Get().Send("", json);
+    }
   }
   void DidStartLoading() override { TellNav(); }
   void DidStopLoading() override {
     TellNav();
+    StateSoon();
     LookSoon();
     ReadColour();
   }
   // The site went dark, or light.
   void OnBackgroundColorChanged() override { Repaints(); }
   void DidChangeThemeColor() override { Repaints(); }
-  void NavigationListPruned(const content::PrunedDetails&) override { TellNav(); }
+  void NavigationListPruned(const content::PrunedDetails&) override {
+    TellNav();
+    StateSoon();
+  }
+  // Pages cleared from the history leave the list too.
+  void NavigationEntriesDeleted() override {
+    TellNav();
+    StateSoon();
+  }
   void OnVisibilityChanged(content::Visibility visibility) override {
+    if (visibility == content::Visibility::HIDDEN) {
+      TellState();
+    }
     if (visibility == content::Visibility::VISIBLE && colour_.empty() && !web_contents()->IsLoading()) {
       ReadColour();
     }
@@ -644,6 +692,11 @@ class CraView::Page : public content::WebContentsObserver {
     }
     if (down) {
       pressed = base::TimeTicks::Now();
+    }
+    if (event.GetType() == blink::WebInputEvent::Type::kRawKeyDown &&
+        KeyEdits(static_cast<const blink::WebKeyboardEvent&>(event).windows_key_code,
+                 event.GetModifiers() & (blink::WebInputEvent::kControlKey | blink::WebInputEvent::kAltKey | blink::WebInputEvent::kMetaKey))) {
+      typed = base::TimeTicks::Now();
     }
     if (down || (event.GetType() == blink::WebInputEvent::Type::kRawKeyDown &&
                  static_cast<const blink::WebKeyboardEvent&>(event).windows_key_code == ui::VKEY_RETURN)) {
@@ -677,6 +730,12 @@ class CraView::Page : public content::WebContentsObserver {
   }
 
  private:
+  void StateSoon() {
+    if (!id.empty()) {
+      state_.Start(FROM_HERE, base::Seconds(1), base::BindOnce(&Page::TellState, base::Unretained(this)));
+    }
+  }
+
   void TellEnded(std::string_view how, int code) {
     if (!id.empty() && !view_->closing_ && (!how.empty() || ended_)) {
       ended_ = !how.empty();
@@ -838,10 +897,11 @@ class CraView::Page : public content::WebContentsObserver {
   bool ended_ = false;
   std::string told_;
   std::string told_nav_;
+  size_t told_state_ = 0;  // a hash: it can be long
   std::string colour_;
   std::string corner_;  // as a click or a key found it
   base::TimeTicks scrolled_;
-  base::OneShotTimer look_, repaint_, settled_, pressed_corner_;
+  base::OneShotTimer look_, repaint_, settled_, pressed_corner_, state_;
   base::WeakPtrFactory<Page> weak_factory_{this};
 };
 
@@ -1257,6 +1317,30 @@ std::vector<content::WebContents*> CraView::OpenPages() {
 }
 
 // static
+void CraView::TellStates() {
+  for (CraView* view : CraWindows()) {
+    for (const auto& [contents, page] : view->pages_) {
+      page->TellState();
+    }
+  }
+}
+
+// static
+base::TimeDelta CraView::StateWait() {
+  // Chromium has what is typed and scrolled in a page on screen from it once a second.
+  constexpr base::TimeDelta kLate = base::Milliseconds(1100);
+  base::TimeDelta wait;
+  for (CraView* view : CraWindows()) {
+    for (const auto& [contents, page] : view->pages_) {
+      if (!page->typed.is_null() && !contents->GetBrowserContext()->IsOffTheRecord()) {
+        wait = std::max(wait, kLate - (base::TimeTicks::Now() - page->typed));
+      }
+    }
+  }
+  return wait;
+}
+
+// static
 void CraView::OnShellOrder(const std::string& window, const std::string& json) {
   // For the engine itself, or a page wherever it is.
   if (window.empty()) {
@@ -1292,12 +1376,12 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
         g_browser_process->local_state()->SetBoolean(prefs::kRestartLastSessionOnShutdown, true);
         base::CommandLine::ForCurrentProcess()->RemoveSwitch(switches::kLang);
       }
-      // Cra has asked, also about downloads: Chrome would ask again.
-      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce([] {
+      // Cra has asked, also about downloads: Chrome would ask again. Once what was typed last is in its page's list.
+      base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(FROM_HERE, base::BindOnce([] {
         DownloadCoreService::CancelAllDownloads(DownloadCoreService::CancelDownloadsTrigger::kShutdown);
         // Not AttemptUserExit: there each window closes as if by hand, and only the last would come back.
         chrome::AttemptExit();
-      }));
+      }), StateWait());
       return;
     }
     const std::string* id = run->FindString("id");
@@ -1982,7 +2066,7 @@ void CraView::RunOrder(const std::string& json) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(&CraView::LeavePeek, weak_factory_.GetWeakPtr(), id, *text));
   } else if (*verb == "rename" && text) {
-    // An expanded Peek's page is a tab's.
+    // An expanded Peek's page is a tab's, and a pinned tab's its copy's in a split.
     if (Page* page = PageFor(id)) {
       page->Rename(*text);
     }
@@ -2009,13 +2093,14 @@ void CraView::RunOrder(const std::string& json) {
     ToggleNetworkPanel(ContentsOf(id));
   } else if (*verb == "deleteHistory" && text) {
     DeleteHistoryURL(ShownBrowser()->GetProfile(), *text);
-  } else if (*verb == "load") {
+  } else if (*verb == "load" || *verb == "duplicatePage") {
     const std::optional<base::DictValue> state = ShellState();
     const std::optional<Tabs> tabs = state ? ReadTabs(*state) : std::nullopt;
     if (tabs && tabs->urls.contains(id) && !PageFor(id)) {
       base::AutoReset<bool> showing(&showing_, true);
       // 1: nothing in it yet, for an agent that looks at its first load.
-      AddTab(*tabs, id, /*empty=*/run->FindInt("n") == 1);
+      // duplicatePage: `text`, the tab whose page it has.
+      AddTab(*tabs, id, /*empty=*/run->FindInt("n") == 1, *verb == "duplicatePage" && text ? PageAnywhere(*text) : nullptr);
     }
   } else if (*verb == "newIncognitoWindow") {
     // The profile of the space it is opened from: its extensions, and which of them it allows in incognito.
@@ -2827,13 +2912,21 @@ void CraView::CloseGone() {
   }
 }
 
-content::WebContents* CraView::AddPage(TabStripModel& model, const std::string& url, bool show, const std::pair<std::string, int>* state) {
+content::WebContents* CraView::AddPage(TabStripModel& model, const std::string& url, bool show, const std::pair<std::string, int>* state, content::WebContents* like) {
   content::WebContents::CreateParams params(model.profile());
   params.initially_hidden = !show;
   std::unique_ptr<content::WebContents> contents = content::WebContents::Create(params);
   content::WebContents* added = contents.get();
+  if (like) {
+    // Before the page is anywhere: only a new one takes it.
+    added->GetController().CopyStateFrom(&like->GetController(), /*needs_reload=*/true);
+  }
   // The strip's TabModel attaches Chrome's tab helpers, so extensions, passwords and downloads work in it.
   model.InsertWebContentsAt(model.count(), std::move(contents), show ? ADD_ACTIVE : ADD_NONE);
+  if (like) {
+    added->GetController().LoadIfNecessary();
+    return added;
+  }
   if (state && RestorePageState(added, state->first, state->second)) {
     return added;
   }
@@ -2845,7 +2938,7 @@ content::WebContents* CraView::AddPage(TabStripModel& model, const std::string& 
   return added;
 }
 
-content::WebContents* CraView::AddTab(const Tabs& tabs, const std::string& id, bool empty) {
+content::WebContents* CraView::AddTab(const Tabs& tabs, const std::string& id, bool empty, content::WebContents* like) {
   const std::string folder = ProfileOf(tabs, id);
   Side* side = IsOwn(folder) ? nullptr : SideFor(folder);
   if (!IsOwn(folder) && !side) {
@@ -2866,8 +2959,21 @@ content::WebContents* CraView::AddTab(const Tabs& tabs, const std::string& id, b
     PageFor(contents)->TellAll();
     return contents;
   }
-  const auto state = peek_states_.extract(id);
-  content::WebContents* contents = AddPage(strip, empty ? "" : tabs.urls.at(id), /*show=*/false, state.empty() ? nullptr : &state.mapped());
+  if (like) {
+    // Only where it is, and of the same profile (createPageInProfile).
+    content::NavigationEntry* entry = like->GetController().GetLastCommittedEntry();
+    if (like->GetBrowserContext() != strip.profile() || !entry || entry->IsInitialEntry() || like->GetLastCommittedURL() != GURL(tabs.urls.at(id))) {
+      like = nullptr;
+    }
+  }
+  // The list its last page had, a reopened Peek's or the tab's.
+  std::optional<std::pair<std::string, int>> state;
+  if (auto peek = peek_states_.extract(id)) {
+    state = std::move(peek.mapped());
+  } else if (!empty && !strip.profile()->IsOffTheRecord()) {
+    state = ShellLibrary::Get().History(id);
+  }
+  content::WebContents* contents = AddPage(strip, empty ? "" : tabs.urls.at(id), /*show=*/false, state ? &*state : nullptr, like);
   PageFor(contents)->id = id;
   // Its load began before it had its id, which nobody was told: the loading bar would miss it. After this state is done with.
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce([](base::WeakPtr<CraView> self, const std::string& id) {

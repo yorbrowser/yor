@@ -257,6 +257,9 @@ Sans objet hors du Mac : l'iPhone, Mission Control, Liquid Glass, les espaces du
 | Page : Translate, View Source, Inspect | fait |  |  |  |  | `page_menu.cc` |
 | Extension (barre et centre de contrôle) | fait | Avec ses propres lignes et son accès au site ; son icône se change (monochrome, symbole, image), sa pastille n'est alors plus dessinée ; à vérifier par `extension_menu_test` sur un moteur reconstruit |  |  |  | `DesktopExtensions.swift`, `extensions.cc`, `DesktopExtensionIcon.swift` |
 | Précédent et Suivant, appui long : l'historique de l'onglet | fait | Aussi au clic droit ; Ctrl-clic sur un bouton : la page dans un nouvel onglet |  |  |  | `pages.svelte.ts`, `PageOver.svelte`, `pages_test`, `taken_test` |
+| Précédent et Suivant gardés quand la page d'un onglet se ferme et se rouvre : redémarrage, Unload Tab, onglet endormi, onglet rouvert | fait | Les fichiers `PageHistory` du Mac ; jamais en navigation privée ; à vérifier par `page_history_test` sur un moteur reconstruit |  |  |  | `PageHistories.swift`, `cra_view.cc`, `page_history_checks.inc`, `page_history_test` |
+| Dupliquer un onglet : la copie a ses pages précédentes et suivantes et son stockage de session | fait | À vérifier par `duplicate_test` sur un moteur reconstruit |  |  |  | `PageHistories.swift`, `cra_view.cc`, `duplicate_test` |
+| Split View depuis un onglet épinglé ou un favori : la copie reprend sa page telle quelle (#1113) | fait | À vérifier par `split_copy_test` sur un moteur reconstruit |  |  |  | `SplitPages.swift`, `SplitCopyPage`, `split_copy_test` |
 | Recharger, appui long : vider le cache… | fait | Clic droit sur Recharger dans la barre de la page, comme sur Mac |  |  |  | `Shell+Address.swift`, `PaneBar.svelte` |
 | Téléchargement | fait |  |  |  |  | `Downloads.svelte`, `Shell+Downloads.swift` |
 | Bibliothèque : archives, espaces, Boosts, médias | fait | Edit Boost… est dans le menu d'un Boost ; Share Boost… est dans la Bibliothèque et dans l'éditeur |  |  |  | `Library.svelte`, `boosts.ts`, `boosts_test` |
@@ -306,6 +309,7 @@ Sans objet hors du Mac : l'iPhone, Mission Control, Liquid Glass, les espaces du
 | Pop-ups demandés par une page (connexion) | fait | Un onglet, ou un Peek depuis un onglet épinglé ; la page qui l'a ouvert reçoit sa réponse |  |  |  | `Shell+Links.swift`, `page_edits.py`, `taken_test` |
 | Certificat, cadenas, « Not Secure » | fait | Cadenas rouge dans l'adresse d'une page http ; la fiche du certificat est celle de Chrome |  |  |  | `Address.svelte`, `SiteControls.svelte`, `privacy.cc` |
 | Page Historique sans limite de temps | fait |  |  |  |  | `cra-history-no-expiry.patch` |
+| Page Historique sans la carte « Sync history » de Chrome (#1344) | fait | À vérifier par `history_card_test` sur un moteur reconstruit |  |  |  | `history.cc`, `history_card_test` |
 | La page mesure sa vraie largeur | fait |  |  |  |  | `cra_view.cc`, `pages_test` |
 | Page d'accueil : recherche, sites, fonds, astuces | partiel | Pas de dictée. Le fond du bureau est lu sous Windows, Plasma, GNOME, Cinnamon, XFCE, MATE, LXQt, LXDE, Deepin et COSMIC ; les autres bureaux ne le disent pas. MATE, LXQt, LXDE, Deepin et COSMIC n'ont pas été essayés sur un vrai bureau | non | S | L | `Home.svelte`, `Wallpaper.swift` |
 | Enregistrer la page (HTML, une seule page, PDF) | fait | Par la fenêtre de Chrome : HTML seul, un seul fichier, page complète ; un PDF s'enregistre tel quel, une page en PDF passe par Imprimer |  |  |  | `Shell+Perform.swift` |

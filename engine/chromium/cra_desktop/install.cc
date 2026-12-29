@@ -112,12 +112,14 @@ class CraParts : public ChromeBrowserMainExtraParts {
       // The computer shuts down or the session ends: Chrome ends its process at once, without PostMainMessageLoopRun.
       ending_ = chrome::AddClosingAllBrowsersCallback(base::BindRepeating([](bool closing) {
         if (closing && browser_shutdown::GetShutdownType() == browser_shutdown::ShutdownType::kEndSession) {
+          CraView::TellStates();
           ShellLibrary::Get().Stop();
         }
       }));
     }
     WatchSharedExtensions(profile);
     WatchHistoryDeletions(profile);
+    HideHistorySyncCard(profile);
   }
   // Started from its icon's menu.
   void PostBrowserStart() override { Launch(*base::CommandLine::ForCurrentProcess()); }

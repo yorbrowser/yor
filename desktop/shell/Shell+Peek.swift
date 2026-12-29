@@ -316,17 +316,13 @@ extension Shell {
         guard !peek.isClosing, let source = store.selectedTabID, Easel.id(fromURL: peek.url) == nil, !peek.fromLibrary else { return }
         guard store.paneTabIDs(for: source).count < store.splitPaneLimit else { return toast(L10n.tr("Cannot Add New Pane")) }
         let space = store.spaceID(ofItem: source) ?? store.focusedSpaceID
-        var partner = source
-        // Arc leaves a pinned tab where it is: the split is a new one in Today, with a copy of its page.
-        if store.isPinned(source), store.splitContaining(source) == nil, let page = store.item(source)?.tab {
-            partner = store.createTab(url: page.url, title: page.savedTitle, in: space, select: false, window: window, container: page.containerID).id
-        }
         let tab = store.createTab(url: link ?? peek.url, title: link == nil ? peek.title : "", in: space, select: false, window: window, container: store.item(source)?.tab?.containerID).id
         if link == nil { give(peek, to: tab) } else { forget(peek.id) }
-        let split = store.splitContaining(partner).flatMap { split in
+        // Arc leaves a pinned tab where it is: the split is a new one in Today, with a copy that has its page (SplitPages.swift).
+        let split = store.splitContaining(source).flatMap { split in
             store.addToSplit(split.id, tabID: tab, at: nil)
             return store.item(split.id)
-        } ?? store.createSplit(with: [partner, tab], at: partner)
+        } ?? store.createSplit(with: [source, tab], at: source)
         store.selectTab(split.flatMap { store.paneID(for: tab, in: $0) } ?? tab)
     }
 }

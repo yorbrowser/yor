@@ -83,7 +83,7 @@ bool ShellLibrary::Load() {
   };
   if (!find(profile_, "cra_shell_profile") || !find(locale_, "cra_shell_locale") || !find(text_, "cra_shell_text") || !find(start_, "cra_shell_start") || !find(window_, "cra_shell_window") ||
       !find(window_closed_, "cra_shell_window_closed") || !find(send_, "cra_shell_send") || !find(open_, "cra_shell_open") ||
-      !find(key_, "cra_shell_key") || !find(pump_, "cra_shell_pump") || !find(stop_, "cra_shell_stop")) {
+      !find(history_, "cra_shell_history") || !find(key_, "cra_shell_key") || !find(pump_, "cra_shell_pump") || !find(stop_, "cra_shell_stop")) {
     LOG(ERROR) << "Cra: " << path << " is from another version";
     return false;
   }
@@ -148,6 +148,12 @@ std::string ShellLibrary::Open(const std::string& window, const std::string& url
     return "";
   }
   return id;
+}
+
+std::optional<std::pair<std::string, int>> ShellLibrary::History(const std::string& id) {
+  int n = 0;
+  const char* list = running_ ? history_(id.c_str(), &n) : nullptr;
+  return list ? std::make_optional(std::pair(std::string(list), n)) : std::nullopt;
 }
 
 // static

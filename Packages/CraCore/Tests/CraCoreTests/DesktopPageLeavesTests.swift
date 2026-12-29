@@ -47,4 +47,12 @@ import Testing
         leaves.ask(.archive(tab), pages: [tab], window: next)
         #expect(leaves.answered(tab, leaves: true) == .closes(.archive(tab), window: next) && leaves.isEmpty)
     }
+
+    @Test func aPageIsAskedUntilItAnswers() {
+        var leaves = DesktopPageLeaves()
+        #expect(!leaves.asks(tab))
+        leaves.ask(.tab(tab, commandW: true), pages: [tab, other], window: window)
+        #expect(leaves.asks(tab) && leaves.asks(other))
+        #expect(leaves.answered(tab, leaves: true) == nil && !leaves.asks(tab) && leaves.asks(other))
+    }
 }

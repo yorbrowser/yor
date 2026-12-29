@@ -101,6 +101,8 @@ final class Shared {
     var mediaIntroductionClosed = false
     /// The pages asked "Leave site?", and the pop-ups Chromium holds back (Shell+Page.swift).
     @ObservationIgnored var leaves = DesktopPageLeaves()
+    /// Pinned tabs closed whose page hasn't gone yet (PageHistories.swift).
+    @ObservationIgnored var pinnedCloses: Set<UUID> = []
     var popups: [UUID: BlockedPopups] = [:]
     var popupsAllowed: Set<UUID> = []
     /// What pages ask, and Chromium's secure DNS, with what it was just told to (Shell+Asks.swift).
@@ -201,6 +203,8 @@ final class Shared {
     @ObservationIgnored var panelsLeaving: Set<UUID> = []
     /// Which window has a tab's page (PageElsewhere).
     @ObservationIgnored var holders: [UUID: UUID] = [:]
+    /// The tabs each window had on screen when it was last told (SplitPages.swift).
+    @ObservationIgnored var shownLast: [UUID: [UUID]] = [:]
     /// Just come to the front: the one in use once its call is over.
     @ObservationIgnored var activated: UUID?
     @ObservationIgnored private let tell: (UUID?, String) -> Void
@@ -436,6 +440,7 @@ final class Shared {
     func publish() {
         watch += 1
         let mine = watch
+        handPagesToCopies()
         var asks: [DesktopPictureInPicture.Ask] = []
         let states = withObservationTracking {
             settle()
@@ -520,6 +525,7 @@ final class Shared {
         }
         store.closeHomeAddressTabs()
         store.flushSaves()
+        PageHistoryStore.shared.flushAll()
         flushEasels()
         bindings.flushSaves()
         sync.flushSaves()
