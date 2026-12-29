@@ -230,3 +230,36 @@ describe("a row closed with its ✕ [SpaceListView.sync]", () => {
     expect([other.style.backgroundColor, other.querySelector<HTMLElement>(".close")!.style.display]).toEqual(["", ""]);
   });
 });
+
+describe("find in page under a bar that hides until it is needed [FindBarPlacement]", () => {
+  const w = theWindow();
+  it("hangs lower while that is out, and moves with it (#405)", () => {
+    const bar = { left: [], right: [], lead: "", host: "one.test", path: "", loading: false }, out = (on: boolean, more: object = {}) => ({ out: on, ms: [160, 120], ...more });
+    const page = (s: ShellState) => s.spaces.find((p) => p.id === s.focusedSpace)!.selectedTab!;
+    const floats = (s: ShellState) => ({ ...s, addressInBar: true, navigationInBar: true, page: { find: { page: page(s), query: "", focus: 1 } }, floatBar: out(false),
+      panes: { panes: [{ id: page(s), title: "One", frame: { x: 0, y: 0, width: 862, height: 758 }, focused: true, empty: false, bar, floats: true, options: [] }], pins: [], dividers: [], pill: 0, pillHover: 0, glow: false } }) as unknown as ShellState;
+    window.matchMedia = ((query: string) => ({ matches: !query.includes("reduced-motion"), addEventListener() {}, removeEventListener() {} })) as never;
+    Element.prototype.animate = (() => ({ cancel() {}, onfinish: null, finished: new Promise(() => {}) })) as never;
+    const tell = w.retell(floats), find = () => document.querySelector<HTMLElement>("[role=search]")!, at = () => [find().style.translate, find().style.transition];
+    expect(at()[0]).toBe("0px");
+    tell({ ...w.now, floatBar: out(true) });
+    expect(at()).toEqual(["0px 32px", "translate 160ms ease-out"]);
+    // The interface takes the clicks where it has come to.
+    const told = () => w.sent.filter((c) => c.do === "notice").length, before = told();
+    w.fire(find(), "transitionend");
+    expect(told()).toBeGreaterThan(before);
+    tell({ ...w.now, floatBar: out(false) });
+    expect(at()).toEqual(["0px", "translate 120ms ease-in"]);
+    // A page with a bar that stays is under it already; the window's own strip is over the page's top.
+    tell({ ...w.now, floatBar: out(true), panes: { ...w.now.panes!, panes: w.now.panes!.panes.map((p) => ({ ...p, floats: undefined })) } });
+    expect(at()[0]).toBe("0px");
+    tell({ ...w.now, panes: undefined, floatBar: out(true, { title: true }) });
+    expect(at()[0]).toBe("0px 32px");
+    // Each page's own: a Peek's bar moves the one of the Peek.
+    const peek = { id: "P", url: "https://a.test/", title: "A", phase: "shown", fill: "red", ink: "red", floats: true, bar } as unknown as ShellState["peek"];
+    tell({ ...w.now, peek, floatBar: out(true), page: { find: { page: "P", query: "", focus: 1 } } });
+    expect(at()[0]).toBe("0px 32px");
+    tell({ ...w.now, peek: { ...peek!, floats: undefined } });
+    expect(at()[0]).toBe("0px");
+  });
+});

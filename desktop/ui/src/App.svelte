@@ -36,6 +36,7 @@
   import Navigation from "./Navigation.svelte";
   import NewSpace from "./NewSpace.svelte";
   import Peek from "./Peek.svelte";
+  import littleLook from "./little.json";
   import { allBut, around as cut, cardIn, look as peekLook, popAt, slideMs, standing, standingMs, stands } from "./peek";
   import { settling, settlingSpeed, underAlpha } from "./swipe";
   import Switcher from "./Switcher.svelte";
@@ -456,6 +457,15 @@
     if (!hole || (panes && !pane)) return undefined;
     return pane ? { x: hole.x + pane.frame.x, y: hole.y + pane.frame.y + bar, w: pane.frame.width, h: pane.frame.height - bar, barred: bar > 0 } : { x: hole.x, y: hole.y, w: hole.width, h: hole.height };
   };
+  /** [ShellView.floatingToolbarCover] How much of a page's top the bar that hides is over, while it is out. */
+  const hung = (id: string) => {
+    const bar = shell?.floatBar;
+    if (!bar?.out) return 0;
+    if (id === peek?.id) return peek.floats ? peekLook.bar : 0;
+    if (shell!.little) return shell!.little.floats ? littleLook.bar : 0;
+    if (bar.title) return Math.max(0, 32 - (hole?.y ?? 0));
+    return !peek && panes?.panes.find((p) => p.id === id)?.floats ? 32 : 0;
+  };
   /** Where the pages are, all of them. */
   const whole = $derived(hole && { x: hole.x, y: hole.y, w: hole.width, h: hole.height });
   const peekBar = $derived(peek?.bar && !peek.floats), corners = $derived(peekBar ? 0 : peekLook.corner), under = $derived(peekBar ? peekLook.bar : 0);
@@ -704,7 +714,7 @@
 {#if shell?.little && space}
   <div class={["window", { caption: shell.caption, full }]} style={colours} style:--captionWidths="{captionsWidth()}px" style:color-scheme="light dark" bind:this={frame} {@attach fingers}>
     <Little bind:this={littleOver} little={shell.little} easel={shell.easels?.[0]} locked={space.locked ? space : undefined} caption={!!shell.caption} back={shell.back} bar={!!shell.bar} line={shell.handoff ? bannerHeight : banner(shell.little.id)} float={shell.floatBar} bind:page {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />
-    <PageOver extras={shell.page} {spot} {cover} {send} />
+    <PageOver extras={shell.page} {spot} {hung} float={shell.floatBar} {cover} {send} />
     <Agents headers={shell.headers} handoff={shell.handoff} {spot} {whole} {cover} {send} />
     {@render captures()}
     {#if shell.bar}<CommandBar bar={shell.bar} dark={shell.little.card && !shell.bar.card} little={shell.little.card ? "card" : "window"} {send} />{/if}
@@ -787,7 +797,7 @@
       {#key peek.id}<Peek bind:this={peekOver} {peek} keys={shell.tipKeys} easel={peekEasel} area={peekArea} card={peekCard} lands={(there) => (peekLanded = there)} moved={(at) => (peekAt = at)} {veil} float={shell.floatBar} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}
     {/if}
     {#if shell.boost}{#key shell.boost.editor.id}<BoostEditor above={shell.caption ? buttonsEnd + 6 : 0} editor={shell.boost.editor} width={around} height={tall} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}{/if}
-    <PageOver extras={shell.page} {spot} {cover} {send} />
+    <PageOver extras={shell.page} {spot} {hung} float={shell.floatBar} {cover} {send} />
     <Agents agents={shell.agents} headers={shell.headers} {spot} {whole} {round} {cover} {send} />
     {@render captures()}
     {#if shell.bar && !shell.home?.searching}<CommandBar bar={shell.bar} dark={shell.incognito} {send} />{/if}
