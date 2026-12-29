@@ -17,6 +17,7 @@
 #include "base/time/time.h"
 #include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/signin/chrome_signin_pref_names.h"
 #include "components/history/core/browser/history_backend.h"
 #include "components/history/core/browser/history_database.h"
 #include "components/history/core/browser/history_db_task.h"
@@ -26,6 +27,7 @@
 #include "components/history/core/browser/url_row.h"
 #include "components/history/core/browser/visit_database.h"
 #include "components/keyed_service/core/service_access_type.h"
+#include "components/prefs/pref_service.h"
 #include "components/query_parser/query_parser.h"
 #include "cra_desktop/shell_library.h"
 #include "ui/base/page_transition_types.h"
@@ -190,6 +192,14 @@ void WatchHistoryDeletions(Profile* profile) {
   history::HistoryService* service = profile->IsRegularProfile() ? HistoryServiceFactory::GetForProfile(profile, ServiceAccessType::EXPLICIT_ACCESS) : nullptr;
   if (service && !profile->GetUserData(kDeletionsKey)) {
     profile->SetUserData(kDeletionsKey, std::make_unique<Deletions>(service, profile->GetBaseName().AsUTF8Unsafe()));
+  }
+}
+
+void HideHistorySyncCard(Profile* profile) {
+  // Chrome stops showing it once it has this many times: kHistorySyncPromoShownThreshold in browsing_history_handler.cc.
+  constexpr int kShownEnough = 5;
+  if (profile->IsRegularProfile() && profile->GetPrefs()->GetInteger(prefs::kHistoryPageHistorySyncPromoShownCountPerProfile) < kShownEnough) {
+    profile->GetPrefs()->SetInteger(prefs::kHistoryPageHistorySyncPromoShownCountPerProfile, kShownEnough);
   }
 }
 

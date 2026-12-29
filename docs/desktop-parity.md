@@ -309,6 +309,7 @@ Sans objet hors du Mac : l'iPhone, Mission Control, Liquid Glass, les espaces du
 | Pop-ups demandés par une page (connexion) | fait | Un onglet, ou un Peek depuis un onglet épinglé ; la page qui l'a ouvert reçoit sa réponse |  |  |  | `Shell+Links.swift`, `page_edits.py`, `taken_test` |
 | Certificat, cadenas, « Not Secure » | fait | Cadenas rouge dans l'adresse d'une page http ; la fiche du certificat est celle de Chrome |  |  |  | `Address.svelte`, `SiteControls.svelte`, `privacy.cc` |
 | Page Historique sans limite de temps | fait |  |  |  |  | `cra-history-no-expiry.patch` |
+| Page Historique sans la carte « Sync history » de Chrome (#1344) | fait | À vérifier par `history_card_test` sur un moteur reconstruit |  |  |  | `history.cc`, `history_card_test` |
 | La page mesure sa vraie largeur | fait |  |  |  |  | `cra_view.cc`, `pages_test` |
 | Page d'accueil : recherche, sites, fonds, astuces | partiel | Pas de dictée. Le fond du bureau est lu sous Windows, Plasma, GNOME, Cinnamon, XFCE, MATE, LXQt, LXDE, Deepin et COSMIC ; les autres bureaux ne le disent pas. MATE, LXQt, LXDE, Deepin et COSMIC n'ont pas été essayés sur un vrai bureau | non | S | L | `Home.svelte`, `Wallpaper.swift` |
 | Enregistrer la page (HTML, une seule page, PDF) | fait | Par la fenêtre de Chrome : HTML seul, un seul fichier, page complète ; un PDF s'enregistre tel quel, une page en PDF passe par Imprimer |  |  |  | `Shell+Perform.swift` |

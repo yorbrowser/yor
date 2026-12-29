@@ -179,6 +179,7 @@ source_set("cra_desktop") {
     "//chrome/browser:icon_manager",
     "//chrome/browser:shell_integration",
     "//chrome/browser/sessions",
+    "//chrome/browser/signin",
     "//chrome/browser/themes",
     "//chrome/browser/translate",
     "//chrome/browser/search_engines",

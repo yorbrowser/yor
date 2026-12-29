@@ -24,6 +24,10 @@ void DeleteHistoryURL(Profile* profile, const std::string& url);
 // Chrome drops by itself for its age.
 void WatchHistoryDeletions(Profile* profile);
 
+// No "Sync history" card on chrome://history: its button leads to Google's own sync, which serves Chrome alone (ChromeSyncPromos,
+// #1344). For each profile as it loads.
+void HideHistorySyncCard(Profile* profile);
+
 }  // namespace cra_desktop
 
 #endif  // CRA_DESKTOP_HISTORY_H_

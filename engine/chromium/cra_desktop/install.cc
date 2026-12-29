@@ -119,6 +119,7 @@ class CraParts : public ChromeBrowserMainExtraParts {
     }
     WatchSharedExtensions(profile);
     WatchHistoryDeletions(profile);
+    HideHistorySyncCard(profile);
   }
   // Started from its icon's menu.
   void PostBrowserStart() override { Launch(*base::CommandLine::ForCurrentProcess()); }
