@@ -1065,6 +1065,7 @@ void Pages() {
 
   orders.clear();
   Expect(Send(R"({"do":"openLinkInLittle","id":")" + source + R"(","url":"https://small.test/"})") && orders.find("\"do\":\"newWindow\"") != std::string::npos, "the page's menu opens a link in a Little Window");
+  Expect(orders.find("\"text\":\"ownSize\"") != std::string::npos, "whose size is its own, over a maximized window too");
   const std::string here = window;
   NewWindow(false);
   cra_shell_window_closed(window.c_str());
@@ -1371,6 +1372,7 @@ void Windows() {
   Expect(Send("{\"do\":\"selectTab\",\"id\":\"" + second + "\"}"), "a tab is shown");
   orders.clear();
   Expect(Key('N', kCtrl, kBefore) == 1 && orders.find("\"do\":\"newWindow\"") != std::string::npos, "Ctrl+N asks for a window");
+  Expect(orders.find("ownSize") == std::string::npos, "maximized when the last one is");
   double frame[4] = {};
   Expect(NewWindow(false, frame) == 1 && window != first && Has("\"bar\":{"), "which opens with its bar up");
   Expect(frame[0] == 62 && frame[1] == 72 && frame[2] == 900, "22 px down and right of the one in use");

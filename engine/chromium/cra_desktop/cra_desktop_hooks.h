@@ -179,6 +179,9 @@ inline const char* (*g_window_name)(const BrowserWindowInterface* browser) = nul
 // Where a new window goes; false: where Chrome puts it.
 inline bool (*g_window_place)(const BrowserWindowInterface* browser, gfx::Rect* bounds) = nullptr;
 
+// The window being made has a size of its own (Settings, a Little Window): Chrome makes the others maximized when the last one was.
+inline bool g_own_size = false;
+
 // Whether a new window opens put away: an agent wanted the browser, not the person.
 inline bool (*g_starts_away)() = nullptr;
 

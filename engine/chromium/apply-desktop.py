@@ -269,6 +269,12 @@ EDITS = mac_patches.edits() + glass_edits.edits() + [
      "void BrowserView::ShowInactive() {\n"
      "  if (BrowserWindowInterface* front = cra_desktop::g_front ? cra_desktop::g_front(browser_.get()) : nullptr) {\n"
      "    GetBrowserViewForBrowser(front)->ShowInactive();\n    return;\n  }\n"),
+    # Before the window is there: Windows makes it maximized from the start, and leaves it so.
+    (FRAME + "browser_widget.cc", '#include "chrome/browser/ui/views/frame/browser_widget.h"\n',
+     '#include "chrome/browser/ui/views/frame/browser_widget.h"\n\n' + INCLUDE),
+    (FRAME + "browser_widget.cc", "      params.workspace = BrowserInitState::From(browser)->initial_workspace();\n",
+     "      if (cra_desktop::g_own_size) {\n        params.show_state = ui::mojom::WindowShowState::kNormal;\n      }\n\n"
+     "      params.workspace = BrowserInitState::From(browser)->initial_workspace();\n"),
     # Cra's windows: where each was, and their pages go to another as one closes.
     (FRAME + "browser_view.cc", "  chrome::GetSavedWindowBoundsAndShowState(browser_.get(), bounds, show_state);\n",
      "  chrome::GetSavedWindowBoundsAndShowState(browser_.get(), bounds, show_state);\n"

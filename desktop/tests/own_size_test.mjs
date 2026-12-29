@@ -3,6 +3,7 @@
 import { list, out, quit, sleep, start, Target, test, until } from "./browser.mjs";
 
 process.env.CRA_PANELS = "1";
+process.env.PLACED = "0";
 const wayland = !!process.env.WAYLAND_DISPLAY;
 const interfaces = async () => (await list()).filter((t) => t.url.startsWith("chrome://yor"));
 const size = (ui) => ui.eval("[innerWidth, innerHeight].join()");

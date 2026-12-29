@@ -351,7 +351,8 @@ final class Shared {
     /// The engine is asked for a window, `id`'s.
     func ask(for id: UUID, in window: UUID) {
         coming.append(id)
-        order("newWindow", in: window)
+        // Settings, the import and a Little Window have a size of their own: not maximized because the last window was.
+        order("newWindow", text: panelsComing[id] != nil || littlesComing[id] != nil ? "ownSize" : nil, in: window)
     }
 
     /// AppDelegate.openNewWindow: New Window, New Incognito Window and Blank Window; `url`: with that page, not the bar.

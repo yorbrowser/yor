@@ -2109,6 +2109,7 @@ void CraView::RunOrder(const std::string& json) {
   } else if (!id.empty() && RunOn(ContentsOf(id), *verb)) {
   } else if (const auto command = kEngineCommands.find(*verb); command != kEngineCommands.end()) {
     // The page's own go to its browser; the window's are this one's.
+    base::AutoReset<bool> own_size(&g_own_size, *verb == "newWindow" && text && *text == "ownSize");
     // At the last step, where Chrome has nothing to do, the zoom is said all the same.
     if (!chrome::ExecuteCommand(verb->ends_with("Window") ? browser_.get() : ShownBrowser(), command->second) && verb->contains("oom")) {
       TellZoom(Shown());
