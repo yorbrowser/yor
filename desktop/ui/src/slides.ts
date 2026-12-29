@@ -92,11 +92,21 @@ export class Slides {
   }
 }
 
+/** [SpaceListView.sync] The row under the pointer, closed with its ✕, takes no click any more, which is the end of `:hover`: it fades with what
+    that gave it. */
+const hovers = ["display", "background-color", "color", "padding-right", "margin-right"];
+function keepsLook(node: HTMLElement) {
+  if (!node.matches(":hover")) return;
+  const all = [node, ...node.querySelectorAll<HTMLElement>("*")].map((e) => [e, getComputedStyle(e)] as const).map(([e, is]) => [e, hovers.map((name) => [name, is.getPropertyValue(name)] as const)] as const);
+  for (const [e, look] of all) for (const [name, is] of look) e.style.setProperty(name, is);
+}
+
 /** A row on its way out; or the rows (`in …`) of a folder that goes, and a folder's card (`box …`), all together. */
 export function leaves(node: HTMLElement, { id }: { id: string }): TransitionConfig {
   const was = now?.stood.get(id), within = node.parentElement?.closest<HTMLElement>("[data-in]")?.dataset.in;
   const closing = id.startsWith("in ") && now?.stays.has(id.slice(3));
   if (!now || !was || closing || now.stays.has(id) || now.open.has(id.replace(/^(in|box) /, "")) || within && !now.open.has(within)) return { duration: 0 };
+  keepsLook(node);
   now.leaving.push([node, was]);
   return { duration: now.ms, easing: now.ease, css: (t) => `opacity: ${t}` };
 }

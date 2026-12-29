@@ -209,3 +209,24 @@ describe("a tab dragged over the favorites [SpaceColumnView.dropChanged]", () =>
     expect(css("Sidebar.svelte", ".favorites")).toContain("align-content: start");
   });
 });
+
+describe("a row closed with its ✕ [SpaceListView.sync]", () => {
+  const w = theWindow(), real = [Element.prototype.matches, Element.prototype.getBoundingClientRect, window.getComputedStyle] as const;
+  afterEach(() => { [Element.prototype.matches, Element.prototype.getBoundingClientRect, window.getComputedStyle] = real; });
+  it("fades as the pointer had it: with its grey and its ✕", () => {
+    window.matchMedia = ((query: string) => ({ matches: !query.includes("reduced-motion"), addEventListener() {}, removeEventListener() {} })) as never;
+    Element.prototype.animate = (() => ({ cancel() {}, onfinish: null, finished: new Promise(() => {}) })) as never;
+    Element.prototype.getBoundingClientRect = () => new DOMRect(0, 10, 200, 40);
+    const tell = w.retell((s) => inSpace(s, { today: list("a", "b", "c"), selectedTab: "a" }));
+    const [under, other] = [w.row("b"), w.row("c")], hovered = () => under.style.pointerEvents !== "none";
+    Element.prototype.matches = function (this: Element, of: string) { return of === ":hover" ? this === under && hovered() : real[0].call(this, of); } as never;
+    window.getComputedStyle = ((e: Element) => {
+      const is: Record<string, string> = { "background-color": e === under && hovered() ? "rgb(1, 2, 3)" : "rgba(0, 0, 0, 0)", display: e.matches(".close") ? (under.contains(e) && hovered() ? "grid" : "none") : "flex" };
+      return { getPropertyValue: (name: string) => is[name] ?? "" };
+    }) as never;
+    tell(inSpace(w.now, { today: list("a") }));
+    expect([under.isConnected, under.style.pointerEvents]).toEqual([true, "none"]);
+    expect([under.style.backgroundColor, under.querySelector<HTMLElement>(".close")!.style.display]).toEqual(["rgb(1, 2, 3)", "grid"]);
+    expect([other.style.backgroundColor, other.querySelector<HTMLElement>(".close")!.style.display]).toEqual(["", ""]);
+  });
+});
