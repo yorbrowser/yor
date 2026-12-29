@@ -59,7 +59,8 @@
   .faded > .open > :global(*), .named.faded > :global(*) { opacity: 0.5; }
   .close { display: none; place-items: center; flex: none; width: 24px; height: 24px; margin-right: 2px; border-radius: round(6 * var(--cornerUnit), 1px); color: var(--rowClose); --hoverFade: 0.1s; }
   .close.row { position: absolute; right: 6px; top: calc(50% - 12px); margin: 0; }
-  .cell:hover .close, .split:hover .close.row, .close:focus-visible { display: grid; }
+  /* [SplitRowView.refreshButtons] The panes show theirs together. */
+  .split:hover .close:not(.instead), .cell:hover .close, .close:focus-visible { display: grid; }
   .named { display: flex; align-items: center; gap: 11px; min-width: 0; padding-left: 6px; }
   .count, .emoji { display: grid; place-items: center; flex: none; width: var(--favicon); height: var(--favicon); font-size: 14px; }
   .count { border-radius: 3.5px; background: var(--badge); font-size: 10px; font-weight: 700; }

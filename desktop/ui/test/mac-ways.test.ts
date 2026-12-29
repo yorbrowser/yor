@@ -151,6 +151,11 @@ describe("a split's row", () => {
     expect(css("SplitRow.svelte", ".split:is(:hover, :has(> .close:focus-visible)) > :has(+ .close)")).toBe(`margin-right: ${m("cellToButton") + m("button") + m("buttonInset") - m("cellInset")}px;`);
     expect(css("SplitRow.svelte", "i")).toContain(`position: absolute; left: -${m("cellGap") / 2 + 0.5}px`);
   });
+  it("open in Today, has the ✕ of every pane while the pointer is on the row [refreshButtons]", () => {
+    w.retell((s) => inSpace(s, { today: [split()], pinned: [], selectedTab: "1" }));
+    expect(at().querySelectorAll(".cell > .close")).toHaveLength(3);
+    expect(css("SplitRow.svelte", ".split:hover .close:not(.instead), .cell:hover .close, .close:focus-visible")).toBe("display: grid;");
+  });
 });
 
 describe("a row whose name is typed", () => {
