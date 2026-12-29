@@ -140,7 +140,10 @@ extension Shell {
             guard let id = command.id, let on = command.on, let answer = shared.leaves.answered(id, leaves: on) else { return false }
             switch answer {
             case .closes(let what, let window): (shared.windows[window] ?? self).leave(what)
-            case .stays(let what, let window): (shared.windows[window] ?? self).stay(what)
+            case .stays(let what, let window):
+                // Ctrl+W on picks counted it among those one Reopen brings back (askPagesBeforeClosing).
+                store.closeCanceled(id)
+                (shared.windows[window] ?? self).stay(what)
             }
         case .lastCloses: quit()
         // `text`: how its process ended, nothing once it has one again; `n`: the error code.

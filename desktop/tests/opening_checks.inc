@@ -223,10 +223,23 @@ void MovesFavorite() {
   Expect(Setting("behavior", "sharedFavorites", "off"), "off again");
 }
 
+// A page that stays when several picks close isn't among those Ctrl+Shift+T brings back together.
+void StaysOutOfReopen() {
+  NewSpace("Picks");
+  Loaded("Base", "https://pick.test/base");
+  const std::string stays = Loaded("Barb", "https://pick.test/barb"), goes = Loaded("Fin", "https://pick.test/fin");
+  Loaded("Gill", "https://pick.test/gill");
+  Expect(Pick("Barb") && Pick("Fin") && Picked() == 3 && Perform("closeTab"), "Ctrl+W on three");
+  Expect(PageAnswers(stays, false) && PageAnswers(goes, true) && PageAnswers(IdOf("Gill"), true) && In("today", "Barb") && !In("today", "Fin"), "one stays");
+  Expect(Do("closeTab", stays) && PageAnswers(stays, true) && !In("today", "Barb"), "and closes later, alone");
+  Expect(Perform("reopenClosedTab") && In("today", "Barb") && !In("today", "Fin") && !In("today", "Gill"), "it comes back alone");
+  Expect(Perform("reopenClosedTab") && In("today", "Fin") && In("today", "Gill"), "then the others together");
+}
+
 void Opening(const std::string& only) {
   const std::pair<const char*, void (*)()> all[] = {{"clears", ClearsLast}, {"routes", RoutesLinks}, {"beside", OpensBesideItsPage}, {"extension", ExtensionsPage}, {"permission", PermissionMoves},
                                                     {"container", SeparatesInContainer}, {"wrap", SpacesWrap}, {"split", ClosesFavoriteSplit}, {"error", ErrorKeepsName}, {"passwords", SitesPasswords},
-                                                    {"opened", ShowsOpened}, {"favorite", MovesFavorite}};
+                                                    {"opened", ShowsOpened}, {"favorite", MovesFavorite}, {"picks", StaysOutOfReopen}};
   for (const auto& [name, check] : all) {
     if (only.empty() || only == name) check();
   }
