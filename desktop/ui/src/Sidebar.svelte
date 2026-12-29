@@ -296,7 +296,7 @@
   </header>
   {#if !shell.addressInBar}<Address {shell} {tab} {send} {open} />{/if}
 
-  <div class={["column", { listing: listOpen }]} bind:this={list} bind:clientHeight={room}>
+  <div class="column" bind:this={list} bind:clientHeight={room}>
   <div class={["spaces", { under: listed.length > 0, shaded: listOpen, moving: pager.moving }]} style:--list="{listed.length * 56 - 16}px" style:margin-bottom={shell.player || shell.agents?.cards.length ? `${under + (shell.agents?.cards.length ?? 0) * 38}px` : undefined} role="presentation" ondrop={(e) => land(e, send)} ondragovercapture={(e) => arrives(e, findRow)} ondragover={(e) => overLists(e, (id) => shell.spaces.find((s) => s.id === id), !!shell.moveTo)} ondragleave={departs}>
     {#each strip as { s: space, by } (space.id)}
       <section class={{ glows: shell.look?.glow }} style:color-scheme={space.palette.dark ? "dark" : "light"} style={[colours(space), glow(shell.look, space.palette.dark)].filter(Boolean).join("; ")} style:translate={by - pager.at ? `${(by - pager.at) * width}px` : undefined} inert={!!by}>
@@ -353,12 +353,12 @@
     {/each}
   </div>
   {#if shell.agents?.cards.length && !listOpen}<AgentCards cards={shell.agents.cards} bottom={under} {send} {open} />{/if}
-  {#if shell.player?.island}<Island player={shell.player} {room} covered={listOpen} {send} />{:else if shell.player}<Player player={shell.player} {room} covered={listOpen} {send} />{/if}
+  <div class={["below", { covered: listOpen }]}>{#if shell.player?.island}<Island player={shell.player} {room} covered={listOpen} {send} />{:else if shell.player}<Player player={shell.player} {room} covered={listOpen} {send} />{/if}</div>
   <Downloads rows={listed} shown={listOpen} {from} {send} {open} />
   {#if shell.downloads.renamed}{#key shell.downloads.renamed.n}<DownloadRenameCard card={shell.downloads.renamed} dark={space.palette.dark} {library} {send} />{/key}{/if}
   </div>
 
-  {#if shell.updateCard}<UpdateCard card={shell.updateCard} palette={space.palette} {send} />{/if}
+  {#if shell.updateCard}<div class={["below", { covered: listOpen }]}><UpdateCard card={shell.updateCard} palette={space.palette} {send} /></div>{/if}
   {#if pager.shown}<NewSpacePlus {pager} dark={space.palette.dark} />{/if}
 
   <footer>
@@ -417,6 +417,9 @@
   .spaces.under { pointer-events: none; mask-image: linear-gradient(to top, rgb(0 0 0 / calc(1 - var(--shade))) calc(var(--list) + 1px), #000 calc(var(--list) + 171px)); }
   /* [PagerMask.fade] The tabs come back once the rows have gone, never through them. */
   .spaces.shaded { --shade: 1; transition: --shade 0.18s ease-in-out; }
+  /* [SidebarView.coverBelowList] The player and the update's card go as the tabs do, and then take no click. */
+  .below { flex: none; transition: opacity 0.13s ease-in-out 0.11s; }
+  .below.covered { visibility: hidden; opacity: 0; transition: opacity 0.18s ease-in-out, visibility 0s 0.18s; }
   .spaces.moving { pointer-events: none; }
   .gone { visibility: hidden; }
   /* Its own colours: the space left keeps them while it slides away. */

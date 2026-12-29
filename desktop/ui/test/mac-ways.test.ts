@@ -2,6 +2,7 @@
 import { flushSync } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Row, ShellState } from "../src/host";
+import { css } from "./mac";
 import { inSpace, row, theWindow } from "./window";
 
 const list = (...ids: string[]) => ids.map((id) => row(id, id));
@@ -72,5 +73,23 @@ describe("a folder's preview", () => {
     tell({ ...w.now, folderPreview: { id: "f", title: "f", tabs: [], adds: false, height: 98 } });
     tell({ ...w.now, renaming: "a name" });
     expect(said()).toEqual(["f", "close"]);
+  });
+});
+
+describe("the downloads' list over what is above the Library button [SidebarView.coverBelowList]", () => {
+  const w = theWindow();
+  it("has the player and the update's card out of sight and out of reach while it is open (#1747)", () => {
+    const look = { dark: false, fill: "white", ink: "black", title: "black", hover: "white", placeholder: "white", filled: "white", empty: "white", knob: "white" };
+    const player = { cards: [{ id: "a", title: "A song", playing: true }], look };
+    const tell = w.retell((s) => ({ ...s, player, updateCard: { title: "Yor 9 is ready", kind: "ready" } }) as unknown as ShellState);
+    const below = () => [".player", ".card"].map((of) => document.querySelector(`aside .below ${of}`)!.closest(".below")!.classList.contains("covered"));
+    expect(below()).toEqual([false, false]);
+    tell({ ...w.now, downloads: { rows: [{ id: "d", name: "file.zip" }] } } as unknown as ShellState);
+    expect(below()).toEqual([true, true]);
+    tell({ ...w.now, downloads: {} } as unknown as ShellState);
+    expect(below()).toEqual([false, false]);
+    // As the tabs behind the rows: out in 0.18 s, then gone; back once the rows have left.
+    expect(css("Sidebar.svelte", ".below.covered")).toContain("visibility: hidden; opacity: 0; transition: opacity 0.18s ease-in-out, visibility 0s 0.18s");
+    expect(css("Sidebar.svelte", ".below")).toContain("transition: opacity 0.13s ease-in-out 0.11s");
   });
 });

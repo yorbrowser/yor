@@ -198,7 +198,7 @@ describe("updates", () => {
     w.retell((s) => ({ ...s, updateCard: { title: "An update is ready!", subtitle: "Click to restart" } }));
     const card = document.querySelector<HTMLElement>("aside .card .does")!;
     expect(card.textContent!.trim()).toBe("An update is ready!Click to restart");
-    expect(card.parentElement!.nextElementSibling!.tagName).toBe("FOOTER");
+    expect(card.closest(".below")!.nextElementSibling!.tagName).toBe("FOOTER");
     card.click();
     document.querySelector<HTMLElement>("aside .card [aria-label=Dismiss]")!.click();
     expect(asked()).toEqual(["banner", "dismiss"]);
