@@ -304,3 +304,25 @@ describe("the page behind a Peek [showPeekVeil]", () => {
     expect(peekLook.lead).toBe(Math.round(1000 / Number(lead)));
   });
 });
+
+describe("the Library, as something chosen in the command bar closes it [closeLibrary]", () => {
+  const w = theWindow();
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+  it("goes in 0.1 s, and on its spring otherwise", () => {
+    window.matchMedia = ((query: string) => ({ matches: !query.includes("reduced-motion"), addEventListener() {}, removeEventListener() {} })) as never;
+    Element.prototype.animate = (() => ({ cancel() {}, onfinish: null, finished: new Promise(() => {}) })) as never;
+    const library = { page: "spaces" } as unknown as ShellState["library"], bar = { placeholder: "", query: "", push: { version: 1, text: "", selected: false }, previewVersion: 0, selected: 0, rows: [], places: 2 } as unknown as ShellState["bar"];
+    const there = () => { flushSync(); return !!document.querySelector(".side.receding"); }, wait = (ms: number) => { vi.advanceTimersByTime(ms); return there(); };
+    const tell = w.retell((s) => ({ ...s, bar: undefined, library: undefined }));
+    const gone = (more: Partial<ShellState>) => {
+      tell({ ...w.now, library, bar: undefined }); wait(3000);
+      tell({ ...w.now, ...more });
+      expect(there()).toBe(true);
+      tell({ ...w.now, library: undefined, bar: undefined });
+      return [wait(60), wait(80)];
+    };
+    expect(gone({ bar })).toEqual([true, false]);
+    expect(gone({})).toEqual([true, true]);
+  });
+});

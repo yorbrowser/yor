@@ -29,7 +29,7 @@
   import MediaPreview from "./MediaPreview.svelte";
   import { createMenu, hexOf, rowMenu, shareMenu, type MenuItem } from "./menus";
   import { fingers, lifted } from "./touch";
-  import { lingers, moves, sidebarEase, sidebarMs, spaceMs, turns } from "./motion";
+  import { bezier, lingers, moves, sidebarEase, sidebarMs, spaceMs, turns } from "./motion";
   import { Pager } from "./pager.svelte";
   import { colours as coloursOf } from "./palette";
   import { pinDrag, pressPin } from "./pins";
@@ -218,7 +218,7 @@
     step();
   }
   function follow(next: ShellState) {
-    const was = library, opening = !shell?.library && !!next.library, closing = !!shell?.library && !next.library;
+    const was = library, opening = !shell?.library && !!next.library, closing = !!shell?.library && !next.library, picked = !!shell?.bar && !next.bar;
     if (next.library) library = next.library;
     if (next.library) {
       const to = libraryWidth(next.library.page, next.spaces.length, innerWidth), from = wide;
@@ -228,13 +228,20 @@
     }
     if (!opening && !closing) return;
     asked = false;
-    if (closing) { dropped = false; if (reveal && toward !== 0) slideTo(0); else if (!reveal) gone(); } else if (gripped !== undefined) reveal = gripped; else if (!dropped) slideTo(1);
+    if (closing) { dropped = false; if (reveal && toward !== 0) { if (picked) shut(); else slideTo(0); } else if (!reveal) gone(); } else if (gripped !== undefined) reveal = gripped; else if (!dropped) slideTo(1);
   }
   // Two fingers on it [LibrarySwipe]: `gripped` is where they have it, and `toward` where it goes once let go. It opens as they
   // set off, so `asked` until the shell has, and `dropped` when they gave it up before.
   let gripped: number | undefined, toward: number | undefined, asked = false, dropped = false;
   let swiped = $state(false);
   const gone = () => { library = undefined; wide = 0; swiped = false; };
+  /** [closeLibrary] Something was chosen in the command bar: it goes in 0.1 s, not on the fingers' spring. */
+  function shut() {
+    const from = reveal;
+    cancelAnimationFrame(sliding);
+    toward = 0;
+    run(100, bezier(0, 0, 0.58, 1), (t) => (reveal = from * (1 - t)), (id) => (sliding = id), () => { toward = undefined; gone(); });
+  }
   function slideTo(to: 0 | 1, speed = 0) {
     cancelAnimationFrame(sliding);
     toward = to;
