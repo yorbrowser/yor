@@ -184,12 +184,18 @@
   const enter = (n: HTMLElement) => still ? { duration: 0 } : floats ? reveal(n, { spring: shell.floating?.placed ? undefined : shell.floating?.spring, right }) : sidebarSlide(n, right);
   const leave = (n: HTMLElement) => n.classList.contains("floating") ? tuck(n, n.classList.contains("right")) : sidebarSlide(n, n.classList.contains("right"));
 
+  /** [SidebarReveal.row] The list goes to a row as it becomes the open one, as the keys come to it or as it is asked for: at no other state,
+      and never while a row is dragged. */
+  let went: { open?: string; ring?: string; asked?: number } = {}, stops: (() => void) | undefined;
   $effect(() => {
-    void shell.reveals;
-    const on = shell.ring;
-    const row = node?.querySelector<HTMLElement>("section:not([inert]) .ringed") ?? (on ? null : node?.querySelector<HTMLElement>("section:not([inert]) nav .row.selected"));
-    if (row) return comes(row);
+    const row = node?.querySelector("section:not([inert]) nav [aria-current=page]")?.closest<HTMLElement>(".row"), ringed = node?.querySelector<HTMLElement>("section:not([inert]) .ringed");
+    const was = went, now = went = { open: row ? `${space.id} ${row.dataset.row}` : undefined, ring: shell.ring, asked: shell.reveals };
+    const asked = now.asked !== was.asked, to = now.ring ? (asked || now.ring !== was.ring) && ringed : (asked || now.open !== was.open) && row;
+    if (!to || untrack(() => drag.id)) return;
+    stops?.();
+    stops = comes(to);
   });
+  $effect(() => () => stops?.());
   const lists = $state<Record<string, HTMLElement>>({});
   const findRow = (id: string) => { const all = (rows: Row[]): Row[] => rows.flatMap((r) => [r, ...all(r.children)]); return all(shell.spaces.flatMap((s) => [...s.favorites, ...s.pinned, ...s.today])).find((r) => r.id === id); };
   /** [SpaceColumnView.dropSlot] what is dragged over the favorites opens a slot under the pointer, the tiles after it move along, and a favorite waits
