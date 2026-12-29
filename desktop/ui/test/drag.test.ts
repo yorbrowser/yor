@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { flushSync } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import numbers from "../src/drag.json";
+import type { Row } from "../src/host";
 import { band, edge, fastest, landing, scrolls, type Carried, type Place, type Under } from "../src/drop";
 import { between, drawn, gapAt, keep, lifted, type Card } from "../src/gap";
 import { core, css, mac, number } from "./mac";
@@ -230,6 +231,28 @@ describe("a row dragged", () => {
     moved = [];
     tell(inSpace(w.now, { today: [f(false), ...list("a")], pinned: [], favorites: [] }));
     expect(moved.find((m) => (m.node as HTMLElement).dataset.row === "a")!.ms).toBe(250);
+  });
+  it("hides what a closing folder holds before the rows under it move, as the Mac does", () => {
+    const sub = (expanded: boolean) => ({ ...row("sub", "sub", { children: list("z") }), expanded });
+    const f = (expanded: boolean, peeked?: Row["peeked"]) => ({ ...row("f", "f", { children: [...list("x", "y"), sub(true)] }), expanded, peeked });
+    const shown = () => [...document.querySelectorAll<HTMLElement>(`${section}[data-row]`)].map((r) => r.dataset.row);
+    const tell = show([f(true), ...list("a")]);
+    expect(shown()).toEqual(["f", "x", "y", "sub", "z", "a"]);
+    moved = [];
+    tell(inSpace(w.now, { today: [f(false), ...list("a")], pinned: [], favorites: [] }));
+    expect(shown(), "nothing left to fade under what slides up").toEqual(["f", "a"]);
+    expect(moved.filter((m) => (m.node as HTMLElement).dataset.row === "a").map((m) => [m.frames[0], m.ms])).toEqual([[{ translate: "0px 164px" }, 250]]);
+    // The open tab stays in sight: it slides from where it was, drawn once.
+    tell(inSpace(w.now, { today: [f(true), ...list("a")], pinned: [], favorites: [] }));
+    moved = [];
+    tell(inSpace(w.now, { today: [f(false, [{ row: row("y", "y"), list: "f", index: 1 }] as Row["peeked"]), ...list("a")], pinned: [], favorites: [] }));
+    expect(shown()).toEqual(["f", "y", "a"]);
+    expect(moved.find((m) => (m.node as HTMLElement).dataset.row === "y")!.frames[0]).toEqual({ translate: "0px 41px" });
+    // A folder that goes, open, still fades with its rows.
+    tell(inSpace(w.now, { today: [f(true), ...list("a")], pinned: [], favorites: [] }));
+    tell(inSpace(w.now, { today: list("a"), pinned: [], favorites: [] }));
+    expect(shown()).toContain("x");
+    expect(mac("Sidebar/List/SpaceListView")).toContain("Arc hides the contents of a closing folder before the rows below it move.");
   });
   it("has a place for the first pinned tab, in the lists alone (15)", () => {
     show(list("a", "b"));

@@ -1,5 +1,6 @@
 // The rows of a list as they change place [SpaceListView.placeViews]: each keeps its size and slides from where it was drawn,
-// a new one fades in, and one that goes fades where it stood while the others slide over it.
+// a new one fades in, and one that goes fades where it stood while the others slide over it. What a closing folder holds
+// goes at once, before anything moves, as Arc's does: it would be seen through the rows that slide up.
 import type { TransitionConfig } from "svelte/transition";
 import type { Row } from "./host";
 import { drag } from "./drag.svelte";
@@ -77,10 +78,11 @@ export class Slides {
   }
 }
 
-/** A row on its way out; or a folder's rows (`in …`) and its card (`box …`), all together. */
+/** A row on its way out; or the rows (`in …`) of a folder that goes, and a folder's card (`box …`), all together. */
 export function leaves(node: HTMLElement, { id }: { id: string }): TransitionConfig {
   const was = now?.stood.get(id), within = node.parentElement?.closest<HTMLElement>("[data-in]")?.dataset.in;
-  if (!now || !was || now.stays.has(id) || now.open.has(id.replace(/^(in|box) /, "")) || within && !now.open.has(within)) return { duration: 0 };
+  const closing = id.startsWith("in ") && now?.stays.has(id.slice(3));
+  if (!now || !was || closing || now.stays.has(id) || now.open.has(id.replace(/^(in|box) /, "")) || within && !now.open.has(within)) return { duration: 0 };
   now.leaving.push([node, was]);
   return { duration: now.ms, easing: now.ease, css: (t) => `opacity: ${t}` };
 }
