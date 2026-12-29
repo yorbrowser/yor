@@ -2089,13 +2089,14 @@ void CraView::RunOrder(const std::string& json) {
     ToggleNetworkPanel(ContentsOf(id));
   } else if (*verb == "deleteHistory" && text) {
     DeleteHistoryURL(ShownBrowser()->GetProfile(), *text);
-  } else if (*verb == "load") {
+  } else if (*verb == "load" || *verb == "duplicatePage") {
     const std::optional<base::DictValue> state = ShellState();
     const std::optional<Tabs> tabs = state ? ReadTabs(*state) : std::nullopt;
     if (tabs && tabs->urls.contains(id) && !PageFor(id)) {
       base::AutoReset<bool> showing(&showing_, true);
       // 1: nothing in it yet, for an agent that looks at its first load.
-      AddTab(*tabs, id, /*empty=*/run->FindInt("n") == 1);
+      // duplicatePage: `text`, the tab whose page it has.
+      AddTab(*tabs, id, /*empty=*/run->FindInt("n") == 1, *verb == "duplicatePage" && text ? PageAnywhere(*text) : nullptr);
     }
   } else if (*verb == "newIncognitoWindow") {
     // The profile of the space it is opened from: its extensions, and which of them it allows in incognito.
@@ -2907,13 +2908,21 @@ void CraView::CloseGone() {
   }
 }
 
-content::WebContents* CraView::AddPage(TabStripModel& model, const std::string& url, bool show, const std::pair<std::string, int>* state) {
+content::WebContents* CraView::AddPage(TabStripModel& model, const std::string& url, bool show, const std::pair<std::string, int>* state, content::WebContents* like) {
   content::WebContents::CreateParams params(model.profile());
   params.initially_hidden = !show;
   std::unique_ptr<content::WebContents> contents = content::WebContents::Create(params);
   content::WebContents* added = contents.get();
+  if (like) {
+    // Before the page is anywhere: only a new one takes it.
+    added->GetController().CopyStateFrom(&like->GetController(), /*needs_reload=*/true);
+  }
   // The strip's TabModel attaches Chrome's tab helpers, so extensions, passwords and downloads work in it.
   model.InsertWebContentsAt(model.count(), std::move(contents), show ? ADD_ACTIVE : ADD_NONE);
+  if (like) {
+    added->GetController().LoadIfNecessary();
+    return added;
+  }
   if (state && RestorePageState(added, state->first, state->second)) {
     return added;
   }
@@ -2925,7 +2934,7 @@ content::WebContents* CraView::AddPage(TabStripModel& model, const std::string& 
   return added;
 }
 
-content::WebContents* CraView::AddTab(const Tabs& tabs, const std::string& id, bool empty) {
+content::WebContents* CraView::AddTab(const Tabs& tabs, const std::string& id, bool empty, content::WebContents* like) {
   const std::string folder = ProfileOf(tabs, id);
   Side* side = IsOwn(folder) ? nullptr : SideFor(folder);
   if (!IsOwn(folder) && !side) {
@@ -2946,6 +2955,13 @@ content::WebContents* CraView::AddTab(const Tabs& tabs, const std::string& id, b
     PageFor(contents)->TellAll();
     return contents;
   }
+  if (like) {
+    // Only where it is, and of the same profile (createPageInProfile).
+    content::NavigationEntry* entry = like->GetController().GetLastCommittedEntry();
+    if (like->GetBrowserContext() != strip.profile() || !entry || entry->IsInitialEntry() || like->GetLastCommittedURL() != GURL(tabs.urls.at(id))) {
+      like = nullptr;
+    }
+  }
   // The list its last page had, a reopened Peek's or the tab's.
   std::optional<std::pair<std::string, int>> state;
   if (auto peek = peek_states_.extract(id)) {
@@ -2953,7 +2969,7 @@ content::WebContents* CraView::AddTab(const Tabs& tabs, const std::string& id, b
   } else if (!empty && !strip.profile()->IsOffTheRecord()) {
     state = ShellLibrary::Get().History(id);
   }
-  content::WebContents* contents = AddPage(strip, empty ? "" : tabs.urls.at(id), /*show=*/false, state ? &*state : nullptr);
+  content::WebContents* contents = AddPage(strip, empty ? "" : tabs.urls.at(id), /*show=*/false, state ? &*state : nullptr, like);
   PageFor(contents)->id = id;
   // Its load began before it had its id, which nobody was told: the loading bar would miss it. After this state is done with.
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce([](base::WeakPtr<CraView> self, const std::string& id) {

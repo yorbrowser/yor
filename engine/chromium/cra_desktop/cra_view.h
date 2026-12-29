@@ -325,10 +325,11 @@ class CraView : public views::WebView,
   std::unique_ptr<tabs::TabModel> Give(const std::string& id);
   void Take(std::unique_ptr<tabs::TabModel> tab, const std::string& id);
   bool PageIsNew(const Page& page) const;
-  // A link waiting for its load gives it what the link's own new tab would have (opened_link.h).
-  content::WebContents* AddPage(TabStripModel& model, const std::string& url, bool show, const std::pair<std::string, int>* state = nullptr);
-  // The page of the shell's tab `id`, muted if the tab is; null while its profile loads.
-  content::WebContents* AddTab(const Tabs& tabs, const std::string& id, bool empty = false);
+  // A link waiting for its load gives it what the link's own new tab would have (opened_link.h). `like`: with that page's back and
+  // forward list and session storage.
+  content::WebContents* AddPage(TabStripModel& model, const std::string& url, bool show, const std::pair<std::string, int>* state = nullptr, content::WebContents* like = nullptr);
+  // The page of the shell's tab `id`, muted if the tab is; null while its profile loads. `like`: the page of the tab it is a copy of.
+  content::WebContents* AddTab(const Tabs& tabs, const std::string& id, bool empty = false, content::WebContents* like = nullptr);
   Page* PageFor(const std::string& id);
   Page* PageFor(content::WebContents* contents);
   content::WebContents* ContentsOf(const std::string& id);

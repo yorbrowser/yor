@@ -5,6 +5,11 @@ import Foundation
 /// settles, as it goes out of sight and as it closes (cra_view.cc), and asks for it when the tab has a page again.
 extension Shared {
     func startPageHistories() {
+        // A duplicate has the page's history and session storage, and loads at once, before the tab moves on or closes (#1893).
+        store.duplicatePage = { [weak self] source, copy in
+            guard let self, pages[source] != nil else { return }
+            order("duplicatePage", id: copy, text: source.uuidString, in: holders[source] ?? store.activeWindowID)
+        }
         store.whenSecondaryLoaded { [weak self] in
             guard let self else { return }
             PageHistoryStore.shared.prune(keeping: store.pageHistoriesKept)

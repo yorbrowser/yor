@@ -15,7 +15,22 @@ bool Commits(const std::string& id, const std::string& url) {
 }
 bool Goes(const std::string& id) { return Send(R"({"do":"pageGone","id":")" + id + "\"}"); }
 
+// A duplicate has its page from the tab's, which is live (#1893); a tab with none has nothing to give.
+void DuplicatesPage() {
+  const std::string tab = Tab("Gannet"), url = "https://side.test/Gannet";
+  orders.clear();
+  Expect(Send(R"({"do":"perform","title":"duplicateTab"})") && Count("\"title\":\"Gannet\"") >= 2 && !Ordered("\"do\":\"duplicatePage\""), "with no page, only its address");
+  Expect(Commits(tab, url), "its page is there");
+  orders.clear();
+  Expect(Send(R"({"do":"perform","title":"duplicateTab"})") && Selected() == tab, "a copy, behind");
+  const size_t at = orders.find("\"do\":\"duplicatePage\",\"id\":\"");
+  Expect(at != std::string::npos && orders.find("\"text\":\"" + tab + "\"", at) != std::string::npos, "has its page from the tab's");
+  const std::string copy = orders.substr(orders.find("\"id\":\"", at) + 6, 36);
+  Expect(copy != tab && Has("\"" + copy + "\""), "and is in the state told with it");
+}
+
 void PageHistories() {
+  DuplicatesPage();
   const std::string one = "https://side.test/Crane", two = one + "/two", three = one + "/three";
   const std::string tab = Tab("Crane");
   Expect(Listed(tab).empty(), "a new tab has no list");
