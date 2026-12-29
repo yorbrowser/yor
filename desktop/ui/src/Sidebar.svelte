@@ -184,12 +184,18 @@
   const enter = (n: HTMLElement) => still ? { duration: 0 } : floats ? reveal(n, { spring: shell.floating?.placed ? undefined : shell.floating?.spring, right }) : sidebarSlide(n, right);
   const leave = (n: HTMLElement) => n.classList.contains("floating") ? tuck(n, n.classList.contains("right")) : sidebarSlide(n, n.classList.contains("right"));
 
+  /** [SidebarReveal.row] The list goes to a row as it becomes the open one, as the keys come to it or as it is asked for: at no other state,
+      and never while a row is dragged. */
+  let went: { open?: string; ring?: string; asked?: number } = {}, stops: (() => void) | undefined;
   $effect(() => {
-    void shell.reveals;
-    const on = shell.ring;
-    const row = node?.querySelector<HTMLElement>("section:not([inert]) .ringed") ?? (on ? null : node?.querySelector<HTMLElement>("section:not([inert]) nav .row.selected"));
-    if (row) return comes(row);
+    const row = node?.querySelector("section:not([inert]) nav [aria-current=page]")?.closest<HTMLElement>(".row"), ringed = node?.querySelector<HTMLElement>("section:not([inert]) .ringed");
+    const was = went, now = went = { open: row ? `${space.id} ${row.dataset.row}` : undefined, ring: shell.ring, asked: shell.reveals };
+    const asked = now.asked !== was.asked, to = now.ring ? (asked || now.ring !== was.ring) && ringed : (asked || now.open !== was.open) && row;
+    if (!to || untrack(() => drag.id)) return;
+    stops?.();
+    stops = comes(to);
   });
+  $effect(() => () => stops?.());
   const lists = $state<Record<string, HTMLElement>>({});
   const findRow = (id: string) => { const all = (rows: Row[]): Row[] => rows.flatMap((r) => [r, ...all(r.children)]); return all(shell.spaces.flatMap((s) => [...s.favorites, ...s.pinned, ...s.today])).find((r) => r.id === id); };
   /** [SpaceColumnView.dropSlot] what is dragged over the favorites opens a slot under the pointer, the tiles after it move along, and a favorite waits
@@ -205,12 +211,16 @@
   }
   $effect.pre(() => { if (!drag.id) slot = undefined; });
   const tilesIn = () => [...(node?.querySelectorAll("section:not([inert]) [data-tile]") ?? [])];
-  $effect.pre(() => { void slot; stood = new Map(tilesIn().map((e) => [e, e.getBoundingClientRect()])); });
+  const tileBox = () => node?.querySelector("section:not([inert]) .favorites");
+  $effect.pre(() => { void slot; stood = new Map([tileBox() ?? [], tilesIn()].flat().map((e) => [e, e.getBoundingClientRect()])); });
   $effect(() => {
     void slot;
     for (const s of slides) s.cancel();
     slides = [];
     if (!drag.id || !moves()) return;
+    // A line more, or one less: the list under them slides as they do.
+    const box = tileBox(), before = box && stood.get(box)?.height, now = box?.getBoundingClientRect().height;
+    if (box && before !== undefined && before !== now) slides.push(box.animate([{ height: `${before}px` }, { height: `${now}px` }], { duration: 150, easing: "ease-out" }));
     for (const e of tilesIn()) {
       const was = stood.get(e), is = e.getBoundingClientRect();
       if (was && (was.x !== is.x || was.y !== is.y)) slides.push(e.animate([{ translate: `${was.x - is.x}px ${was.y - is.y}px` }, {}], { duration: 150, easing: "ease-out" }));
@@ -223,7 +233,7 @@
   /** The open favorite in its site's colours, or one in a colour of its own. */
   function tile(f: Row, s: Space): string | undefined {
     const own = f.tile, dark = own ? isDark(own) : s.palette.dark, open = chosen(f, s), of = (f.split && f.children.find((p) => p.id === lit(s))) || f;
-    return [own ? `--tile: ${own}; --shade: ${dark ? "rgb(255 255 255 / 0.12)" : "rgb(0 0 0 / 0.07)"}` : "",
+    return [own ? `--tile: ${own}; --paint: ${dark ? "rgb(255 255 255 / 0.12)" : "rgb(0 0 0 / 0.07)"}` : "",
       // A split's own icon gives its colours; a symbol has none.
       open ? tileStyle(f.split?.symbol ? undefined : f.split?.emoji ? tintOfEmoji(f.split.emoji) : tintOf(of.icon ? `data:image/png;base64,${of.icon}` : iconSource(of.url, of)), dark, shell.look?.logoOutline) : ""].filter(Boolean).join("; ") || undefined;
   }
@@ -290,7 +300,7 @@
   </header>
   {#if !shell.addressInBar}<Address {shell} {tab} {send} {open} />{/if}
 
-  <div class={["column", { listing: listOpen }]} bind:this={list} bind:clientHeight={room}>
+  <div class="column" bind:this={list} bind:clientHeight={room}>
   <div class={["spaces", { under: listed.length > 0, shaded: listOpen, moving: pager.moving }]} style:--list="{listed.length * 56 - 16}px" style:margin-bottom={shell.player || shell.agents?.cards.length ? `${under + (shell.agents?.cards.length ?? 0) * 38}px` : undefined} role="presentation" ondrop={(e) => land(e, send)} ondragovercapture={(e) => arrives(e, findRow)} ondragover={(e) => overLists(e, (id) => shell.spaces.find((s) => s.id === id), !!shell.moveTo)} ondragleave={departs}>
     {#each strip as { s: space, by } (space.id)}
       <section class={{ glows: shell.look?.glow }} style:color-scheme={space.palette.dark ? "dark" : "light"} style={[colours(space), glow(shell.look, space.palette.dark)].filter(Boolean).join("; ")} style:translate={by - pager.at ? `${(by - pager.at) * width}px` : undefined} inert={!!by}>
@@ -347,12 +357,12 @@
     {/each}
   </div>
   {#if shell.agents?.cards.length && !listOpen}<AgentCards cards={shell.agents.cards} bottom={under} {send} {open} />{/if}
-  {#if shell.player?.island}<Island player={shell.player} {room} covered={listOpen} {send} />{:else if shell.player}<Player player={shell.player} {room} covered={listOpen} {send} />{/if}
+  <div class={["below", { covered: listOpen }]}>{#if shell.player?.island}<Island player={shell.player} {room} covered={listOpen} {send} />{:else if shell.player}<Player player={shell.player} {room} covered={listOpen} {send} />{/if}</div>
   <Downloads rows={listed} shown={listOpen} {from} {send} {open} />
   {#if shell.downloads.renamed}{#key shell.downloads.renamed.n}<DownloadRenameCard card={shell.downloads.renamed} dark={space.palette.dark} {library} {send} />{/key}{/if}
   </div>
 
-  {#if shell.updateCard}<UpdateCard card={shell.updateCard} palette={space.palette} {send} />{/if}
+  {#if shell.updateCard}<div class={["below", { covered: listOpen }]}><UpdateCard card={shell.updateCard} palette={space.palette} {send} /></div>{/if}
   {#if pager.shown}<NewSpacePlus {pager} dark={space.palette.dark} />{/if}
 
   <footer>
@@ -411,12 +421,15 @@
   .spaces.under { pointer-events: none; mask-image: linear-gradient(to top, rgb(0 0 0 / calc(1 - var(--shade))) calc(var(--list) + 1px), #000 calc(var(--list) + 171px)); }
   /* [PagerMask.fade] The tabs come back once the rows have gone, never through them. */
   .spaces.shaded { --shade: 1; transition: --shade 0.18s ease-in-out; }
+  /* [SidebarView.coverBelowList] The player and the update's card go as the tabs do, and then take no click. */
+  .below { flex: none; transition: opacity 0.13s ease-in-out 0.11s; }
+  .below.covered { visibility: hidden; opacity: 0; transition: opacity 0.18s ease-in-out, visibility 0s 0.18s; }
   .spaces.moving { pointer-events: none; }
   .gone { visibility: hidden; }
   /* Its own colours: the space left keeps them while it slides away. */
   section { --lift: 0 1px 1.6px light-dark(rgb(0 0 0 / 0.16), transparent); position: relative; grid-area: 1 / 1; color: var(--ink); display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0 var(--rowInset); }
   .tools { display: grid; margin-bottom: 8px; }
-  .favorites { display: grid; gap: var(--tileGap); margin-bottom: 2px; }
+  .favorites { display: grid; align-content: start; gap: var(--tileGap); margin-bottom: 2px; }
   .toFavorites { position: relative; display: grid; place-items: center; flex: none; height: 6px; border-radius: round(10 * var(--cornerUnit), 1px); overflow: hidden; font-size: 11px; font-weight: 500; white-space: nowrap; color: var(--secondary); transition: height 0.15s ease-out; }
   .toFavorites.aimed { height: 36px; background: var(--hover); }
   .agent { position: absolute; right: 4px; bottom: 4px; color: light-dark(#1c1c1f, #fff); }
@@ -424,9 +437,9 @@
   .favorites button:has(.agent.tint) { box-shadow: inset 0 0 0 1.5px #865fef; }
   @keyframes agent { from { box-shadow: 0 0 0 1px rgb(65 96 255 / 0.6), 0 0 6px rgb(134 95 239 / 0.6); } to { box-shadow: 0 0 0 1px rgb(65 96 255), 0 0 12px rgb(240 167 117); } }
   @media (prefers-reduced-motion: reduce) { .favorites button:has(.agent.glow) { animation: none; box-shadow: 0 0 0 1px rgb(65 96 255 / 0.8), 0 0 9px rgb(134 95 239 / 0.8); } }
-  .favorites button { position: relative; --iconSide: var(--tileFavicon); display: grid; place-items: center; height: var(--tileHeight); border-radius: var(--tileCorner); background: var(--pill);
-    transition: background 0.15s, scale 0.2s cubic-bezier(0.34, 1.7, 0.64, 1); }
-  .favorites button:hover { background: var(--pillHover); }
+  .favorites button { position: relative; --iconSide: var(--tileFavicon); display: grid; place-items: center; height: var(--tileHeight); border-radius: var(--tileCorner); background: color-mix(in srgb, var(--pillHover) calc(100% * var(--hovered)), var(--pill));
+    transition: --hovered 0.15s, scale 0.2s cubic-bezier(0.34, 1.7, 0.64, 1); }
+  .favorites button:hover { --hovered: 1; }
   /* [FavoriteFill, FavoriteRim, FavoriteTileShadow] */
   .favorites button.selected { background: var(--openFill); box-shadow: 0 1px 4px rgb(0 0 0 / 0.1); }
   .favorites button.selected::before { content: ""; position: absolute; inset: 0; padding: 2px; border-radius: inherit; background: var(--rim); opacity: var(--rimAlpha); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
@@ -435,8 +448,8 @@
   /* [FavoriteTileView.unreadDot] */
   .unread { position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--ink); opacity: 0.6; }
   .favorites small { position: absolute; top: 3px; right: 5px; font-size: 9px; font-weight: 600; line-height: 12px; }
-  .favorites button.painted { background: var(--tile); }
-  .favorites button.painted:hover, .favorites button.painted.selected { background: linear-gradient(var(--shade), var(--shade)) var(--tile); }
+  .favorites button.painted { --wash: color-mix(in srgb, var(--paint) calc(100% * var(--hovered)), transparent); background: linear-gradient(var(--wash), var(--wash)) var(--tile); }
+  .favorites button.painted.selected { --wash: var(--paint); }
   /* [UnloadedTabFade.opacity] */
   .favorites button.faded > :global(*) { opacity: 0.5; }
   .favorites button.waits { opacity: 0; }

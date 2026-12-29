@@ -17,7 +17,7 @@
 </script>
 
 <input {@attach focus} value={title} aria-label={t("Name")} spellcheck="false" onclick={(e) => e.stopPropagation()}
-  onkeydown={(e) => { e.stopPropagation(); if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "z" && e.currentTarget.value === title) send({ do: "act", id, title: "undoNew" }); else if (e.key === "Enter") end(e.currentTarget.value, true); else if (e.key === "Escape") end(undefined, true); }}
+  onkeydown={(e) => { e.stopPropagation(); if (e.isComposing) return; if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "z" && e.currentTarget.value === title) send({ do: "act", id, title: "undoNew" }); else if (e.key === "Enter") end(e.currentTarget.value, true); else if (e.key === "Escape") end(undefined, true); }}
   onkeyup={(e) => e.preventDefault()} onblur={(e) => left(e.currentTarget.value)} />
 
 <style>

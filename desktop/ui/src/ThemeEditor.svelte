@@ -76,6 +76,7 @@
 
   let typing = $state<string>();
   function code(e: KeyboardEvent) {
+    if (e.isComposing) return;
     if (e.key === "Enter") { run("hex", { url: typing ?? theme.hex }); typing = undefined; }
     else if (e.key === "Escape") { typing = undefined; (e.target as HTMLElement).blur(); }
     else return;
@@ -91,7 +92,7 @@
 </script>
 
 <svelte:window bind:innerHeight={windowHeight} bind:innerWidth={windowWidth} onblur={() => send({ do: "closeTheme" })}
-  onkeydown={(e) => { if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); send({ do: "closeTheme" }); } }} />
+  onkeydown={(e) => { if (e.key === "Escape" && !e.defaultPrevented && !e.isComposing) { e.preventDefault(); send({ do: "closeTheme" }); } }} />
 <div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) send({ do: "closeTheme" }); }}>
   <div class={["card", { light: theme.light }]} role="dialog" aria-label={t("Edit Theme Color")} style:left="{beside}px" style:top="{top}px" style:height="{tall}px" style:transform-origin="0 {click === undefined ? tall / 2 : Math.min(tall, Math.max(0, click - top))}px"
     onintroend={() => (landed = true)} onoutrostart={() => (landed = false)} {@attach blursPage(() => blurs && landed, () => 22, send)} in:reveal|global={{}} out:reveal|global={{ out: true }}>

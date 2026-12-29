@@ -40,6 +40,8 @@ struct PeekState: Encodable {
     var easel: Bool?
     /// A page from the Library: it joins no split either.
     var library: Bool?
+    /// Behind its page until that draws: the colour it told, or the canvas, black while websites are dark [CraBrowser.pageCanvasColor].
+    var ground: String
     var fill: String
     var ink: String
 }
@@ -59,6 +61,7 @@ extension Shell {
                          bar: PeekAddress.cardHasBar(showToolbar: store.settings.showToolbar, autoHidePeekToolbar: store.settings.autoHidePeekToolbar, easel: easel)
                              ? DesktopPaneBar(peek: peek.url, human: SuggestionEngine.humanURL(peek.url), back: nav.back, forward: nav.forward, loading: nav.loading, colour: ToolbarColor.hex(reported: nav.colour, remembered: nil)) : nil,
                          floats: floatsKind == .peek && !easel ? true : nil, easel: easel ? true : nil, library: peek.fromLibrary ? true : nil,
+                         ground: ToolbarColor.hex(reported: nav.colour, remembered: nil, canvas: shownDark ? "#000000" : nil) ?? "#FFFFFF",
                          fill: DesktopPalette.css(tones.fill), ink: DesktopPalette.css(tones.ink))
     }
 

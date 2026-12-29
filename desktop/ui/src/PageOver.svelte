@@ -8,13 +8,14 @@
   import Favicon from "./Favicon.svelte";
   import type { Command, PageExtras } from "./host";
   import { cutMiddle } from "./middle";
-  import { go as leave, grow } from "./motion";
+  import { go as leave, grow, moves } from "./motion";
   import look from "./page.json";
   import Reader from "./Reader.svelte";
   import { over } from "./pages.svelte";
 
-  let { extras, spot, cover, send }: {
+  let { extras, spot, hung, float, cover, send }: {
     extras?: PageExtras; /** Where a page is, in the window. */ spot: (id: string) => { x: number; y: number; w: number; h: number; /** Under a bar, whose corners the top ones are. */ barred?: boolean } | undefined;
+    /** How much of its top the bar that hides is over, and that bar's times, out and away. */ hung?: (id: string) => number; float?: { out: boolean; ms: number[] };
     cover: (...moves: unknown[]) => Attachment<HTMLElement>; send: (c: Command) => void;
   } = $props();
   const act = (title: string, more: { n?: number; on?: boolean; text?: string } = {}) => send({ do: "page", title, ...more });
@@ -59,6 +60,9 @@
   const crashes = $derived((extras?.crashes ?? []).flatMap((crash) => { const there = spot(crash.page); return there ? [{ crash, there }] : []; })), c = look.crash;
 
   const find = $derived(extras?.find), at = $derived(find && spot(find.page));
+  // [MainWindowController.refitFindPanel] It is under that bar, and moves as it does.
+  const below = $derived(find ? (hung?.(find.page) ?? 0) : 0);
+  let moved = $state(0);
   let field = $state<HTMLInputElement>();
   const focus = $derived(find?.focus);
   $effect(() => { if (focus && field) { field.focus(); field.select(); } });
@@ -130,7 +134,8 @@
 
 {#if find && at}
   <div class="find" role="search" style:left="{at.x + at.w - look.find.width - look.find.inset}px" style:top="{at.y + look.find.inset}px" style:width="{look.find.width}px" style:height="{look.find.height}px"
-    style:padding-right="{look.find.trailing}px" {@attach cover(at.x, at.y, at.w)}>
+    style:padding-right="{look.find.trailing}px" style:translate="0 {below}px" style:transition={float && moves() ? `translate ${float.ms[float.out ? 0 : 1]}ms ${float.out ? "ease-out" : "ease-in"}` : undefined} ontransitionend={(e) => { if (e.target === e.currentTarget) moved++; }}
+    {@attach cover(at.x, at.y, at.w, below, moved)}>
     <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M11.400 7.200a4.200 4.200 0 1 1-8.400 0 4.200 4.200 0 0 1 8.400 0ZM10.300 10.300l3 3" /></svg>
     <input bind:this={field} bind:value={typed} oninput={() => { told.push(typed); act("find", { text: typed }); }} onkeydown={key} placeholder={t("Find in page...")} aria-label={t("Find in page")} spellcheck="false" autocomplete="off" />
     {#if find.matches}<span class="count">{find.matches}</span>

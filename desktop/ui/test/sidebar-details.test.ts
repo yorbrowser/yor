@@ -1,4 +1,5 @@
 // Small things of the sidebar that show all day, next to the Mac's.
+import { readFileSync } from "node:fs";
 import { flushSync, tick } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Row, ShellState } from "../src/host";
@@ -33,10 +34,14 @@ describe("the row of arrows", () => {
 });
 
 describe("the dock", () => {
-  it("rests at the Mac's ink, and takes all of it under the pointer", () => {
+  it("rests at the Mac's ink, and takes all of it under the pointer; the space that opens has it at once [sync]", () => {
     expect(mac("Sidebar/List/SidebarView")).toContain("let opacity = 0.45 + 0.55 * ink");
-    expect(css("Dock.svelte", ".space")).toContain("--ink: 0; filter: saturate(calc(0.2 + 0.8 * var(--ink))); opacity: calc(0.45 + 0.55 * var(--ink))");
-    expect(css("Dock.svelte", ".space:hover")).toContain("--ink: 1");
+    expect(css("Dock.svelte", ".space")).toContain("--ink: 0; --inked: max(var(--ink), var(--hovered)); filter: saturate(calc(0.2 + 0.8 * var(--inked))); opacity: calc(0.45 + 0.55 * var(--inked))");
+    expect(css("Dock.svelte", ".space:hover")).toContain("--hovered: 1");
+    // Only the pointer's part of it fades.
+    expect(/transition: ([^;]*);/.exec(css("Dock.svelte", ".space"))![1]).toBe("--hovered 0.25s, background 0.25s, scale 0.2s cubic-bezier(0.34, 1.7, 0.64, 1)");
+    expect(css("Dock.svelte", ".dot::after")).not.toContain("transition");
+    expect(readFileSync("src/app.css", "utf8")).toContain('@property --hovered { syntax: "<number>"; inherits: true; initial-value: 0; }');
     expect(css("Dock.svelte", ".space.current")).toContain("--ink: 1");
   });
   it("the space two fingers bring takes the ink of the one they leave", () => {
@@ -53,6 +58,14 @@ describe("the dock", () => {
 });
 
 describe("a favorite", () => {
+  it("fades under the pointer, and opens at once [FavoriteTileView.refreshFill]", () => {
+    const of = (more = "") => css("Sidebar.svelte", `.favorites button${more}`);
+    expect(of()).toContain("background: color-mix(in srgb, var(--pillHover) calc(100% * var(--hovered)), var(--pill)); transition: --hovered 0.15s, scale 0.2s");
+    expect(of(":hover")).toBe("--hovered: 1;");
+    expect(of(".selected")).toContain("background: var(--openFill)");
+    expect(of(".painted")).toBe("--wash: color-mix(in srgb, var(--paint) calc(100% * var(--hovered)), transparent); background: linear-gradient(var(--wash), var(--wash)) var(--tile);");
+    expect(of(".painted.selected")).toBe("--wash: var(--paint);");
+  });
   const mail = (more: Partial<Row>) => (s: ShellState) => inSpace(s, { favorites: [row("mail", "Mail", more)] });
   it("has a dot while something in it is unread, but not open or counting down", () => {
     const tell = w.retell(mail({ unread: true }));

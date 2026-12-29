@@ -29,13 +29,14 @@
   import MediaPreview from "./MediaPreview.svelte";
   import { createMenu, hexOf, rowMenu, shareMenu, type MenuItem } from "./menus";
   import { fingers, lifted } from "./touch";
-  import { lingers, moves, sidebarEase, sidebarMs, spaceMs, turns } from "./motion";
+  import { bezier, lingers, moves, sidebarEase, sidebarMs, spaceMs, turns } from "./motion";
   import { Pager } from "./pager.svelte";
   import { colours as coloursOf } from "./palette";
   import { pinDrag, pressPin } from "./pins";
   import Navigation from "./Navigation.svelte";
   import NewSpace from "./NewSpace.svelte";
   import Peek from "./Peek.svelte";
+  import littleLook from "./little.json";
   import { allBut, around as cut, cardIn, look as peekLook, popAt, slideMs, standing, standingMs, stands } from "./peek";
   import { settling, settlingSpeed, underAlpha } from "./swipe";
   import Switcher from "./Switcher.svelte";
@@ -217,7 +218,7 @@
     step();
   }
   function follow(next: ShellState) {
-    const was = library, opening = !shell?.library && !!next.library, closing = !!shell?.library && !next.library;
+    const was = library, opening = !shell?.library && !!next.library, closing = !!shell?.library && !next.library, picked = !!shell?.bar && !next.bar;
     if (next.library) library = next.library;
     if (next.library) {
       const to = libraryWidth(next.library.page, next.spaces.length, innerWidth), from = wide;
@@ -227,13 +228,20 @@
     }
     if (!opening && !closing) return;
     asked = false;
-    if (closing) { dropped = false; if (reveal && toward !== 0) slideTo(0); else if (!reveal) gone(); } else if (gripped !== undefined) reveal = gripped; else if (!dropped) slideTo(1);
+    if (closing) { dropped = false; if (reveal && toward !== 0) { if (picked) shut(); else slideTo(0); } else if (!reveal) gone(); } else if (gripped !== undefined) reveal = gripped; else if (!dropped) slideTo(1);
   }
   // Two fingers on it [LibrarySwipe]: `gripped` is where they have it, and `toward` where it goes once let go. It opens as they
   // set off, so `asked` until the shell has, and `dropped` when they gave it up before.
   let gripped: number | undefined, toward: number | undefined, asked = false, dropped = false;
   let swiped = $state(false);
   const gone = () => { library = undefined; wide = 0; swiped = false; };
+  /** [closeLibrary] Something was chosen in the command bar: it goes in 0.1 s, not on the fingers' spring. */
+  function shut() {
+    const from = reveal;
+    cancelAnimationFrame(sliding);
+    toward = 0;
+    run(100, bezier(0, 0, 0.58, 1), (t) => (reveal = from * (1 - t)), (id) => (sliding = id), () => { toward = undefined; gone(); });
+  }
   function slideTo(to: 0 | 1, speed = 0) {
     cancelAnimationFrame(sliding);
     toward = to;
@@ -437,11 +445,12 @@
     if (!moving) { backness = to; return; }
     each(standingMs, (t) => (backness = from + (to - from) * standing(t, on)), () => { backness = to; returning = false; });
   }
-  let peeked: string | undefined, popped: number | undefined;
+  let peeked: string | undefined, popped: number | undefined, sought = false;
   $effect.pre(() => {
-    const id = peek?.id, pops = shell?.pops;
+    const id = peek?.id, pops = shell?.pops, seeks = peek?.phase === "finding";
     untrack(() => {
-      if (id !== peeked) { peeked = id; peekLanded = false; peekAt = undefined; if (!returning) veil(false, false); }
+      if (id !== peeked) { peeked = id; peekLanded = false; peekAt = undefined; if (!returning) veil(false, !id && sought && moves()); }
+      sought = seeks;
       if (pops !== popped && popped !== undefined && moves()) each(peekLook.pop[1]!, (t) => (pop = popAt(t)), () => (pop = 1));
       popped = pops;
     });
@@ -455,6 +464,15 @@
     const pane = panes?.panes.find((p) => p.id === id), bar = pane ? barOf(pane) : 0;
     if (!hole || (panes && !pane)) return undefined;
     return pane ? { x: hole.x + pane.frame.x, y: hole.y + pane.frame.y + bar, w: pane.frame.width, h: pane.frame.height - bar, barred: bar > 0 } : { x: hole.x, y: hole.y, w: hole.width, h: hole.height };
+  };
+  /** [ShellView.floatingToolbarCover] How much of a page's top the bar that hides is over, while it is out. */
+  const hung = (id: string) => {
+    const bar = shell?.floatBar;
+    if (!bar?.out) return 0;
+    if (id === peek?.id) return peek.floats ? peekLook.bar : 0;
+    if (shell!.little) return shell!.little.floats ? littleLook.bar : 0;
+    if (bar.title) return Math.max(0, 32 - (hole?.y ?? 0));
+    return !peek && panes?.panes.find((p) => p.id === id)?.floats ? 32 : 0;
   };
   /** Where the pages are, all of them. */
   const whole = $derived(hole && { x: hole.x, y: hole.y, w: hole.width, h: hole.height });
@@ -704,7 +722,7 @@
 {#if shell?.little && space}
   <div class={["window", { caption: shell.caption, full }]} style={colours} style:--captionWidths="{captionsWidth()}px" style:color-scheme="light dark" bind:this={frame} {@attach fingers}>
     <Little bind:this={littleOver} little={shell.little} easel={shell.easels?.[0]} locked={space.locked ? space : undefined} caption={!!shell.caption} back={shell.back} bar={!!shell.bar} line={shell.handoff ? bannerHeight : banner(shell.little.id)} float={shell.floatBar} bind:page {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />
-    <PageOver extras={shell.page} {spot} {cover} {send} />
+    <PageOver extras={shell.page} {spot} {hung} float={shell.floatBar} {cover} {send} />
     <Agents headers={shell.headers} handoff={shell.handoff} {spot} {whole} {cover} {send} />
     {@render captures()}
     {#if shell.bar}<CommandBar bar={shell.bar} dark={shell.little.card && !shell.bar.card} little={shell.little.card ? "card" : "window"} {send} />{/if}
@@ -787,7 +805,7 @@
       {#key peek.id}<Peek bind:this={peekOver} {peek} keys={shell.tipKeys} easel={peekEasel} area={peekArea} card={peekCard} lands={(there) => (peekLanded = there)} moved={(at) => (peekAt = at)} {veil} float={shell.floatBar} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}
     {/if}
     {#if shell.boost}{#key shell.boost.editor.id}<BoostEditor above={shell.caption ? buttonsEnd + 6 : 0} editor={shell.boost.editor} width={around} height={tall} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}{/if}
-    <PageOver extras={shell.page} {spot} {cover} {send} />
+    <PageOver extras={shell.page} {spot} {hung} float={shell.floatBar} {cover} {send} />
     <Agents agents={shell.agents} headers={shell.headers} {spot} {whole} {round} {cover} {send} />
     {@render captures()}
     {#if shell.bar && !shell.home?.searching}<CommandBar bar={shell.bar} dark={shell.incognito} {send} />{/if}
@@ -818,7 +836,7 @@
     <Ghost {space} card={roomy} carries={!!told.carries && carries} solid={!windows && placed.behind === "opaque"} {send} />
     <Tips off={over || !!drag.id} keys={shell.tip} {send} cards={!!shell.tabCards} edge={reveal ? column : beside ? width + off : 0} {right} width={around} height={tall} {cover} />
     <!-- Its row's menu, and its own, are not in its way. -->
-    <FolderPreview preview={shell.folderPreview} enabled={!!shell.folderPreviews} off={!!drag.id || !!reveal || (over && !menu)} rows={anyRow} x={right ? around - off - width : off + width} {right} height={tall} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />
+    <FolderPreview preview={shell.folderPreview} enabled={!!shell.folderPreviews} off={!!drag.id || !!reveal || !!shell.renaming || pager.moving || (over && !menu)} rows={anyRow} x={right ? around - off - width : off + width} {right} height={tall} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />
     <SitePreview preview={shell.sitePreview} meeting={beside && !reveal ? shell.meeting : undefined} moved={shell} off={!!drag.id || !!reveal || !!shell.renaming || (over && !menu)} x={right ? around - off - width : off + width} {right} height={tall} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />
     {#if shell.tabCards && beside && !reveal}<TabCard off={over || !!drag.id} rows={anyRow} picks={shell.picks?.ids ?? []} renaming={shell.renaming} open={space.selectedTab} splits={!!row} blank={!!shell.standalone} x={right ? around - off - width : off + width} {right} height={tall} {cover} {send} />{/if}
     {#if shell.toast}<Toast bind:this={toastOver} toast={shell.toast} tones={space.palette.toast} menu={!!menu} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/if}

@@ -111,25 +111,24 @@
 
 <style>
   .dock { display: flex; justify-content: safe center; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-  .space { display: grid; place-items: center; flex: none; width: var(--dockCellWidth); height: 32px; font-size: var(--dockIconSize); border-radius: 6px; --ink: 0; filter: saturate(calc(0.2 + 0.8 * var(--ink))); opacity: calc(0.45 + 0.55 * var(--ink));
-    transition: background 0.25s, filter 0.25s, opacity 0.25s, scale 0.2s cubic-bezier(0.34, 1.7, 0.64, 1); }
-  .space:hover { --ink: 1; background: rgb(0 0 0 / 0.05); }
+  .space { display: grid; place-items: center; flex: none; width: var(--dockCellWidth); height: 32px; font-size: var(--dockIconSize); border-radius: 6px; --ink: 0; --inked: max(var(--ink), var(--hovered)); filter: saturate(calc(0.2 + 0.8 * var(--inked))); opacity: calc(0.45 + 0.55 * var(--inked));
+    transition: --hovered 0.25s, background 0.25s, scale 0.2s cubic-bezier(0.34, 1.7, 0.64, 1); }
+  .space:hover { --hovered: 1; background: rgb(0 0 0 / 0.05); }
   .space.dark:hover { background: rgb(255 255 255 / 0.078); }
   .space:active { scale: 0.92; }
   .space.current { --ink: 1; }
   .space.swiping { transition: none; }
   /* SpaceDock.dotAlpha. */
   .space.dot { filter: none; opacity: 1; }
-  .dot::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: rgb(0 0 0 / calc(0.25 + 0.25 * var(--ink))); transition: background 0.25s; }
-  .swiping::after { transition: none; }
+  .dot::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: rgb(0 0 0 / calc(0.25 + 0.25 * var(--inked))); }
   .small::after { width: 4px; height: 4px; }
   /* No fill under the pointer there: the cells slide. */
   .tight .space { transition: width 0.2s ease-out, scale 0.2s cubic-bezier(0.34, 1.7, 0.64, 1); }
   .tight .space:hover { background: none; }
-  .dot.dark::after { background: rgb(255 255 255 / calc(0.18 + 0.32 * var(--ink))); }
+  .dot.dark::after { background: rgb(255 255 255 / calc(0.18 + 0.32 * var(--inked))); }
   .agent { position: absolute; right: 0; bottom: 0; }
   .space:has(.agent) { position: relative; }
-  .space.target { --ink: 1; background: var(--hover); }
+  .space.target { --hovered: 1; background: var(--hover); }
   /* The ones it passes give their place in 0.2 s; let go, it slides into its own in 0.15. */
   .slides { transition: translate 0.2s ease-out; }
   .held { position: relative; z-index: 1; --ink: 1; scale: 1; transition: none; }

@@ -81,15 +81,19 @@
     drawn(() => { landed = true; moment = undefined; lands(true); act("landed"); });
   }
   const phase = $derived(peek.phase);
+  /** [showPeekVeil] The page behind steps back from the click on, while the engine still looks for the link. */
+  let stoodBack = false;
   $effect(() => {
     const to = phase;
     untrack(() => {
-      if (to === "opening") {
+      if (to === "finding") { stoodBack = true; veil(true, moves()); }
+      else if (to === "opening") {
         const from = box(peek.origin);
         cancelAnimationFrame(turn);
-        if (!moves()) { veil(true, false); return run(look.still, (t) => still(card, t, false), land); }
+        if (!stoodBack) veil(true, moves());
+        if (!moves()) return run(look.still, (t) => still(card, t, false), land);
         moment = opening(from, card, 0);
-        const wait = performance.now() + look.lead, hold = () => { if (performance.now() < wait) turn = requestAnimationFrame(hold); else { veil(true, true); run(openMs, (t) => opening(from, card, t), land); } };
+        const wait = performance.now() + look.lead, hold = () => { if (performance.now() < wait) turn = requestAnimationFrame(hold); else run(openMs, (t) => opening(from, card, t), land); };
         hold();
       } else if (to === "shown" && !seen) {
         // Back with its tab.
@@ -128,7 +132,7 @@
       {#snippet strip()}<PaneBar {pane} size={15} {keys} width={card.w} several={false} icons={{}} {open} send={(c) => { if (c.do === "paneAct") act(c.title); }} />{/snippet}
       {#if peek.bar && !peek.floats}{@render strip()}{:else if peek.bar && landed}<Hang bar={float} height={look.bar} {cover} {send}>{@render strip()}</Hang>{/if}
       {#if peek.easel}<div class="page">{#if kept}<Easel easel={kept} over {send} {open} />{/if}</div>
-      {:else if !landed}<div class="page" style:background={peek.bar?.fill ?? "#fff"}>{#if picture}<img src="./peek/{id}.jpg" alt="" />{/if}</div>{/if}
+      {:else if !landed}<div class="page" style:background={peek.ground ?? "#fff"}>{#if picture}<img src="./peek/{id}.jpg" alt="" />{/if}</div>{/if}
     </div></div>
   </div>
   <div class="buttons" style:left="{at.aside ? card.x + card.w + look.buttonGap + at.aside.x : at.x + at.w + look.buttonGap * s}px" style:top="{at.aside ? card.y + look.buttonTop + at.aside.y : at.y + look.buttonTop}px" style:transform={s === 1 || at.aside ? undefined : `scale(${s})`} style:opacity={at.buttons}

@@ -567,6 +567,10 @@ describe("the window", () => {
       expect(document.querySelector(".address")!.textContent).toContain("other.test");
       expect(document.querySelector<HTMLElement>(".veil .ground")!.style.opacity).toBe("0.7");
     });
+    it("opens over the ground of its page, black in the dark, whatever its bar is (CraBrowser.pageCanvasColor)", () => {
+      retell(over({ phase: "opening", ground: "#000000", bar: { left: [], right: [], fill: "#FFFFFF" } as unknown as PeekState["bar"] }));
+      expect(document.querySelector<HTMLElement>("[data-peek] .page")!.style.background).toBe("rgb(0, 0, 0)");
+    });
     it("leaves the page its own size, drawn smaller or not", () => {
       // The page's card as a browser lays it out, drawn at its scale.
       const real = Element.prototype.getBoundingClientRect;

@@ -24,3 +24,5 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .presses:disabled { pointer-events: none; }
 /* The tabs under the open downloads list, for its fade to ease. */
 @property --shade { syntax: "<number>"; inherits: false; initial-value: 0; }
+/* How far the pointer has a favorite or a space of the dock lit: this fades, where what is open is so at once. */
+@property --hovered { syntax: "<number>"; inherits: true; initial-value: 0; }

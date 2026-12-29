@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
 import { flushSync } from "svelte";
 import { describe, expect, it } from "vitest";
 import type { ReaderLook, ShellState } from "../src/host";
+import { css } from "./mac";
 import { theWindow } from "./window";
 
 const menu: ReaderLook["menu"] = {
@@ -61,6 +63,18 @@ describe("Reader", () => {
     expect(w.sent.filter((c) => c.do === "reader" && c.title === "menuClosed")).toHaveLength(2);
     tell(read()(w.now));
     expect(document.querySelector("[role=dialog]")).toBeNull();
+  });
+  it("the menu is a popover, whose arrow is under Aa [ReaderOverlayView.toggleSettings]", () => {
+    w.retell(read({ menu }));
+    const box = document.querySelector<HTMLElement>("[role=dialog]")!, buttons = document.querySelector<HTMLElement>(".buttons:has(> [aria-label='Reader Settings'])")!, px = (s: string) => (s.includes("+") ? -1 : 1) * parseFloat(/-?[\d.]+(?=px)/.exec(s)![0]);
+    // Its right end is so far from the window's left, 320 wide; Aa is 28 wide, from the buttons' left.
+    const left = px(box.style.right) - 320, tip = left + px(box.querySelector<SVGElement>("svg.arrow")!.style.left) + 13;
+    expect(tip).toBe(px(buttons.style.left) + 14);
+    expect(box.style.transformOrigin).toBe(`${tip - left}px -13px`);
+    // As the other popovers under a button.
+    expect(px(box.style.top)).toBe(px(buttons.style.top) + 28 + 9);
+    expect(css("Reader.svelte", ".menu")).toContain("background: var(--surface)");
+    expect(readFileSync("src/Reader.svelte", "utf8")).toContain("in:unfold|global out:fold|global");
   });
   it("its button ends the address field, only with the setting on", () => {
     const tell = w.retell(read());
