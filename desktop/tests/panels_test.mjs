@@ -73,6 +73,20 @@ test("panels_test", async () => {
   await again.eval(`document.querySelector("[data-caption=close]").click()`);
   await windows(1);
 
+  // Over a maximized window it has its own size all the same.
+  const shape = await size(main);
+  await main.eval(`craEngine.send('{"do":"zoomWindow"}')`);
+  await until("the browser's window is maximized", async () => (await size(main)) !== shape);
+  await main.eval("focus()");
+  await real("tap Control_L+comma");
+  const over = await another("Settings opens over it", ".panel [aria-label=Settings]");
+  await sleep(500);
+  picture("settings-over-maximized");
+  if ((await size(over)) !== settingsSize) throw new Error(`Settings opened at ${await size(over)}`);
+  await over.eval(`document.querySelector("[data-caption=close]").click()`);
+  await windows(1);
+  await main.eval(`craEngine.send('{"do":"zoomWindow"}')`);
+  await until("and back", async () => (await size(main)) === shape);
   // The import, whose window goes with the browser's.
   await main.eval(`craEngine.send('{"do":"perform","title":"importData"}')`);
   const imports = await another("the import has one too", ".panel [aria-label=Import]");

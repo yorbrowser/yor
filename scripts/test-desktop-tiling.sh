@@ -1,12 +1,13 @@
 #!/bin/bash
-# test-desktop-tiling.sh <package> [folder] [sway|hyprland|i3...]: Yor's small windows on real desktops that lay windows out
+# test-desktop-tiling.sh <package> [folder] [sway|hyprland|i3|labwc...]: Yor's small windows on real desktops that lay windows out
 # themselves (desktop/tests/tiling_test.mjs), each in a container with no screen. The package: scripts/package-linux.sh's <folder>/yor.
+# labwc lays nothing out: it is where Settings keeps its own size over a maximized window (own_size_test.mjs).
 # The folder (default: a new one) keeps the logs and pictures. Hyprland draws with the computer's graphics card only.
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-[ -f "${1:-}/.yor-package" ] || { sed -n '2,4s/^# //p' "$0" >&2; exit 2; }
+[ -f "${1:-}/.yor-package" ] || { sed -n '2,5s/^# //p' "$0" >&2; exit 2; }
 PACKAGE="$(cd "$1" && pwd)"; OUT="${2:-$(mktemp -d)}"; shift; [ $# = 0 ] || shift
-[ $# -gt 0 ] || set -- sway hyprland i3
+[ $# -gt 0 ] || set -- sway hyprland i3 labwc
 mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"; echo "$OUT"
 IMAGE=yor-tiling-desktops:1
 # Without their file capabilities, which a container has none of to give: they would not start.
@@ -40,6 +41,9 @@ one() {
         WAYLAND_DISPLAY="$around" Hyprland > /result/desktop.log 2>&1 &
         WAYLAND_DISPLAY="$(basename "$(socket /tmp/run/wayland-1)")"; answers="$(socket "/tmp/run/hypr/*/.socket.sock")"
         HYPRLAND_INSTANCE_SIGNATURE="$(basename "$(dirname "$answers")")"; export WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE;;
+      labwc)
+        WLR_RENDERER=pixman labwc > /result/desktop.log 2>&1 &
+        WAYLAND_DISPLAY="$(basename "$(socket /tmp/run/wayland-0)")"; export WAYLAND_DISPLAY;;
       i3)
         Xvfb :7 -screen 0 1600x900x24 -extension GLX > /dev/null 2>&1 &
         socket /tmp/.X11-unix/X7 > /dev/null; export DISPLAY=:7
@@ -49,7 +53,7 @@ one() {
     esac
     [ "$WM" = i3 ] || foot > /dev/null 2>&1 &
     sleep 1
-    timeout 100 dbus-run-session -- node /t/tiling_test.mjs /yor/yor-browser /result' > "$to/log.txt" 2>&1
+    timeout 100 dbus-run-session -- node "/t/$([ "$WM" = labwc ] && echo own_size_test || echo tiling_test).mjs" /yor/yor-browser /result' > "$to/log.txt" 2>&1
 }
 pids=(); for wm in "$@"; do one "$wm" & pids+=($!); done
 failed=0; for wm in "$@"; do wait "${pids[0]}" && echo "$wm: ok" || { failed=1; echo "$wm: FAILED"; grep -a "^ok:\|FAILED" "$OUT/$wm/log.txt" | tail -3 | cut -c1-900; }; pids=("${pids[@]:1}"); done
