@@ -18,9 +18,20 @@ const css = { row: "cubic-bezier(0.2, 0.9, 0.25, 1)", open: "cubic-bezier(0, 0, 
 const nameOf = (e: HTMLElement) => e.dataset.row ?? (e.dataset.in ? `in ${e.dataset.in}` : e.dataset.box ? `box ${e.dataset.box}` : `.${e.className.split(" ")[0]}`);
 const opens = (key: string) => new Set(key.match(/[^,()[\]]+(?=\()/g));
 
+/** [SidebarListHeight.document] Rows that leave near the end leave the ones above where they are: the list stays as tall as what it shows, and
+    the room goes as it scrolls back up. `was`: how far it was scrolled and how tall before they left. */
+export function keepsPlace(list: HTMLElement, was = { top: list.scrollTop, tall: list.scrollHeight }) {
+  const rest = list.querySelector<HTMLElement>(":scope > .rest");
+  if (!rest) return;
+  const end = rest.offsetTop, room = was.top > 0 && end > was.top ? Math.min(was.top + list.clientHeight, was.tall) - end : 0, height = room > 24 ? `${room}px` : "";
+  if (rest.style.minHeight !== height) rest.style.minHeight = height;
+  if (list.scrollTop !== was.top) list.scrollTop = was.top;
+}
+
 export class Slides {
   #running: Animation[] = [];
   #key?: string;
+  #was?: { top: number; tall: number };
 
   #each(list: HTMLElement): Map<string, [HTMLElement, Stood]> {
     const box = list.getBoundingClientRect(), all = new Map<string, [HTMLElement, Stood]>();
@@ -37,8 +48,10 @@ export class Slides {
   before(list: HTMLElement | undefined, key: string) {
     const was = this.#key;
     this.#key = key;
-    now = undefined;
-    if (!list || was === undefined || was === key || !moves()) return;
+    now = this.#was = undefined;
+    if (!list || was === undefined || was === key) return;
+    this.#was = { top: list.scrollTop, tall: list.scrollHeight };
+    if (!moves()) return;
     const [shut, open] = [opens(was), opens(key)], as = [...open].some((id) => !shut.has(id) && was.includes(id)) ? "open" : [...shut].some((id) => !open.has(id) && key.includes(id)) ? "close" : "row";
     const stood = new Map([...this.#each(list)].map(([id, [, at]]) => [id, at]));
     now = { stood, stays: new Set(key.split(/[,()[\]]+/)), open, leaving: [], ...rowMotion[as], easing: css[as] };
@@ -50,10 +63,11 @@ export class Slides {
     // What was dragged on cards shows where it landed at once: the gap was there.
     const landed = list && settled(list) ? drag.settles : undefined;
     if (landed) drag.settles = undefined;
+    for (const [node] of slide?.leaving ?? []) Object.assign(node.style, { position: "absolute", margin: "0", pointerEvents: "none" });
+    if (list && this.#was) keepsPlace(list, this.#was);
     if (!list || !slide) return;
     for (const a of this.#running) a.cancel();
     this.#running = [];
-    for (const [node] of slide.leaving) Object.assign(node.style, { position: "absolute", margin: "0", pointerEvents: "none" });
     const timing = { duration: slide.ms, easing: slide.easing }, foot = list.clientHeight, seen = (s: Stood) => s.y + s.height > -40 && s.y < foot + 40, all = this.#each(list), box = list.getBoundingClientRect();
     const slides: [HTMLElement, Keyframe][] = [], fresh: [HTMLElement, boolean][] = [];
     for (const [id, [node, is]] of all) {

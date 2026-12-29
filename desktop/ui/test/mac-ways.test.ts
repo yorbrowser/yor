@@ -93,3 +93,42 @@ describe("the downloads' list over what is above the Library button [SidebarView
     expect(css("Sidebar.svelte", ".below")).toContain("transition: opacity 0.13s ease-in-out 0.11s");
   });
 });
+
+describe("rows that leave near the end of a scrolled list [SidebarListHeight.document]", () => {
+  const w = theWindow(), names = ["clientHeight", "scrollHeight", "scrollTop", "offsetTop"] as const;
+  const nav = () => document.querySelector<HTMLElement>("section:not([inert]) nav")!;
+  // Rows 40 high in a list of 200, which can't be scrolled past its end.
+  const content = (list: Element) => 40 * [...list.querySelectorAll<HTMLElement>("[data-row]")].filter((r) => r.style.position !== "absolute").length;
+  const tall = (list: Element) => Math.max(200, content(list) + Math.max(24, parseFloat(list.querySelector<HTMLElement>(".rest")!.style.minHeight) || 0));
+  let real: (PropertyDescriptor | undefined)[], at: number;
+  beforeEach(() => {
+    at = 0;
+    real = names.map((n) => Object.getOwnPropertyDescriptor(HTMLElement.prototype, n));
+    const is = { clientHeight: () => 200, scrollHeight(this: HTMLElement) { return this === nav() ? tall(this) : 0; }, offsetTop(this: HTMLElement) { return this.matches(".rest") ? content(this.parentElement!) : 0; } };
+    for (const [n, get] of Object.entries(is)) Object.defineProperty(HTMLElement.prototype, n, { configurable: true, get });
+    Object.defineProperty(HTMLElement.prototype, "scrollTop", { configurable: true, get(this: HTMLElement) { return this === nav() ? (at = Math.min(at, tall(this) - 200)) : 0; }, set(to: number) { at = Math.max(0, Math.min(to, tall(nav()) - 200)); } });
+  });
+  afterEach(() => { names.forEach((n, i) => { if (real[i]) Object.defineProperty(HTMLElement.prototype, n, real[i]); else delete (HTMLElement.prototype as unknown as Record<string, unknown>)[n]; }); });
+
+  it("leave the ones above in place, and the room goes as the list scrolls up", () => {
+    const many = list(..."abcdefgh"), end = (expanded: boolean) => ({ ...row("F", "F", { children: list("1", "2", "3") }), folder: true, expanded });
+    const tell = w.retell((s) => inSpace(s, { pinned: [], today: [...many, end(true)], favorites: [] }));
+    expect(content(nav())).toBe(480);
+    nav().scrollTop = 1000;
+    expect(at).toBe(304);
+    tell(inSpace(w.now, { today: [...many, end(false)] }));
+    expect([content(nav()), nav().scrollTop]).toEqual([360, 304]);
+    const room = () => tall(nav()) - content(nav());
+    expect(room()).toBe(144);
+    nav().scrollTop = 250;
+    nav().dispatchEvent(new Event("scroll"));
+    expect([nav().scrollTop, room()]).toEqual([250, 90]);
+    nav().scrollTop = 0;
+    nav().dispatchEvent(new Event("scroll"));
+    expect([room(), nav().querySelector<HTMLElement>(".rest")!.style.minHeight]).toEqual([24, ""]);
+    // No row left in what shows: the list comes to its rows.
+    nav().scrollTop = 1000;
+    tell(inSpace(w.now, { today: list("a") }));
+    expect(nav().scrollTop).toBe(0);
+  });
+});
