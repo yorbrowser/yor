@@ -175,3 +175,15 @@ describe("a row whose name is typed", () => {
     }
   });
 });
+
+describe("a Tidy Tabs group's name", () => {
+  const w = theWindow();
+  it("stays plain under the pointer: only its buttons come [GroupHeaderRowView]", () => {
+    w.retell((s) => inSpace(s, { today: [{ ...row("k", "k", { children: list("1") }), kind: "tabs", expanded: true }] }));
+    expect(document.querySelector<HTMLElement>("section:not([inert]) [data-row=k]")!.dataset.flat).toBe("true");
+    // `:where`: no stronger than it was, for the rows that have a colour of their own.
+    expect(css("TabRow.svelte", ".row:hover:where(:not([data-flat]))")).toBe("background-color: var(--hover);");
+    expect(css("TabRow.svelte", ".row:hover")).toBe("");
+    expect(mac("Sidebar/List/SidebarRowViews").split("final class GroupHeaderRowView")[1]!.split("\nfinal class ")[0]).not.toContain("hoverFill");
+  });
+});

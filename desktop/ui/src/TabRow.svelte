@@ -171,7 +171,8 @@
   .row.dragged { scale: 1; }
   /* [containerBar] 3 wide at the fill's start, half its height. */
   .container { position: absolute; left: 3px; top: 25%; width: 3px; height: 50%; border-radius: 1.5px; pointer-events: none; }
-  .row:hover { background-color: var(--hover); }
+  /* [GroupHeaderRowView] but for the name of a Tidy Tabs group. */
+  .row:hover:where(:not([data-flat])) { background-color: var(--hover); }
   .selected, .selected:hover { background-color: var(--selected); }
   /* [SidebarRowShadow] on a light theme the open row is lifted. [SelectedTabLook] a hairline that fades from top to bottom, and a glow round it. */
   .lit { position: absolute; inset: 0; border-radius: var(--tabFillCorner); box-shadow: var(--lit, var(--lift)); pointer-events: none; }
