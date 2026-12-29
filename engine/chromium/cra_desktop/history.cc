@@ -145,6 +145,15 @@ class Deletions : public base::SupportsUserData::Data, public history::HistorySe
     auto told = base::DictValue().Set("do", "historyDeleted").Set("profile", folder_);
     const history::DeletionTimeRange& range = info.time_range();
     const bool timed = range.IsValid() && !info.restrict_urls();
+    std::string pages;
+    for (const history::URLRow& row : info.deleted_rows()) {
+      pages += row.url().spec() + "\n";
+    }
+    if (info.restrict_urls()) {
+      for (const GURL& url : *info.restrict_urls()) {
+        pages += url.spec() + "\n";
+      }
+    }
     if (info.IsAllHistory()) {
       told.Set("title", "all");
     } else if (timed && !range.begin().is_null() && (range.end().is_null() || range.end() >= base::Time::Now())) {
@@ -153,11 +162,13 @@ class Deletions : public base::SupportsUserData::Data, public history::HistorySe
     } else if (timed && range.begin().is_null() && !range.end().is_null()) {
       told.Set("title", "before");
       told.Set("x", range.end().InSecondsFSinceUnixEpoch());
+    } else if (timed && !range.begin().is_null() && !range.end().is_null()) {
+      // With the pages it left no visit of.
+      told.Set("title", "between");
+      told.Set("x", range.begin().InSecondsFSinceUnixEpoch());
+      told.Set("y", range.end().InSecondsFSinceUnixEpoch());
+      told.Set("text", pages);
     } else {
-      std::string pages;
-      for (const history::URLRow& row : info.deleted_rows()) {
-        pages += row.url().spec() + "\n";
-      }
       if (pages.empty()) {
         return;
       }

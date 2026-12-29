@@ -1,5 +1,5 @@
 // What an extension deletes of Chromium's history leaves Yor's own too: the archive no longer has the page (history.cc,
-// Shell+HistoryDeletions.swift). One page first, then everything.
+// Shell+HistoryDeletions.swift). One page first, then a time that ended before now, then everything.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { go, inPlace, out, page, pages, picture, quit, real, site, start, target, test, until } from "./browser.mjs";
 
@@ -49,6 +49,9 @@ test("history_deleted_test", async () => {
   await worker.eval(`chrome.history.deleteUrl({ url: "${site}/narwhal" })`);
   await archived("walrus beluga orca", "the page the extension deletes leaves it");
   picture("one");
+  // A time in the middle (#2934): the page that was only there then goes, the ones before and after stay.
+  await worker.eval(`chrome.history.getVisits({ url: "${site}/walrus" }).then((all) => chrome.history.deleteRange({ startTime: Math.min(...all.map((v) => v.visitTime)) - 1, endTime: Math.max(...all.map((v) => v.visitTime)) + 1 }))`);
+  await archived("beluga orca", "a page of the time the extension deletes leaves it too, and no other");
   await worker.eval("chrome.history.deleteAll()");
   await archived("", "and all of it with all of them");
   await quit();

@@ -61,7 +61,7 @@ extension reprend, tant que la barre latérale ne suit pas les groupes des exten
 
 ### Les changements de Cra repris pour la 1.0.2 : ce que Yor fait
 
-La barre de commande, l'historique, les réglages, les fenêtres et les mises à jour, de Cra 1.0.5 à 1.0.7.
+La barre de commande, l'historique, les réglages, les fenêtres et les mises à jour, de Cra 1.0.5 à 1.0.7, et du 29 décembre (`c19de2186`).
 
 | Porté | Où | Essai |
 |---|---|---|
@@ -70,21 +70,26 @@ La barre de commande, l'historique, les réglages, les fenêtres et les mises à
 | `chrome://newtab` tapé ouvre la page d'accueil, sauf si une extension a la sienne | `DesktopNewTab.swift`, `Shell+Home.swift` | `DesktopNewTabTests`, `shell_test` |
 | Une mise à jour automatique demande aux pages avant de redémarrer, et attend après un téléchargement (#2909) | `Updates.swift`, `Shell+System.swift` | `shell_test` (`updates away`), `DesktopDownloadsTests` |
 | Une Little Window prend le conteneur par défaut de son espace | `Shell+Little.swift` | `container_checks.inc` |
-| Picture in Picture quand on réduit la fenêtre, avec son propre réglage | `DesktopPictureInPicture.swift`, `Shell+PictureInPicture.swift` | `DesktopPictureInPictureTests`, `shell_test` ; **moteur à compiler** |
+| Picture in Picture quand on réduit la fenêtre, avec son propre réglage | `DesktopPictureInPicture.swift`, `Shell+PictureInPicture.swift` | `DesktopPictureInPictureTests`, `shell_test`, `picture_test` |
 | Une page traduite : Use Original dans les menus (#2895) | `DesktopTranslation.swift`, `Shell+Translate.swift` | `DesktopTranslationTests`, `shell_test` |
-| La fenêtre d'une extension ouverte d'un menu ou d'un raccourci garde sa propre place (#2434) | `DesktopExtensionLook.swift`, `Shell+SiteControls.swift` | `DesktopExtensionLookTests`, `extension_checks.inc` ; **moteur à compiler** |
+| La fenêtre d'une extension ouverte d'un menu ou d'un raccourci garde sa propre place (#2434) | `DesktopExtensionLook.swift`, `Shell+SiteControls.swift` | `DesktopExtensionLookTests`, `extension_checks.inc`, `popup_place_test` |
 | Un double-clic dans une adresse prend une partie du nom du site | `addressWord.ts` | `address_test`, `address-word.test.ts`, `commands.test.ts` |
 | L'économie d'énergie dessine les fenêtres à plat (#2955) | `glass.ts`, `Shell.swift` | `glass.test.ts`, `system_checks.inc` |
-| Un moment de l'historique effacé, fini avant maintenant, l'est aussi dans Yor (#2934) | `DesktopEngineDeletion.swift` | `DesktopEngineDeletionTests`, `shell_test` ; **moteur à compiler** |
+| Un moment de l'historique effacé, fini avant maintenant, l'est aussi dans Yor (#2934) | `DesktopEngineDeletion.swift` | `DesktopEngineDeletionTests`, `shell_test`, `history_deleted_test` |
+| Une adresse ou une carte ouverte du nouvel onglet suit Air Traffic Control (#3024) | `Shell+Home.swift`, `Shell+Bar.swift` | `TypedDestinationTests`, `shell_test` |
+| « Translating… » pendant la traduction, avec une lumière qui traverse le mot (#2991) | `DesktopTranslation.swift`, `Address.svelte`, `PaneBar.svelte` | `DesktopTranslationTests`, `translate.test.ts`, `page-bar.test.ts` |
+| Mettre à jour un module depuis son ZIP | `Shell+Plugins.swift` | `extension_checks.inc` |
 
 Déjà bon ici : la recherche dans la page reste sur son résultat quand on change d'onglet, une page traduite le reste quand elle change, la barre latérale
-s'enregistre une fois en quittant et à la fermeture de session, et « Use Both » vient avec la fusion.
+s'enregistre une fois en quittant et à la fermeture de session, et « Use Both » vient avec la fusion. Une fenêtre qu'une page d'un aperçu ouvre garde la page qui l'a ouverte (#3020), et une
+vidéo sortie le reste quand un lien d'un autre programme s'ouvre dans une Little Window (#3025).
 
 Sans objet : le plein écran d'une vidéo après Back to Tab (l'ordre des fenêtres d'AppKit), les brouillons d'une Split View après avoir quitté (rien n'est
 gardé par onglet ici) et la barre du code de vérification, que Yor n'a pas.
 
 Reste à faire :
 
+- **Une page du nouvel onglet qui renvoie vers une adresse d'une route** ne change pas d'espace : le Mac la suit (`LinkRedirectRouting`), Yor pas encore. (M)
 - **Recharger seule une extension non empaquetée** quand ses fichiers changent (réglage Developer) : `ExtensionHotReload` décide déjà ; il manque de
   surveiller le dossier, de copier la source et un ordre au moteur pour recharger l'extension dans chaque profil. (M, C++)
 

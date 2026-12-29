@@ -172,14 +172,24 @@ test("picture_test", async () => {
   await until("on the film again", async () => (await shown(ui)) === "Film");
   await film.eval(`document.querySelector("video").play()`);
 
-  // Minimized, the window is out of sight: its video goes out, and comes home with it.
+  // Minimized, the window is out of sight: its video goes out, and comes home with it. With the setting off it plays on in its tab (#2863).
+  const minimize = () => ui.eval(`document.querySelector("[aria-label=Minimize]").click()`);
+  // As the dock brings it back.
+  const back = () => execFileSync("xdotool", ["search", "--name", " - Yor$", "windowmap", "windowactivate"]);
   await plays(film);
   await sleep(500);
-  await ui.eval(`document.querySelector("[aria-label=Minimize]").click()`);
+  await minimize();
   await on(film, true);
-  // As the dock brings it back.
-  execFileSync("xdotool", ["search", "--name", " - Yor$", "windowmap", "windowactivate"]);
+  back();
   await on(film, false);
+  await ui.eval(`craEngine.send(JSON.stringify({ do: "openSettings", title: "behavior" })); craEngine.send(JSON.stringify({ do: "setSetting", title: "autoPictureInPictureOnMinimize", url: "off" })); craEngine.send(JSON.stringify({ do: "closeSettings" }))`);
+  await sleep(1000);
+  await minimize();
+  await sleep(2500);
+  await on(film, false);
+  await plays(film);
+  back();
+  await sleep(1000);
 
   // A call has its page's own window, for as long as it is out of sight.
   // There is one window: the film gives it up.

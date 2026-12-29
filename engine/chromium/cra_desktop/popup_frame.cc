@@ -209,7 +209,7 @@ class PressGuard : public ui::EventHandler, public views::WidgetObserver {
 class Frame : public PopupFrame {
  public:
   Frame(CraView* view, views::BubbleDialogDelegateView* popup)
-      : window_(view->window()), look_(view->popup_look()), popup_(popup), offset_(look_.offset) {
+      : window_(view->window()), look_(view->popup_look()), popup_(popup), offset_(look_.at_corner ? look_.corner_offset : look_.offset) {
     // Arc's is a window of its own, which may be larger than the browser's and be dragged off it. A popover stays at its button,
     // in the browser's window: its arrow shows on a desktop that can't draw through a window too.
     popup->set_use_desktop_widget_override(!look_.popover);
@@ -305,7 +305,8 @@ class Frame : public PopupFrame {
     if (ends) {
       offset_ = popup_->GetWidget()->GetWindowBoundsInScreen().origin() - opens_.origin();
       if (std::abs(by.x()) + std::abs(by.y()) > kDragSlop) {
-        ShellLibrary::Get().Send(window_, base::WriteJson(base::DictValue().Set("do", "popupMoved").Set("x", offset_.x()).Set("y", offset_.y())).value_or("{}"));
+        ShellLibrary::Get().Send(window_, base::WriteJson(base::DictValue().Set("do", "popupMoved").Set("x", offset_.x()).Set("y", offset_.y())
+                                                              .Set("on", look_.at_corner)).value_or("{}"));
       }
     }
   }

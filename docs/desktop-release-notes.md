@@ -1,4 +1,4 @@
-Yor 1.0.1, for Linux and Windows, on x86-64: mostly your privacy, tabs that give their memory back, and Cra's changes up to December 26.
+Yor 1.0.2, for Linux and Windows, on x86-64: a cleaner command bar, video that stays where you want it, and Cra's changes up to December 29.
 
 | System | File | Install |
 |---|---|---|
@@ -13,18 +13,18 @@ From an older version: install it over yours. Your data stays, also when Yor is 
 
 New in this one:
 
-- **Deleted history is deleted everywhere.** What you, or an extension, delete from Chromium's history also leaves the command bar, the suggestions and the archive.
-- **Locked spaces.** A space locked in Cra on a Mac shows a lock here too, and none of its tabs. It opens with your computer's password.
-- **A damaged sidebar comes back.** Yor restores the last good one, and asks whether to keep it or start fresh.
-- **No remote control of your everyday browser.** Another program can no longer start Yor with Chromium's debugging port on the profile you use.
-- **Memory.** Hidden tabs give theirs back together, as they should.
-- **Dark sites.** Sites with a dark theme of their own, like LinkedIn and Gmail, no longer flicker between light and dark.
-- **The sidebar.** Hold what you drag over a closed folder and it opens. Alt-click a favorite to open it beside the page. Drag pinned extensions into order. An Air Traffic Control route takes several addresses.
-- **Video.** Drag the small window past the screen's edge to tuck it away, if you turn it on in Settings ▸ Tabs & Links ▸ Behavior (not under Wayland).
-- **Extensions** see your tabs in the sidebar's order. If your graphics card gives up, Yor offers to restart.
-- **Small things.** The update card no longer pops in over and over, and the address you are typing stays when the page behind changes.
+- **The command bar.** Links that only send you on to another page, like the ones in emails, are no longer suggested. Return opens the address it completed. A site can be kept out of the suggestions: Site Control Center ▸ ⋯ ▸ Never Suggest.
+- **New tabs on the Home Page** follow your Air Traffic Control routes, for an address you type and for the cards.
+- **Video.** When you minimize Yor, a video can now stay in its tab instead of popping out: turn off "Also when you minimize the window" in Settings ▸ Tabs & Links ▸ Behavior. The small window shows up at once on Linux. The player's card stays between two songs.
+- **Translation.** The address says "Translating…" while a page is being translated, and the page's menu can bring the original back.
+- **Updates.** An automatic update no longer restarts Yor over a form you haven't sent, or right after a download.
+- **Looks.** Corners reaches every shape in the sidebar. A favorite in Split View can have its own icon. Dialogs can take your space's color, if you turn it on in Settings.
+- **Extensions.** A popup you drag stays where you left it, whether it opened under its button or from a shortcut. The ones of a container rest when it has no page open. A plugin can be updated from its ZIP.
+- **Print preview** has its right size again.
+- **Agents.** The page in front of you no longer shrinks while an agent takes its picture.
+- **Small things.** A double click in an address takes one part of the site's name. History deleted for a time in the past leaves Yor's too.
 
-[What 1.0.0 brought](https://github.com/yorbrowser/yor/releases/tag/desktop-v1.0.0).
+[What 1.0.1 brought](https://github.com/yorbrowser/yor/releases/tag/desktop-v1.0.1).
 
 Known gaps: the Windows installer isn't signed, there is no ARM version, there are no AI features, a space can't be locked from Yor yet, and Chromium's own speech recognition is off, as it would fetch its models from Google. Netflix plays on Linux; on Windows, and Disney+ on both, it is untried.
 Tell us what breaks in the issues, or on [Discord](https://discord.gg/dT5fgt6yVk).

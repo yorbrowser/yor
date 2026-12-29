@@ -20,7 +20,8 @@ void DeleteHistoryURL(Profile* profile, const std::string& url);
 
 // Tells the shell what is deleted of the profile's history, whoever deleted it (Chrome's own pages, an extension), so that its own
 // forgets it too: {"do":"historyDeleted","profile":folder} with "title" "all", or "since" or "before" the time "x" in seconds since
-// 1970, or "pages" with their addresses, a line each, in "text". Not what Chrome drops by itself for its age.
+// 1970, or "between" "x" and "y" with the addresses it left no visit of, a line each, in "text", or "pages" with theirs. Not what
+// Chrome drops by itself for its age.
 void WatchHistoryDeletions(Profile* profile);
 
 }  // namespace cra_desktop

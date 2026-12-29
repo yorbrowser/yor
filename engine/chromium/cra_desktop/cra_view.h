@@ -177,7 +177,10 @@ class CraView : public views::WebView,
   struct ExtensionLook {
     bool popover = false;
     bool header_above = false;
-    gfx::Vector2d offset;
+    // Where popups were dragged to: under a button, and at the window's corner (#2434).
+    gfx::Vector2d offset, corner_offset;
+    // Of a popup: it opens at the corner.
+    bool at_corner = false;
   };
   // Of the popup PopupAnchor was asked for last.
   const ExtensionLook& popup_look() const { return popup_look_; }

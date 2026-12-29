@@ -35,7 +35,7 @@ class Covered : public aura::WindowObserver {
   raw_ptr<aura::Window> window_;
   const base::RepeatingCallback<void(bool)> told_;
   bool suspended_ = false;
-  bool covered_ = false;
+  bool covered_ = false, hidden_ = false;
   base::OneShotTimer lasts_;
   base::ScopedObservation<aura::Window, aura::WindowObserver> watched_{this};
 };

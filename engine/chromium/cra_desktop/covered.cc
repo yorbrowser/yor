@@ -71,10 +71,13 @@ void Covered::Settle() {
   const aura::Window::OcclusionState seen = window_->GetOcclusionState();
   const bool covered = suspended_ || seen == aura::Window::OcclusionState::OCCLUDED || seen == aura::Window::OcclusionState::HIDDEN;
   // A locked screen is no other place to watch it from; it is looked at again as the window shows.
-  if (covered == covered_ || (covered && ui::CheckIdleStateIsLocked())) {
+  // One that was behind others and is minimized now says so again (#2863).
+  const bool hidden = covered && seen == aura::Window::OcclusionState::HIDDEN;
+  if ((covered == covered_ && hidden == hidden_) || (covered && ui::CheckIdleStateIsLocked())) {
     return;
   }
   covered_ = covered;
+  hidden_ = hidden;
   told_.Run(covered);
 }
 

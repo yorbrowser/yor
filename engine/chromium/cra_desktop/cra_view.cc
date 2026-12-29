@@ -1352,7 +1352,9 @@ void CraView::AddedToWidget() {
   PutAppIcon(GetWidget());
   covered_ = std::make_unique<Covered>(GetWidget()->GetNativeWindow(), base::BindRepeating([](CraView* view, bool covered) {
     if (!view->closing_) {
-      view->Send(Json(base::DictValue().Set("do", "windowCovered").Set("on", covered)));
+      // A minimized one keeps its video in the tab, unless the person chose otherwise (#2863).
+      const bool minimized = covered && view->GetWidget() && view->GetWidget()->IsMinimized();
+      view->Send(Json(base::DictValue().Set("do", "windowCovered").Set("on", covered).Set("n", minimized ? 1 : 0)));
     }
   }, base::Unretained(this)));
   TellFrame();
@@ -2053,6 +2055,7 @@ views::View* CraView::PopupAnchor(bool* from_right) {
   // With no icon to point at it opens as with the setting off (ExtensionPopupStyle.shown, #2434).
   popup_look_ = extension_look_;
   popup_look_.popover = popup_look_.popover && *from_right;
+  popup_look_.at_corner = !*from_right;
   popup_anchor_->SetBoundsRect(*from_right ? button : gfx::Rect(40, 9, 1, 1));
   return popup_anchor_;
 }
@@ -2582,7 +2585,8 @@ void CraView::ShowTabs() {
   if (const base::DictValue* look = state->FindDict("extensionLook")) {
     extension_look_ = {.popover = look->FindBool("popover").value_or(false),
                        .header_above = look->FindBool("headerAbove").value_or(false),
-                       .offset = gfx::Vector2d(look->FindInt("x").value_or(0), look->FindInt("y").value_or(0))};
+                       .offset = gfx::Vector2d(look->FindInt("x").value_or(0), look->FindInt("y").value_or(0)),
+                       .corner_offset = gfx::Vector2d(look->FindInt("cornerX").value_or(0), look->FindInt("cornerY").value_or(0))};
   }
 
   // prefers-color-scheme in the pages is the browser's colour mode, as on the Mac.
