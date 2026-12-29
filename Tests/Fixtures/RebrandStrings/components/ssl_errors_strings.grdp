@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<grit-part>
+  <if expr="_google_chrome">
+    <message name="IDS_CERT_CHROME" desc="">
+      Its security certificate is not trusted by Chrome.
+    </message>
+  </if>
+  <if expr="not _google_chrome">
+    <message name="IDS_CERT_CHROMIUM" desc="">
+      Its security certificate is not trusted by Chromium.
+    </message>
+  </if>
+</grit-part>
