@@ -38,6 +38,18 @@ describe("the sidebar's list", () => {
     tell({ ...w.now, loading: false });
     expect(came, "a row is dragged").toEqual(["a", "c", "c", "b"]);
   });
+
+  it("goes to a tab opened behind the page, once, and the open one stays [SpaceListView.showOpenedTab]", () => {
+    const tell = w.retell((s) => ({ ...inSpace(s, { today: list("a", "b"), selectedTab: "a" }), reveals: 0 }));
+    came = [];
+    tell({ ...inSpace(w.now, { today: list("a", "b", "c") }), openedRow: { id: "c", n: 1 } });
+    expect(came).toEqual(["c"]);
+    tell({ ...w.now, loading: true, openedRow: { id: "c", n: 1 } });
+    expect(came, "at no other state").toEqual(["c"]);
+    tell({ ...w.now, openedRow: { id: "b", n: 2 } });
+    expect(came).toEqual(["c", "b"]);
+    expect(w.row("a").querySelector("[aria-current=page]") ?? w.row("a").getAttribute("aria-current")).toBeTruthy();
+  });
 });
 
 describe("a folder's preview", () => {

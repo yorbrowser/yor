@@ -313,6 +313,7 @@ export interface ShellState {
   switcherRing?: string;
   /** Goes up as the open tab's row is to be brought into sight. */
   reveals: number;
+  /** The row of a tab made behind the page, or its closed folder's, to bring into sight; `n` goes up with each. */ openedRow?: { id: string; n: number };
   /** With no tab, the pinned extensions: for the window's top, no page's bar being there. */
   loosePins?: Tile[];
   bin?: DownloadStanding;

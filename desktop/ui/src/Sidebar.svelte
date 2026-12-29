@@ -195,6 +195,17 @@
     stops?.();
     stops = comes(to);
   });
+  /** [SpaceListView.showOpenedTab] The list goes to a tab opened behind the page, and the open one stays as it is. */
+  let brought = untrack(() => shell.openedRow?.n);
+  $effect(() => {
+    const opened = shell.openedRow;
+    if (!opened || opened.n === brought) return;
+    brought = opened.n;
+    const row = node?.querySelector<HTMLElement>(`section:not([inert]) nav [data-row="${opened.id}"]`);
+    if (!row || untrack(() => drag.id)) return;
+    stops?.();
+    stops = comes(row);
+  });
   $effect(() => () => stops?.());
   const lists = $state<Record<string, HTMLElement>>({});
   const findRow = (id: string) => { const all = (rows: Row[]): Row[] => rows.flatMap((r) => [r, ...all(r.children)]); return all(shell.spaces.flatMap((s) => [...s.favorites, ...s.pinned, ...s.today])).find((r) => r.id === id); };
