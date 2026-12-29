@@ -32,8 +32,8 @@
     </button>
   {:else}
     {#each panes as pane, i (pane.id)}
-      {#if i && !open}<i></i>{/if}
       <div class={["cell", { shared: pane.shared, faded: pane.faded }]} role="presentation" data-icon={i ? undefined : `sidebar ${row.id}`}>
+        {#if i && !open}<i></i>{/if}
         <button class="open" {@attach tip(() => ({ text: pane.title, at: "pointer" }))} aria-current={pane.id === selected ? "page" : undefined} onclick={() => send({ do: "selectTab", id: pane.id })}
           onauxclick={(e) => { if (e.button === 1) send({ do: "act", id: pane.id, title: "middleClick" }); }}><Favicon url={pane.url} row={pane} /><span class="title">{pane.title}</span></button>
         {#if pane.instead && !pane.shared}<button class="close instead presses" aria-label={`${t("Share this tab instead")}: ${pane.title}`} {@attach tip(() => ({ text: t("Share this tab instead") }))} onclick={() => send({ do: "shareInstead", id: pane.id })}><svg width="16" height="14" viewBox="0 0 16 14" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M2.500 0h11A2.500 2.500 0 0 1 16 2.500V6h-1.300V2.500c0-.7-.5-1.200-1.200-1.200h-11c-.7 0-1.200.5-1.200 1.200v6c0 .7.500 1.200 1.200 1.200H7V11H2.500A2.500 2.500 0 0 1 0 8.500v-6A2.500 2.500 0 0 1 2.500 0ZM2.500 3.200c0-.4.300-.7.700-.7h9.600c.4 0 .7.300.7.700V6A3 3 0 0 0 9 8.500H3.200a.7.700 0 0 1-.7-.7Z" /><circle cx="11.700" cy="8.300" r="1.900" /><path d="M8 13.300c0-1.500 1.600-2.500 3.700-2.500s3.700 1 3.700 2.500c0 .4-.3.700-.7.700h-6c-.4 0-.7-.3-.7-.7Z" /></svg></button>{/if}
@@ -45,20 +45,22 @@
 </div>
 
 <style>
-  .split { display: flex; align-items: stretch; gap: 4px; flex: 1; min-width: 0; height: 100%; padding: 0 4px; }
-  .cell { position: relative; display: flex; align-items: center; flex: 1; min-width: 0; margin: 4px 0; border-radius: round(8 * var(--cornerUnit), 1px); }
+  /* [SplitRowView.layout] The row's button takes the end of the last pane; the others stay as they are. */
+  .split { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; flex: 1; min-width: 0; height: 100%; padding: 0 4px; }
+  .split:is(:hover, :has(> .close:focus-visible)) > :has(+ .close) { margin-right: 31px; }
+  .cell { position: relative; display: flex; align-items: center; min-width: 0; margin: 4px 0; border-radius: round(8 * var(--cornerUnit), 1px); }
   /* [TabSharing] */
   .shared::after { content: ""; position: absolute; inset: 0; border: 2px solid light-dark(#ffcc00, #ffd60a); border-radius: inherit; pointer-events: none; }
   .open .cell { background: light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.07)); }
   .cell .open { display: flex; align-items: center; gap: 11px; flex: 1; min-width: 0; height: 100%; padding: 0 6px; }
-  i { align-self: center; flex: none; width: 1px; height: var(--favicon); margin: 0 -2.5px; background: var(--separator); }
+  i { position: absolute; left: -2.5px; top: calc(50% - var(--favicon) / 2); width: 1px; height: var(--favicon); background: var(--separator); }
   .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-align: left; text-overflow: ellipsis; }
   /* [UnloadedTabFade] The icon and the title, not the ✕. */
   .faded > .open > :global(*), .named.faded > :global(*) { opacity: 0.5; }
   .close { display: none; place-items: center; flex: none; width: 24px; height: 24px; margin-right: 2px; border-radius: round(6 * var(--cornerUnit), 1px); color: var(--rowClose); --hoverFade: 0.1s; }
-  .close.row { align-self: center; margin: 0 2px 0 1px; }
+  .close.row { position: absolute; right: 6px; top: calc(50% - 12px); margin: 0; }
   .cell:hover .close, .split:hover .close.row, .close:focus-visible { display: grid; }
-  .named { display: flex; align-items: center; gap: 11px; flex: 1; min-width: 0; padding-left: 6px; }
+  .named { display: flex; align-items: center; gap: 11px; min-width: 0; padding-left: 6px; }
   .count, .emoji { display: grid; place-items: center; flex: none; width: var(--favicon); height: var(--favicon); font-size: 14px; }
   .count { border-radius: 3.5px; background: var(--badge); font-size: 10px; font-weight: 700; }
 </style>

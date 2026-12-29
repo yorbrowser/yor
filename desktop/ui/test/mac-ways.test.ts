@@ -2,7 +2,7 @@
 import { flushSync } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Row, ShellState } from "../src/host";
-import { css } from "./mac";
+import { css, mac, number } from "./mac";
 import { inSpace, row, theWindow } from "./window";
 
 const list = (...ids: string[]) => ids.map((id) => row(id, id));
@@ -130,5 +130,25 @@ describe("rows that leave near the end of a scrolled list [SidebarListHeight.doc
     nav().scrollTop = 1000;
     tell(inSpace(w.now, { today: list("a") }));
     expect(nav().scrollTop).toBe(0);
+  });
+});
+
+describe("a split's row", () => {
+  const w = theWindow();
+  const split = (more: Partial<Row> = {}): Row => ({ ...row("s", "s", { children: list("1", "2", "3") }), folder: false, split: { named: false }, ...more } as unknown as Row);
+  const at = () => document.querySelector<HTMLElement>("section:not([inert]) nav [data-row=s]")!;
+
+  it("shortens its last pane alone for its button [SplitRowView.layout]", () => {
+    w.retell((s) => inSpace(s, { pinned: [split()], today: list("a"), selectedTab: "a" }));
+    const inside = at().querySelector(".cell")!.parentElement!;
+    // Equal columns, whose panes a margin makes shorter and never narrower than each other; the lines and the button take no room.
+    expect([...inside.children].map((e) => e.className.split(" ")[0])).toEqual(["cell", "cell", "cell", "close"]);
+    expect(inside.querySelectorAll(".cell > i")).toHaveLength(2);
+    const from = mac("Sidebar/List/SidebarRowViews").split("enum SplitRowMetrics")[1]!, m = (name: string) => number(from, name);
+    expect(css("SplitRow.svelte", ".split")).toContain(`display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: ${m("cellGap")}px;`);
+    expect(css("SplitRow.svelte", ".split")).toContain(`padding: 0 ${m("cellInset")}px`);
+    expect(css("SplitRow.svelte", ".close.row")).toContain(`position: absolute; right: ${m("buttonInset")}px`);
+    expect(css("SplitRow.svelte", ".split:is(:hover, :has(> .close:focus-visible)) > :has(+ .close)")).toBe(`margin-right: ${m("cellToButton") + m("button") + m("buttonInset") - m("cellInset")}px;`);
+    expect(css("SplitRow.svelte", "i")).toContain(`position: absolute; left: -${m("cellGap") / 2 + 0.5}px`);
   });
 });
