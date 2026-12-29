@@ -126,8 +126,7 @@ void PermissionMoves() {
   const std::string first = window;
   Expect(Send(R"({"do":"openLinkInLittle","url":"https://call.test/little"})") && NewWindow(false) == 1 && Has("\"little\":{"), "a Little Window");
   const std::string little = window;
-  const size_t at = state.find("\"url\":\"https://call.test/little\""), id = state.rfind("\"id\":\"", at);
-  Expect(asks(state.substr(id + 6, 36), 23) && Has("\"permission\":{") && Send(R"({"do":"little","title":"open"})"), "asks, and becomes a tab");
+  Expect(asks(Selected(), 23) && Has("\"permission\":{") && Send(R"({"do":"little","title":"open"})"), "asks, and becomes a tab");
   cra_shell_window_closed(little.c_str());
   Turn(first);
   Expect(Has("\"permission\":{") && Send(R"({"do":"permission","n":23,"on":true})"), "which asks");
