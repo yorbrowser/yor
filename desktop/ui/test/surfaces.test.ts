@@ -2,8 +2,8 @@
 import { flushSync } from "svelte";
 import { describe, expect, it } from "vitest";
 import { cutMiddle } from "../src/middle";
-import { panelLook, popIn, sheetLook } from "../src/sheets";
-import { css } from "./mac";
+import { popIn, sheetLook } from "../src/sheets";
+import { css, mac } from "./mac";
 import { theWindow } from "./window";
 
 /** With motion, an animation that ends when told; each element's own. */
@@ -23,30 +23,24 @@ export function moving(run: (all: { on: Element; frames: Keyframe[]; how: Keyfra
 describe("what comes and goes over the page", () => {
   const w = theWindow();
   const bar = (more: object = {}) => ({ placeholder: "", query: "", push: { version: 1, text: "", selected: false }, previewVersion: 0, selected: 1, rows: ["One", "Two"].map((title) => ({ id: title, kind: "page", title, detail: "", url: "https://none.example/", arrow: false, deletable: false })), places: 2, ...more }) as never;
-  it("fades the command bar in with its field already typed in, and out without the keys", () => {
+  it("shows the command bar with the keys in its field, and hides it, in one frame [InWindowPanel.setShown]", () => {
     const tell = w.retell((s) => s);
     moving((all) => {
       tell({ ...w.now, bar: bar() });
       const panel = document.querySelector("[role=dialog][aria-label='Command Bar']")!, field = panel.querySelector("input")!;
-      const come = all.find((a) => a.on === panel)!;
-      expect(come.how.duration).toBe(panelLook.come);
-      // Before the fade is over, and before its first frame.
       expect(document.activeElement).toBe(field);
+      expect(w.last("overlay")).toEqual({ do: "overlay", on: true });
       field.value = "a";
       field.dispatchEvent(new InputEvent("input", { bubbles: true }));
       expect(w.last("barQuery")).toMatchObject({ title: "a" });
-      come.end();
       tell({ ...w.now, bar: undefined });
-      expect(panel.isConnected).toBe(true);
-      // The interface stays in front for the fade, and takes no click nor key.
-      expect(w.last("overlay")).toEqual({ do: "overlay", on: false });
-      expect(w.last("notice")).toEqual({ do: "notice", at: [[0, 0, 0, 0]] });
-      expect(panel.parentElement!.style.pointerEvents).toBe("none");
-      const go = all.findLast((a) => a.on === panel)!;
-      expect(go.how.duration).toBe(panelLook.go);
-      go.end();
       expect(panel.isConnected).toBe(false);
+      expect(all.filter((a) => a.on === panel)).toEqual([]);
+      // The page has the keys and its place in front at once: nothing lingers.
+      expect(w.last("overlay")).toEqual({ do: "overlay", on: false });
+      expect(w.last("notice")).toBeUndefined();
     });
+    expect(mac("Windows/InWindowPanel")).toContain("h.isHidden = !on");
   });
   it("shows a globe for a page without an icon, and no white tile under it", () => {
     w.retell((s) => ({ ...s, bar: bar() }));

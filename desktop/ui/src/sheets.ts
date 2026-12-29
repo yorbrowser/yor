@@ -1,5 +1,5 @@
-// How a sheet, a window's panel and the command bar come and go. Cra's are macOS's own (.sheet, .utilityWindow), whose
-// times are in no code: these are our reading of them, one for all.
+// How a sheet and a window's panel come and go. Cra's are macOS's own (.sheet, .utilityWindow), whose times are in no code: these are
+// our reading of them, one for all. The command bar has none [InWindowPanel.setShown]: it is there, or it isn't, from one frame to the next.
 import type { TransitionConfig } from "svelte/transition";
 import { bezier, lingers, moves, springAt } from "./motion";
 
@@ -16,11 +16,7 @@ export const undim = (_: Element, alone?: boolean): TransitionConfig => { if (al
 export const drop = (_: Element): TransitionConfig => timed(sheetLook.come, (t) => `transform: translateY(${(t - 1) * sheetLook.drop}px)`);
 
 export const panelLook = { come: 120, go: 90, from: 0.98 };
-/** The command bar [CommandBarPanel, .utilityWindow]. Its field has the keyboard before the first frame: nothing typed waits for it. */
-export const appear = (_: Element, kind: "bar" | "address" | "window"): TransitionConfig => kind === "window" ? { duration: 0 } : timed(panelLook.come, (t) => `opacity: ${t}${kind === "bar" ? `; scale: ${panelLook.from + (1 - panelLook.from) * t}` : ""}`);
-export const vanish = (_: Element, kind: "bar" | "address" | "window"): TransitionConfig => { if (kind === "window") return { duration: 0 }; last(panelLook.go); return timed(panelLook.go, (t) => `opacity: ${t}`); };
-
-/** A window of its own on the Mac, over this one here (Essential Keyboard Shortcuts): the bar's look and times. */
+/** A window of its own on the Mac, over this one here (Essential Keyboard Shortcuts). */
 export const settle = (_: Element): TransitionConfig => timed(panelLook.come, (t) => `opacity: ${t}; scale: ${panelLook.from + (1 - panelLook.from) * t}`);
 export const unsettle = (_: Element): TransitionConfig => { last(panelLook.go); return timed(panelLook.go, (t) => `opacity: ${t}`); };
 

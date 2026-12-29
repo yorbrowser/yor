@@ -17,7 +17,6 @@
   import type { Bar, Command } from "./host";
   import Icon from "./Icon.svelte";
   import RowGlyph from "./RowGlyph.svelte";
-  import { appear, vanish } from "./sheets";
   import SpaceIcon from "./SpaceIcon.svelte";
 
   let { bar, dark = false, little, send }: { bar: Bar; /** IncognitoLook.commandBarDark. */ dark?: boolean; /** A Little Window's, or its card. */ little?: "card" | "window"; send: (c: Command) => void } = $props();
@@ -35,9 +34,8 @@
     const text = Math.ceil(ruler?.measureText(bar.push.text).width ?? bar.push.text.length * 7);
     at = { left: anchor.x, top: anchor.y, width: Math.max(0, Math.min(Math.min(Math.max(text, s.fieldMin), s.fieldMax) + s.chrome, innerWidth - anchor.x - s.margin)), field: s.input };
   };
-  const lead = $derived(leading(bar)), kind = $derived(little === "card" ? "window" : (bar as Bar | undefined /* As it goes. */)?.over ? "address" : "bar");
+  const lead = $derived(leading(bar));
   const lit = $derived(bar.card && Object.entries(bar.card).map(([k, v]) => `--lit${k[0]!.toUpperCase()}${k.slice(1)}: ${v}`).join("; "));
-  let veil = $state<HTMLElement>();
   const panel = $derived(look[bar.over ?? "sidebar"]);
   let list = $state<HTMLElement>(), panelBox = $state<HTMLElement>(), wide = $state(0), tall = $state(0);
   /** Over the pane of a split whose address it is. */
@@ -67,9 +65,9 @@
 <!-- A page without an icon has the glyph of its kind, not a square [CommandBarRowView, addressImage]. -->
 {#snippet globe()}<RowGlyph symbol="globe" size={14} />{/snippet}
 <svelte:window bind:innerWidth={wide} bind:innerHeight={tall} />
-<div class="veil" role="presentation" bind:this={veil} onpointerdown={(e) => { if (e.target === e.currentTarget) send({ do: "barClose" }); }}>
+<div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) send({ do: "barClose" }); }}>
   {#if wash}{#key wash}<i class={["glow", little, at && `at ${bar.over}`, { paned }]} style:left={left === undefined ? undefined : `${left}px`} style:top={top === undefined ? undefined : `${top}px`} style:width={at && `${at.width}px`} style:height="{panelBox?.offsetHeight ?? 0}px" style:--wash={wash.color}></i>{/key}{/if}
-  <div class={["bar", little, at && `at ${bar.over}`, { paned, lit: bar.card, developer: at?.developer, dips: turns % 2 === 1, again: turns > 0 && turns % 2 === 0 }]} bind:this={panelBox} {@attach hang} in:appear={kind} out:vanish={kind} onoutrostart={() => veil?.style.setProperty("pointer-events", "none")} onintrostart={() => veil?.style.removeProperty("pointer-events")} role="dialog" aria-label={t("Command Bar")} style:color-scheme={bar.card ? "light" : dark ? "dark" : undefined} style={lit} style:--selection={bar.selection} style:--fieldSelection={bar.fieldSelection} style:--places={bar.places} style:background-color={bar.scopeLook?.fill} style:--pill={bar.scopeLook?.pill}
+  <div class={["bar", little, at && `at ${bar.over}`, { paned, lit: bar.card, developer: at?.developer, dips: turns % 2 === 1, again: turns > 0 && turns % 2 === 0 }]} bind:this={panelBox} {@attach hang} role="dialog" aria-label={t("Command Bar")} style:color-scheme={bar.card ? "light" : dark ? "dark" : undefined} style={lit} style:--selection={bar.selection} style:--fieldSelection={bar.fieldSelection} style:--places={bar.places} style:background-color={bar.scopeLook?.fill} style:--pill={bar.scopeLook?.pill}
     style:left={left === undefined ? undefined : `${left}px`} style:top={top === undefined ? undefined : `${top}px`} style:width={at && `${at.width}px`} style:--field={at && `${at.field}px`} style:--text={at?.text !== undefined ? `${at.text}px` : undefined} style:--rowsTop="{panel.top}px" style:--rowsEnd="{panel.bottom}px" style:--round="{panel.corner}px">
     {#if wash}{#key wash}<i class="wash" style:--wash={wash.color}></i>{/key}{/if}
     <div class="field">
