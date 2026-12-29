@@ -198,7 +198,7 @@ Sans objet hors du Mac : l'iPhone, Mission Control, Liquid Glass, les espaces du
 
 | Sur Mac | État | Ce qui manque | C++ | Taille | Lot | Où |
 |---|---|---|---|---|---|---|
-| Favoris, onglets épinglés, onglets du jour, dossiers | fait |  |  |  |  | `Sidebar.svelte`, `browser_test` |
+| Favoris, onglets épinglés, onglets du jour, dossiers | fait | Partagés entre les espaces, un favori va dans ceux d'un autre profil par Move to ▸ Profile |  |  |  | `Sidebar.svelte`, `browser_test` |
 | Glisser pour ranger, ranger dans un dossier, faire un split | fait | Le trait d'Arc, ou l'espace de Dia avec « Ouvrir les dossiers sur des cartes ». Un glisser qui repose une demi-seconde sur un dossier fermé l'ouvre, un lien aussi un onglet (#2320) ; le dossier se referme si rien n'y est lâché |  |  |  | `drag.svelte.ts`, `DropLine.svelte`, `gap.ts`, `DropGap.svelte`, `Shell+Spring.swift` |
 | Déposer pour épingler, ajouter aux favoris, tenir au bord pour changer d'espace, Échap | fait |  |  |  |  | `Sidebar.svelte`, `drag.svelte.ts` |
 | Choisir plusieurs onglets (⌘-clic, ⇧-clic) | fait |  |  |  |  | `Shell+Picks.swift`, `sidebar_test` |
@@ -282,7 +282,7 @@ Sans objet hors du Mac : l'iPhone, Mission Control, Liquid Glass, les espaces du
 | Raccourcis modifiables, priorité page ou Cra | fait | S'enregistrent sur la touche de la ligne ; celle qu'une autre commande a aussi est marquée ; un onglet épinglé ou un favori peut avoir la sienne, qui l'ouvre depuis n'importe quel espace ; chaque commande a sa description, et la page le menu « … » du Mac |  |  |  | `DesktopKeys.swift`, `Settings.svelte`, `Smiley.svelte`, `settings_test`, `DesktopShortcuts.swift` |
 | Un raccourci sur les autres claviers (AZERTY…) | partiel | Le moteur donne la lettre tapée ; jamais essayé sur Windows | non | S | H | `KeyboardLayoutCharacters.swift` |
 | Raccourci Little Window depuis une autre application | partiel | Ctrl+Alt+N, à changer ou à couper dans les réglages ; à essayer sous Windows et Wayland | oui | S | H | `global_keys.cc`, partie 15 |
-| Air Traffic Control : tel site dans tel espace | fait | Une règle se glisse par sa poignée pour changer l'ordre : la première qui convient sert. Elle a autant d'adresses qu'il faut (+ et −), et vaut aussi pour un onglet archivé choisi dans la barre |  |  |  | `Routes.svelte`, `routeDrag.ts`, `Shell+Routes.swift` |
+| Air Traffic Control : tel site dans tel espace | fait | Une règle se glisse par sa poignée pour changer l'ordre : la première qui convient sert. Elle a autant d'adresses qu'il faut (+ et −), et vaut aussi pour un onglet archivé choisi dans la barre, et pour les onglets et les pop-ups qu'une page ouvre (#868). Pas repris : un nouvel onglet dont l'adresse est redirigée vers un site à règle ne change pas d'espace |  |  |  | `Routes.svelte`, `routeDrag.ts`, `Shell+Routes.swift` |
 | Liens d'autres applications vers Cra | fait |  |  |  |  | `little_test` |
 | Clic sur un lien qui part dans un autre navigateur | fait |  |  |  |  | `g_external_link` |
 | Demander avant d'ouvrir une application (mailto, Zoom) | fait | La question est celle de Cra ; les sites qui ouvrent des liens sont dans les réglages, comme sur Mac, qui n'a pas de liste des applications |  |  |  | `page_tells.cc`, `link_handlers.cc`, `LinkHandlers.svelte`, `taken_test` |
