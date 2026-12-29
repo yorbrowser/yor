@@ -295,9 +295,13 @@ public enum HotReloadSyncLimits {
 
     /// The path with every symlink in it followed, /private included, as FSEvents names files; `path` when it is gone.
     public static func realPath(_ path: String) -> String {
+        #if os(Windows)
+        FileManager.default.fileExists(atPath: path) ? URL(fileURLWithPath: path).resolvingSymlinksInPath().path : path
+        #else
         guard let real = realpath(path, nil) else { return path }
         defer { free(real) }
         return String(cString: real)
+        #endif
     }
 
     /// A copy with its source's date, which tells the two apart (`isUpToDate`): on Linux Foundation gives it today's, and a
