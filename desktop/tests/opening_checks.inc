@@ -189,9 +189,28 @@ void SitesPasswords() {
   Expect(Do("selectTab", IdOf("Login")) && Perform("openPasswords") && Selected() == page && Count("\"url\":\"chrome://password-manager/passwords?q=login.test\"") == 1, "once");
 }
 
+// A tab opened behind the page is named for the list to scroll to.
+void ShowsOpened() {
+  NewSpace("Lists");
+  const std::string page = Loaded("Long", "https://long.test/");
+  const auto shown = [](const std::string& id) { return Has("\"openedRow\":{\"id\":\"" + id + "\""); };
+  const std::string behind = Opened("https://long.test/a", page, false);
+  Expect(shown(behind), "a Ctrl-click's row");
+  Expect(Act(behind, "newFolderWith") && Do("renameItem", IdOf("New Folder")) , "in a folder");
+  const std::string folder = IdOf("New Folder");
+  Expect(Do("moveItem", page, Quoted("url", folder) + ",\"n\":0") && Setting("behavior", "linksStayInPinnedFolders", "on") && Do("selectTab", page), "with its page");
+  const std::string kept = Opened("https://long.test/b", page, false);
+  Expect(shown(kept) && Do("toggleFolder", folder), "a row in an open folder; then it is closed");
+  Opened("https://long.test/c", page, false);
+  Expect(shown(folder), "and the folder stands for it");
+  Expect(Setting("behavior", "linksStayInPinnedFolders", "off") && Do("selectTab", page) && Perform("toggleSidebar"), "with the sidebar hidden");
+  Expect(!shown(Opened("https://long.test/d", page, false)) && Perform("toggleSidebar"), "a toast says it instead");
+}
+
 void Opening(const std::string& only) {
   const std::pair<const char*, void (*)()> all[] = {{"clears", ClearsLast}, {"routes", RoutesLinks}, {"beside", OpensBesideItsPage}, {"extension", ExtensionsPage}, {"permission", PermissionMoves},
-                                                    {"container", SeparatesInContainer}, {"wrap", SpacesWrap}, {"split", ClosesFavoriteSplit}, {"error", ErrorKeepsName}, {"passwords", SitesPasswords}};
+                                                    {"container", SeparatesInContainer}, {"wrap", SpacesWrap}, {"split", ClosesFavoriteSplit}, {"error", ErrorKeepsName}, {"passwords", SitesPasswords},
+                                                    {"opened", ShowsOpened}};
   for (const auto& [name, check] : all) {
     if (only.empty() || only == name) check();
   }

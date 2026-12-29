@@ -60,10 +60,19 @@ extension Shell {
 
     private func openedBehind(_ tab: UUID) {
         store.markUnread(tab, true)
+        showOpened(tab)
         let at = store.spaceID(ofItem: tab)
         if let text = BackgroundTabToast.text(sidebarVisible: sidebarVisible, tabSpace: at, shownSpace: store.focusedSpaceID, tabSpaceTitle: at.flatMap { store.space($0)?.title }) {
             toast(text, shows: tab)
         }
+    }
+
+    /// SpaceListView.showOpenedTab: the list scrolls to its row, and the open tab stays.
+    func showOpened(_ tab: UUID) {
+        guard SidebarReveal.showsOpenedTab(sidebarVisible: sidebarVisible, tabSpace: store.spaceID(ofItem: tab), shownSpace: store.focusedSpaceID) else { return }
+        let rows = ringStops
+        guard let row = SidebarReveal.shownItem(for: tab, parent: { store.item($0)?.parentID }, hasRow: { rows.contains(.item($0)) }) else { return }
+        openedRow = .init(id: row, n: (openedRow?.n ?? 0) + 1)
     }
 
     /// openLinkTab(inBackground:inGroup:): a link's tab at `slot` in `source`'s group, loaded behind the page.
