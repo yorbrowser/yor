@@ -1224,6 +1224,8 @@ final class Shell {
         case .pageCommitted:
             guard let id = command.id, let url = command.url else { return false }
             shared.committed(id, url: url)
+            // The engine says so of an error page only when it is a tab's first, before its title (ErrorPageTitle.committed).
+            store.endErrorPage(id)
             shared.translationGone(id)
             shared.hearsDeletions(id, at: url)
         case .pageGone:
@@ -1338,7 +1340,8 @@ final class Shell {
             if let secure = command.on, let cert = command.x, let content = command.y {
                 connections[id] = .init(secureConnection: secure, certStatus: UInt(cert), contentStatus: UInt(content))
             }
-            store.updateTab(id, url: command.url, title: command.title)
+            let failed = ErrorPageTitle.isErrorPage(title: command.title, url: command.url, hasCertificate: command.on == true)
+            store.updateTab(id, url: command.url, title: command.title, errorPage: failed)
         case .pageAudible: shared.heard(id, command.on == true)
         case .favoriteTab: store.isFavorite(id) ? store.removeFromFavorites(id) : store.addToFavorites(id)
         case .pinTab: store.pinTab(id)

@@ -170,9 +170,19 @@ void ClosesFavoriteSplit() {
   Expect(!PageAnswers(left, true) && PageAnswers(right, true) && Told("unload", left) && Told("unload", right) && gone(), "and both are unloaded, as when it was pressed");
 }
 
+// A load that fails doesn't name the tab after the page that says so (#1263).
+void ErrorKeepsName() {
+  NewSpace("Names");
+  const std::string tab = Loaded("Kelpie", "https://names.test/a");
+  const auto page = [&](const std::string& title, bool secure) { return Do("pageChanged", tab, Quoted("url", "https://names.test/a") + Quoted("title", title) + (secure ? ",\"on\":true" : ",\"on\":false") + ",\"x\":0,\"y\":0"); };
+  Expect(page("Kelpie", true) && Do("pageGone", tab) && Do("pageCommitted", tab, Quoted("url", "https://names.test/a")) && page("names.test", false) && In("today", "names.test"), "the row says the site that can't be reached");
+  Expect(Do("pageCommitted", tab, Quoted("url", "https://names.test/a")) && In("today", "Kelpie"), "its name is back once a page is");
+  Expect(page("Selkie", true) && In("today", "Selkie"), "which may give another");
+}
+
 void Opening(const std::string& only) {
   const std::pair<const char*, void (*)()> all[] = {{"clears", ClearsLast}, {"routes", RoutesLinks}, {"beside", OpensBesideItsPage}, {"extension", ExtensionsPage}, {"permission", PermissionMoves},
-                                                    {"container", SeparatesInContainer}, {"wrap", SpacesWrap}, {"split", ClosesFavoriteSplit}};
+                                                    {"container", SeparatesInContainer}, {"wrap", SpacesWrap}, {"split", ClosesFavoriteSplit}, {"error", ErrorKeepsName}};
   for (const auto& [name, check] : all) {
     if (only.empty() || only == name) check();
   }
