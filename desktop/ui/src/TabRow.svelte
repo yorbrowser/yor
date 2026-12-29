@@ -49,9 +49,11 @@
   let onIcon = $state(false), ctrl = $state(false), went = false;
   const over36 = $derived(onIcon && away);
   const under = $derived(over36 ? (ctrl ? t("Separate From Pinned Tab") : t("Back to Pinned URL")) : row.subtitle);
-  const sounds = $derived((row.audible || row.muted) && renaming !== row.id);
-  const peeks = $derived(!!row.peek && renaming !== row.id);
-  const trails = $derived(row.unread && row.id !== selected || atWork.faces.has(row.id));
+  /** Its name is being typed. */
+  const named = $derived(renaming === row.id);
+  const sounds = $derived((row.audible || row.muted) && !named);
+  const peeks = $derived(!!row.peek && !named);
+  const trails = $derived(row.unread && row.id !== selected || atWork.faces.has(row.id) && !named);
   function points(event: PointerEvent) {
     if (!away) return;
     onIcon = event.clientX - (event.currentTarget as HTMLElement).getBoundingClientRect().x < 36;
@@ -91,10 +93,11 @@
       {:else if row.kind !== "tabs" || hand.cards}<FolderGlyph {row} />{/if}
       {#if renaming === row.id}<Rename id={row.id} title={row.title} {send} />{:else}<span class={["title", { header: row.kind === "tabs" && !hand.cards }]}>{row.title}</span>{#if hand.cards}<span class={["turn", { shut: !row.expanded }]}><Icon name="chevron" size={11} line={1.8} /></span>{/if}{/if}
     </button>
-    {#if row.live && renaming !== row.id}<LiveAccessory {row} {send} />
+    {#if named}<!-- [refreshButtons] The field has the row to itself. -->
+    {:else if row.live}<LiveAccessory {row} {send} />
     {:else if ends}{#if row.kind === "tabs"}<button class="close wide presses" aria-label={hand.cards ? t("Create Group") : t("Create Folder")} onclick={() => send({ do: "act", id: row.id, title: "createFolder" })}><Icon name="folderPlus" /></button>{/if}<button class="close wide presses" aria-label={t("Close tab group")} {@attach tip(() => ({ text: t("Close tab group") }))} onclick={() => send({ do: "act", id: row.id, title: "closeTabs" })}><CloseMark /></button>
-    {:else if !row.expanded && !row.live && !hand.cards && row.peeked?.length}<button class="close sight presses" aria-label={t("Close This Folder")} {@attach tip(() => ({ text: t("Close This Folder") }))} onclick={() => send({ do: "act", id: row.id, title: "closeInSight" })}><CloseMark minus /></button>
-    {:else if !row.expanded && !row.live && !hand.cards && row.count}<span class="tabs">{row.count}</span>{/if}
+    {:else if !row.expanded && !hand.cards && row.peeked?.length}<button class="close sight presses" aria-label={t("Close This Folder")} {@attach tip(() => ({ text: t("Close This Folder") }))} onclick={() => send({ do: "act", id: row.id, title: "closeInSight" })}><CloseMark minus /></button>
+    {:else if !row.expanded && !hand.cards && row.count}<span class="tabs">{row.count}</span>{/if}
     {#if into}<span class="drop"><b><SpaceIcon icon={{ emoji: "", symbol: "folder" }} size={10} />{t("Move to Folder")}</b></span>{/if}
   </div>
   {#if row.expanded}
@@ -147,11 +150,11 @@
     {#if sounds}
       <button class="sound presses" style:left={`calc(var(--rowLeading) + var(--favicon) + ${(row.recording ? 14 : 0) + (away ? 13 : 10) - 3.25}px)`} aria-label={row.muted ? t("Unmute") : t("Mute")} {@attach tip(() => ({ text: row.muted ? t("Unmute Tab") : t("Mute Tab") }))} onclick={() => send({ do: "act", id: row.id, title: "mute" })}><SoundMark muted={row.muted} /></button>
     {/if}
-    {#if atWork.faces.has(row.id)}<span class="agent" role="img" aria-label={t("Agent working")} {@attach tip(() => ({ text: t("An agent is working in this tab") }))}><AgentFace side={16} eyes="var(--agentEyes)" /></span>{/if}
+    {#if atWork.faces.has(row.id) && !named}<span class="agent" role="img" aria-label={t("Agent working")} {@attach tip(() => ({ text: t("An agent is working in this tab") }))}><AgentFace side={16} eyes="var(--agentEyes)" /></span>{/if}
     {#if row.unread && row.id !== selected}<i class="dot"></i>{/if}
-    {#if row.instead && !row.shared && renaming !== row.id}<button class="close instead presses" aria-label={t("Share this tab instead")} {@attach tip(() => ({ text: t("Share this tab instead") }))} onclick={() => send({ do: "shareInstead", id: row.id })}>
+    {#if row.instead && !row.shared && !named}<button class="close instead presses" aria-label={t("Share this tab instead")} {@attach tip(() => ({ text: t("Share this tab instead") }))} onclick={() => send({ do: "shareInstead", id: row.id })}>
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.400" stroke-linejoin="round" aria-hidden="true"><path d="M6 12.500H2.700A1.500 1.500 0 0 1 1.200 11V4.200a1.500 1.500 0 0 1 1.500-1.500h10.600a1.500 1.500 0 0 1 1.500 1.500v2" /><path fill="currentColor" stroke="none" d="M3.200 4.700h7.300v3a3.600 3.600 0 0 0-2.200 2.800H3.200ZM11.700 6.700a1.900 1.900 0 1 1 0 3.800 1.900 1.900 0 0 1 0-3.800ZM8.200 14.300c0-2 1.500-3.100 3.500-3.100s3.500 1.100 3.500 3.100Z" /></svg></button>{/if}
-    <button class="close presses" aria-label={`${keeps ? t("Close and Keep Pinned") : t("Close")} ${row.title}`} {@attach tip(() => ({ text: keeps ? t("Close and Keep Pinned") : t("Archive this tab"), keys: row.id === selected ? hand.closeKeys : undefined }))} onclick={closes}><CloseMark minus={keeps} /></button>
+    {#if !named}<button class="close presses" aria-label={`${keeps ? t("Close and Keep Pinned") : t("Close")} ${row.title}`} {@attach tip(() => ({ text: keeps ? t("Close and Keep Pinned") : t("Archive this tab"), keys: row.id === selected ? hand.closeKeys : undefined }))} onclick={closes}><CloseMark minus={keeps} /></button>{/if}
     <!-- [TabRowTrailing] Its Peek's icon keeps the last place, and the close button comes in before it (#944). -->
     {#if peeks}<span class="peek"><Favicon url={row.peek!} /></span>{/if}
   </div>

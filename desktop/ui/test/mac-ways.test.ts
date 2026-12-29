@@ -152,3 +152,21 @@ describe("a split's row", () => {
     expect(css("SplitRow.svelte", "i")).toContain(`position: absolute; left: -${m("cellGap") / 2 + 0.5}px`);
   });
 });
+
+describe("a row whose name is typed", () => {
+  const w = theWindow();
+  it("has the field alone: no button, no count [refreshButtons]", () => {
+    const folder = (id: string, more: Partial<Row> = {}): Row => ({ ...row(id, id, { children: list(`${id} 1`, `${id} 2`) }), expanded: false, count: 2, ...more });
+    const shown = { row: row("p", "p"), list: "f2", index: 0 };
+    const tell = w.retell((s) => ({ ...inSpace(s, { pinned: [folder("f"), folder("g", { peeked: [shown] })], today: [row("t", "t"), folder("k", { kind: "tabs" }), { ...folder("s"), folder: false, split: { named: false } } as unknown as Row], favorites: [] }), renaming: undefined }));
+    // What is beside the row's own button: how many buttons, and a count.
+    const beside = (id: string) => { const at = document.querySelector(`section:not([inert]) [data-row="${id}"]`)!; return [at.querySelectorAll(".close").length, at.querySelectorAll(".tabs").length]; };
+    const all = () => ["f", "g", "t", "k", "s"].map(beside);
+    expect(all()).toEqual([[0, 1], [1, 0], [1, 0], [2, 0], [1, 0]]);
+    for (const [i, id] of ["f", "g", "t", "k", "s"].entries()) {
+      tell({ ...w.now, renaming: id });
+      expect(all()[i], id).toEqual([0, 0]);
+      expect(document.querySelector(`section:not([inert]) [data-row="${id}"] input`), id).not.toBeNull();
+    }
+  });
+});

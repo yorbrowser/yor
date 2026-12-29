@@ -41,7 +41,7 @@
       </div>
     {/each}
   {/if}
-  {#if !perPane}<button class="close row presses" aria-label={keeps ? t("Close and Keep Pinned") : t("Archive %@", row.title)} {@attach tip(() => ({ text: keeps ? t("Close this item") : t("Archive this item"), keys: open ? hand.closeKeys : undefined }))} onclick={(e) => { if (keeps) bounce(e.currentTarget.closest<HTMLElement>(".row")!); send({ do: "act", id: row.id, title: keeps ? "close" : "archive" }); }}><CloseMark minus={keeps} /></button>{/if}
+  {#if !perPane && renaming !== row.id}<button class="close row presses" aria-label={keeps ? t("Close and Keep Pinned") : t("Archive %@", row.title)} {@attach tip(() => ({ text: keeps ? t("Close this item") : t("Archive this item"), keys: open ? hand.closeKeys : undefined }))} onclick={(e) => { if (keeps) bounce(e.currentTarget.closest<HTMLElement>(".row")!); send({ do: "act", id: row.id, title: keeps ? "close" : "archive" }); }}><CloseMark minus={keeps} /></button>{/if}
 </div>
 
 <style>
