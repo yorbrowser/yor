@@ -339,8 +339,14 @@ extension Shell {
         store.selectTab(tabs[(index + delta + tabs.count) % tabs.count])
     }
 
+    /// stepSidebarPage(menu:): they wrap where the wheel stops (#1408).
     private func stepSpace(_ delta: Int) {
-        guard let index = store.spaceOrder.firstIndex(of: store.focusedSpaceID), store.spaceOrder.indices.contains(index + delta) else { return }
-        store.focusSpace(store.spaceOrder[index + delta])
+        let order = store.spaceOrder
+        guard let index = order.firstIndex(of: store.focusedSpaceID) else { return }
+        switch WheelSpaceSwitch.menuTarget(step: delta, index: index, count: order.count, inLibrary: library.page != nil, libraryAllowed: true) {
+        case .space(let next): store.focusSpace(order[next])
+        case .closeLibrary: leaveLibrary()
+        case .openLibrary, nil: break
+        }
     }
 }

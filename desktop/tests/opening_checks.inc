@@ -143,9 +143,18 @@ void SeparatesInContainer() {
   Expect(row.substr(row.rfind("\"children\":")).find("\"container\":{") != std::string::npos, "its page's tab is in the container too");
 }
 
+// Next Space on the last goes to the first, and Previous Space on the first to the last (#1408).
+void SpacesWrap() {
+  const std::string last = NewSpace("Last");
+  Expect(Perform("nextSpace") && Space() != last, "Next Space wraps");
+  const std::string first = Space();
+  Expect(Perform("previousSpace") && Space() == last && Perform("nextSpace") && Space() == first, "and Previous Space");
+  Expect(Archive() && Has("\"library\":{") && Perform("previousSpace") && Has("\"library\":{") && Perform("nextSpace") && !Has("\"library\":{"), "from the Library, Next Space leaves it, and nothing is before it");
+}
+
 void Opening(const std::string& only) {
   const std::pair<const char*, void (*)()> all[] = {{"clears", ClearsLast}, {"routes", RoutesLinks}, {"beside", OpensBesideItsPage}, {"extension", ExtensionsPage}, {"permission", PermissionMoves},
-                                                    {"container", SeparatesInContainer}};
+                                                    {"container", SeparatesInContainer}, {"wrap", SpacesWrap}};
   for (const auto& [name, check] : all) {
     if (only.empty() || only == name) check();
   }
