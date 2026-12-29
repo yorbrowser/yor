@@ -1,0 +1,237 @@
+
+/* Cra: the pages of an error and of a warning, in Yor's own type, buttons and measures (engine/chromium/system_pages). */
+body:is(.neterror, .ssl, .bad-clock, .https-only, .lookalike-url, .captive-portal, .insecure-form, .enterprise-block, .enterprise-warn) {
+  --background-color: #fff;
+  --heading-color: #15162c;
+  --text-color: #50546f;
+  --error-code-color: #6f738e;
+  --link-color: #103ddf;
+  --small-link-color: #15162c;
+  --primary-button-fill-color: #103ddf;
+  --primary-button-fill-color-active: #0c32c3;
+  --primary-button-text-color: #fff;
+  --secondary-button-fill-color: #eef0f6;
+  --secondary-button-hover-fill-color: #e3e6ef;
+  --secondary-button-text-color: #15162c;
+  --cra-panel: #f5f6fa;
+  --cra-icon: #c62d25;
+  --cra-shape: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 52" fill="none" stroke="black" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="23" width="34" height="23" rx="7"/><path d="M17 23v-6a9 9 0 0 1 17.300-3.400M26 32v5"/></svg>');
+  -webkit-font-smoothing: antialiased;
+  font-family: Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif !important;
+  font-size: 15px !important;
+
+  &.neterror,
+  &.captive-portal {
+    --cra-icon: #103ddf;
+    --cra-shape: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 52" fill="none" stroke="black" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="10" width="40" height="32" rx="7"/><path d="M6 19h40M21.5 26l9 9M30.5 26l-9 9"/></svg>');
+  }
+
+  @media (prefers-color-scheme: dark) {
+    --background-color: #17181f;
+    --heading-color: #f3f4fa;
+    --text-color: #b3b6c9;
+    --error-code-color: #8f93ab;
+    --link-color: #9db0ff;
+    --small-link-color: #f3f4fa;
+    --primary-button-fill-color: #9db0ff;
+    --primary-button-fill-color-active: #8299f5;
+    --primary-button-text-color: #10142e;
+    --secondary-button-fill-color: #292b36;
+    --secondary-button-hover-fill-color: #343644;
+    --secondary-button-text-color: #f3f4fa;
+    --cra-panel: #20222b;
+    --cra-icon: #ff8a80;
+
+    &.neterror,
+    &.captive-portal {
+      --cra-icon: #9db0ff;
+    }
+  }
+
+  .interstitial-wrapper {
+    box-sizing: border-box;
+    font-size: 15px;
+    line-height: 1.55;
+    margin: 16vh auto 0;
+    max-width: 560px;
+    padding: 0 20px;
+    text-align: center;
+  }
+
+  .icon {
+    background: var(--cra-icon);
+    content: none;
+    display: block;
+    filter: none;
+    height: 52px;
+    margin: 0 auto 20px;
+    mask: var(--cra-shape) center / contain no-repeat;
+    width: 52px;
+  }
+
+  h1 {
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+    margin: 0 0 12px;
+    text-wrap: balance;
+  }
+
+  h1 span {
+    font-weight: inherit;
+  }
+
+  #main-content {
+    padding: 0;
+  }
+
+  #main-message > p {
+    display: block;
+    font-size: inherit;
+    margin: 0;
+    text-wrap: pretty;
+  }
+
+  a {
+    color: var(--link-color);
+    text-underline-offset: 2px;
+  }
+
+  #suggestions-list {
+    margin-top: 14px;
+  }
+
+  #suggestions-list ul {
+    list-style: none;
+    margin: 6px 0 0;
+    padding: 0;
+  }
+
+  #suggestions-list li {
+    margin: 3px 0;
+  }
+
+  .error-code {
+    font-size: 12px;
+    margin-top: 18px;
+    text-transform: none;
+  }
+
+  /* Under the text in a low window too, where Chromium's go to its foot. */
+  .nav-wrapper {
+    background: none;
+    box-shadow: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+    margin: 32px 0 0;
+    max-width: none;
+    padding: 0;
+    position: static;
+  }
+
+  .nav-wrapper::after {
+    display: none;
+  }
+
+  #control-buttons:not([hidden]) {
+    display: contents;
+  }
+
+  .nav-wrapper button {
+    border: 0;
+    border-radius: 10px;
+    box-shadow: none;
+    float: none;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    height: 38px;
+    margin: 0;
+    padding: 0 18px;
+    width: auto;
+  }
+
+  .nav-wrapper .secondary-button {
+    background: var(--secondary-button-fill-color);
+    color: var(--secondary-button-text-color);
+  }
+
+  .nav-wrapper .secondary-button:hover {
+    background: var(--secondary-button-hover-fill-color);
+  }
+
+  .nav-wrapper button.hidden {
+    display: none;
+  }
+
+  #details:not(.hidden) {
+    background: var(--cra-panel);
+    border-radius: 14px;
+    font-size: 14px;
+    margin: 24px 0 50px;
+    padding: 14px 18px;
+    text-align: start;
+  }
+
+  #details > :first-child {
+    margin-top: 0;
+  }
+
+  #details > :last-child {
+    margin-bottom: 0;
+  }
+
+  .suggestions {
+    margin-top: 14px;
+  }
+
+  .suggestion-header {
+    color: var(--heading-color);
+    font-weight: 600;
+  }
+
+  .suggestion-body {
+    color: var(--text-color);
+  }
+
+  /* The game of the page without internet, which comes at the space bar (stack_game.ts). */
+  #stack-game {
+    cursor: pointer;
+    height: 100%;
+    inset: 0;
+    position: fixed;
+    touch-action: manipulation;
+    user-select: none;
+    visibility: hidden;
+    width: 100%;
+  }
+
+  /* Its heading again. */
+  &:has(#stack-game) #main-message > p {
+    display: none;
+  }
+
+  #content {
+    transition: opacity 160ms;
+  }
+
+  &.playing {
+    overflow: hidden;
+  }
+
+  &.playing #stack-game {
+    visibility: visible;
+  }
+
+  &.playing #content {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+body.neterror #main-frame-error.showing-details #main-content {
+  display: block;
+}

@@ -41,14 +41,16 @@ body.safe-browsing {
   font-size: 15px;
   line-height: 1.55;
   margin-top: 16vh;
-  max-width: 520px;
+  max-width: 560px;
+  padding: 0 20px;
+  text-align: center;
 }
 
 .safe-browsing .icon,
 .safe-browsing .new-icon {
   background-size: 52px;
   height: 52px;
-  margin: 0 0 20px -6px;
+  margin: 0 auto 20px;
   width: 52px;
 }
 
@@ -72,6 +74,7 @@ body.safe-browsing {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+  justify-content: center;
   margin-top: 32px;
 }
 
@@ -111,6 +114,7 @@ body.safe-browsing {
   font-size: 14px;
   margin-top: 24px;
   padding: 2px 18px;
+  text-align: start;
 }
 """
 LAST_RULE = ".safe-browsing-enhanced-protection-message .icon {\n  background-image: url(images/light_bulb_red.svg);\n}\n"
