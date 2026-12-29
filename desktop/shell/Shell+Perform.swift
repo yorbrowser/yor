@@ -219,7 +219,7 @@ extension Shell {
         case "unloadTab":
             guard let current else { break }
             unload(current)
-        case "clearToday": store.clearToday(space, playing: audible)
+        case "clearToday": clearToday(space)
         case "settings": if settingsPage == nil { open(settings: .general) } else if showsSheets { settingsPage = nil } else { shared.showPanel(.settings) }
         case "connectAgent": open(settings: .agents)
         case "editAdBlockFilters": editFilters()

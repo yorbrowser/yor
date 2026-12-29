@@ -47,4 +47,10 @@ import Testing
         leaves.ask(.archive(tab), pages: [tab], window: next)
         #expect(leaves.answered(tab, leaves: true) == .closes(.archive(tab), window: next) && leaves.isEmpty)
     }
+
+    @Test func clearAsksOnlyTheLastTabWhichIsOpen() {
+        #expect(DesktopPageLeaves.clearAsks([tab], selected: tab) == tab)
+        #expect(DesktopPageLeaves.clearAsks([tab], selected: other) == nil && DesktopPageLeaves.clearAsks([tab], selected: nil) == nil)
+        #expect(DesktopPageLeaves.clearAsks([tab, other], selected: tab) == nil && DesktopPageLeaves.clearAsks([], selected: tab) == nil)
+    }
 }

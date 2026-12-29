@@ -267,6 +267,9 @@ extension Shell {
             case .archive(let id): store.archiveTab(id, reason: .manual)
             case .peek(let id): forget(id)
             case .group(let id, let closing): store.deleteFolder(id, closing: closing)
+            case .clear(let space, let tab):
+                // Another opened meanwhile: Clear would take something else.
+                if store.todayClearing(space, playing: audible) == [tab] { store.clearToday(space, playing: audible) }
             case .back(let id, let referrer):
                 store.item(referrer) == nil ? closeNow(id) : store.closeToReferrer(id, referrer: referrer, window: window)
             }
@@ -281,6 +284,14 @@ extension Shell {
     }
 
     func archive(_ id: UUID) { leave(.archive(id), asking: hasPage(id) ? [id] : []) }
+
+    /// MainWindowController.clearToday: the last tab, on screen, is asked first, as by its ✕.
+    func clearToday(_ space: UUID) {
+        guard let last = DesktopPageLeaves.clearAsks(store.todayClearing(space, playing: audible), selected: store.selectedTabID(in: space, window: window)), hasPage(last) else {
+            return store.clearToday(space, playing: audible)
+        }
+        leave(.clear(space: space, tab: last), asking: [last])
+    }
 
     /// A group's ✕, its Close or Delete and File ▸ Close Group, on cards: every page in it is asked first, as for Ctrl+W (#944), then the
     /// group and its tabs go. One that stays keeps them all.

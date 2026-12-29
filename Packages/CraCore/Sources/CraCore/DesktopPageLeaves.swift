@@ -15,12 +15,20 @@ public struct DesktopPageLeaves: Equatable, Sendable {
         case group(UUID, closing: Bool)
         /// Back on a tab a link opened, whose first page it is: it closes to `to` (BackToReferrer).
         case back(UUID, to: UUID)
+        /// Clear in the space, whose last Today tab, the open one, it is (MainWindowController.clearToday).
+        case clear(space: UUID, tab: UUID)
     }
 
     public enum Answer: Equatable, Sendable {
         /// Every page let go: it closes, in this window.
         case closes(What, window: UUID)
         case stays(What, window: UUID)
+    }
+
+    /// Clear asks its page only when all it takes is the tab on screen, `tabs` being what it takes: those behind it go unasked (#1612, #944).
+    public static func clearAsks(_ tabs: [UUID], selected: UUID?) -> UUID? {
+        guard tabs.count == 1, let last = tabs.first, last == selected else { return nil }
+        return last
     }
 
     private struct Leave: Equatable, Sendable {

@@ -92,7 +92,7 @@ extension Shell {
         switch name {
         case "rename": renaming = space.id
         case "newFolder": renaming = store.newFolder(inSpace: space.id)?.id
-        case "clearToday": store.clearToday(space.id, playing: audible)
+        case "clearToday": clearToday(space.id)
         case "tidy": return tidy(space.id)
         case "closeFavoritesCard": store.dismissFavoritesEmptyState(space.favoritesContainerID)
         case "togglePinned": store.togglePinnedCollapsed(space.id)
