@@ -50,6 +50,7 @@ export interface Space extends IconOf {
   profile?: string;
   /** The favorites are the space's a dragged-out tab came from; `lit`: the one the open tab came from. */ lent?: { lit?: string };
   favoritesList: string; pinnedList: string; todayList: string; favorites: Row[]; /** "Drag to add Favorites" stands where they go. */ favoritesCard?: boolean; pinned: Row[]; today: Row[];
+  /** The favorites are its profile's, which the spaces on it share. */ sharedFavorites?: boolean;
   /** Tidy on the line above Today: it can sort the tabs, or is at it. */
   tidy?: "offered" | "running";
   liveFolders?: LiveMenuRow[];

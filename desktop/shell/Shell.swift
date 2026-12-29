@@ -392,6 +392,8 @@ struct ShellState: Encodable {
             /// The one the open tab came from.
             var lit: UUID?
         }
+        /// They are its profile's, which every space on it shares: one can move to another profile's.
+        var sharedFavorites: Bool?
         /// "Drag to add Favorites" stands where they go, until it is closed (FavoritesEmptyCardDrop).
         var favoritesCard: Bool?
         var pinned: [Row]
@@ -942,7 +944,7 @@ final class Shell {
                                 selectedTab: space.id == creation?.origin ? nil : store.selectedTabID(in: space.id),
                                 favoritesList: space.favoritesContainerID, pinnedList: space.pinnedContainerID,
                                 todayList: space.todayContainerID,
-                                favorites: rows(store.shownFavoritesID(of: space)), lent: lent(space), favoritesCard: favoritesCard(space), pinned: rows(space.pinnedContainerID),
+                                favorites: rows(store.shownFavoritesID(of: space)), lent: lent(space), sharedFavorites: store.children(of: store.shownFavoritesID(of: space)).first.flatMap { store.profileList(ofItem: $0.id) } != nil ? true : nil, favoritesCard: favoritesCard(space), pinned: rows(space.pinnedContainerID),
                                 today: rows(space.todayContainerID), tidy: tidyState(of: space.id), liveFolders: liveFolderKinds(in: space.id), menu: menu(of: space), containers: containerMenu(of: space), headerHidden: store.hidesSpaceHeader(space.id) ? true : nil, folded: store.isPinnedCollapsed(space.id) && !store.children(of: space.pinnedContainerID).isEmpty ? true : nil, places: places(in: space))
         }.map(veiled), pluginIcons: pluginIcons, sidebar: sidebarVisible || library.page != nil, sidebarWidth: sidebarWidth, floating: floatingState, tracks: floating.tracks || floatBar != nil, floatBar: floatBar, hidesTitle: hidesTitle ? true : nil, sideButtons: buttonsInSidebar ? true : nil, ring: ringState, folderPreview: folderPreviewState, folderPreviews: store.settings.folderPreviews ? true : nil, sitePreview: sitePreviewState, meeting: meetingState, switcherRing: switcherRing, reveals: reveals, openedRow: openedRow,
            bar: barState, toast: elsewhere ? nil : toastText,

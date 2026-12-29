@@ -207,10 +207,26 @@ void ShowsOpened() {
   Expect(!shown(Opened("https://long.test/d", page, false)) && Perform("toggleSidebar"), "a toast says it instead");
 }
 
+// Share Favorites: a favorite moves to another profile's.
+void MovesFavorite() {
+  std::string folder;
+  const std::string far = ProfileSpace("Atoll", folder), home = NewSpace("Basin"), star = Tab("Star"), id = folder.substr(8);
+  // A row's keys are sorted: a space's favorites come before its id.
+  const auto has = [](const std::string& space) {
+    const size_t at = state.find("\"id\":\"" + space + "\"", state.find("\"spaces\":[")), from = state.rfind("\"favorites\":[", at);
+    return state.substr(from, at - from).find("\"title\":\"Star\"") != std::string::npos;
+  };
+  Expect(Do("favoriteTab", star) && has(home) && !Has("\"sharedFavorites\":true") && !Act(star, "moveToProfile", Quoted("url", id)), "a space's own favorite moves to no profile");
+  Expect(Setting("behavior", "sharedFavorites", "on") && Has("\"sharedFavorites\":true"), "shared");
+  Expect(!Act(star, "moveToProfile", Quoted("url", star)) && Act(star, "moveToProfile", Quoted("url", id)) && !has(home) && has(far), "it goes to the other profile's");
+  Expect(Act(star, "moveToProfile") && has(home) && !has(far), "and back to Default's");
+  Expect(Setting("behavior", "sharedFavorites", "off"), "off again");
+}
+
 void Opening(const std::string& only) {
   const std::pair<const char*, void (*)()> all[] = {{"clears", ClearsLast}, {"routes", RoutesLinks}, {"beside", OpensBesideItsPage}, {"extension", ExtensionsPage}, {"permission", PermissionMoves},
                                                     {"container", SeparatesInContainer}, {"wrap", SpacesWrap}, {"split", ClosesFavoriteSplit}, {"error", ErrorKeepsName}, {"passwords", SitesPasswords},
-                                                    {"opened", ShowsOpened}};
+                                                    {"opened", ShowsOpened}, {"favorite", MovesFavorite}};
   for (const auto& [name, check] : all) {
     if (only.empty() || only == name) check();
   }

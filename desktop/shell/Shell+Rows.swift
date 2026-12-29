@@ -121,6 +121,10 @@ extension Shell {
         case "editPinned": return editPinnedURL(id)
         case "separateFavorite": return separateFavorite(id)
         case "removeFavorite" where store.isFavorite(id): store.removeFavorite(id)
+        // Move to ▸ Profile ▸ (SpaceColumnView.moveToProfile); `target` nil: Default.
+        case "moveToProfile":
+            guard store.profileList(ofItem: id) != nil, target == nil || store.profile(target) != nil else { return false }
+            store.moveFavorite(id, toProfile: target)
         case "separatePinned": return separatePinned(id)
         case "backToPinned" where item.tab != nil:
             store.selectTab(id)
