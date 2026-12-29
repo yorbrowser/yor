@@ -2,8 +2,10 @@
      Aa menu (ReaderSettingsController). The article itself is in the page (DesktopReader). -->
 <script lang="ts">
   import type { Attachment } from "svelte/attachments";
+  import Arrow from "./Arrow.svelte";
   import type { Command, PageExtras, ReaderChoice } from "./host";
   import { t } from "./l10n";
+  import { fold, unfold } from "./motion";
 
   let { reader, at, cover, send }: {
     reader: NonNullable<PageExtras["readers"]>[number]; at: { x: number; y: number; w: number; h: number };
@@ -11,6 +13,8 @@
   } = $props();
   // Chromium's scroll bar, which has a place of its own here.
   const BAR = 15;
+  // Along the menu, 320 wide, to the middle of Aa.
+  const TIP = 274;
   const act = (title: string) => send({ do: "reader", id: reader.page, title });
   const menu = $derived(reader.look.menu);
   let box = $state<HTMLElement>(), aa = $state<HTMLElement>();
@@ -38,7 +42,8 @@
   <button aria-label={reader.close} title={reader.close} onclick={() => act("close")}><svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m1.800 1.800 8.400 8.400M10.200 1.800l-8.400 8.400" /></svg></button>
 </div>
 {#if menu}
-  <div class="menu" role="dialog" aria-label={t("Reader Settings")} tabindex="-1" bind:this={box} onkeydown={key} style:right="calc(100% - {at.x + at.w - 12 - BAR}px)" style:top="{at.y + 46}px" {@attach cover(at.x, at.y, at.w)}>
+  <div class="menu" role="dialog" aria-label={t("Reader Settings")} tabindex="-1" bind:this={box} onkeydown={key} style:right="calc(100% - {at.x + at.w - 12 - BAR}px)" style:top="{at.y + 49}px" style:transform-origin="{TIP}px -13px" {@attach cover(at.x, at.y, at.w)} in:unfold|global out:fold|global>
+    <Arrow at={TIP} />
     <div class="row"><span>{t("Text Size")}</span>
       <div class="size">
         <button aria-label={t("Smaller Text")} title={t("Smaller Text")} disabled={!menu.shrinks} onclick={() => act("size:smaller")}><b class="small">A</b></button>
@@ -61,8 +66,8 @@
   .buttons button:hover { background: color-mix(in srgb, var(--ink) 16%, transparent); }
   b { font-size: 15px; font-weight: 500; }
   b.small { font-size: 11px; }
-  .menu { position: absolute; z-index: 5; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box; width: 320px; padding: 16px; outline: 0; border-radius: 10px; font-size: 13px; color: light-dark(rgb(0 0 0 / 0.85), rgb(255 255 255 / 0.85));
-          background: light-dark(rgb(246 246 246), rgb(40 40 42)); box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.2), 0 6px 22px rgb(0 0 0 / 0.3); }
+  .menu { --surface: light-dark(rgb(246 246 246), rgb(40 40 42)); position: absolute; z-index: 5; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box; width: 320px; padding: 16px; outline: 0; border-radius: 10px; font-size: 13px; color: light-dark(rgb(0 0 0 / 0.85), rgb(255 255 255 / 0.85));
+          background: var(--surface); box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.2), 0 6px 22px rgb(0 0 0 / 0.3); }
   .row { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
   .row > span, output { color: light-dark(rgb(0 0 0 / 0.5), rgb(255 255 255 / 0.55)); font-size: 12px; font-weight: 500; }
   .segments, .size, .themes { align-self: stretch; }
