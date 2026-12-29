@@ -494,7 +494,7 @@ export interface AgentSettings {
 }
 export interface PeekState {
   id: string; url: string; title: string; phase: "finding" | "opening" | "shown" | "asking" | "leaving"; origin?: number[]; target?: number[];
-  hold?: { call: boolean; help: string }; press?: { control: string; n: number }; bar?: PaneBarState; floats?: boolean; easel?: boolean; /** From the Library: no split. */ library?: boolean; fill: string; ink: string;
+  hold?: { call: boolean; help: string }; press?: { control: string; n: number }; bar?: PaneBarState; floats?: boolean; easel?: boolean; /** From the Library: no split. */ library?: boolean; /** Behind its page until that draws. */ ground?: string; fill: string; ink: string;
 }
 /** `icon` is a PNG in base64, 28 px with its badge; `menu` rows without an action only say something. */
 export interface TileMenuRow { action: string; title: string; on?: boolean; tip?: string; under?: TileMenuRow[][] }

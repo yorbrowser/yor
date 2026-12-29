@@ -861,6 +861,10 @@ void Peek() {
   Expect(link("https://other.test/a", "window") && PeekIs("phase") == "\"finding\"", "a Shift-click does");
   const std::string first = PeekId();
   Expect(orders.find("\"do\":\"peekSource\",\"id\":\"" + first + "\",\"n\":0,\"text\":\"" + source) != std::string::npos, "the engine is asked for its link");
+  Expect(Send(R"({"do":"systemDark","on":false})") && PeekIs("ground") == "\"#FFFFFF\"", "a page still to come is white");
+  Expect(Send(R"({"do":"systemDark","on":true})") && PeekIs("ground") == "\"#000000\"" && PeekIs("fill") != "\"#FFFFFF\"", "and black in the dark, not a white card");
+  Expect(Send(R"({"do":"pageNav","id":")" + first + R"(","colour":"#101820"})") && PeekIs("ground") == "\"#101820\"", "then of its own colour");
+  Expect(Send(R"({"do":"systemDark","on":false})"), "as before");
   Expect(Has(R"("peeks":[{"id":")" + first) && Selected() == source, "its page is the window's, and the tab stays");
   Expect(Key(0x1B, 0, kInterface) == 1 && PeekId().empty() && !Has(first), "closed before it was seen, it is gone");
 
