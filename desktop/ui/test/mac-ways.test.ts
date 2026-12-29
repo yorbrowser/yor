@@ -34,3 +34,25 @@ describe("the sidebar's list", () => {
     expect(came, "a row is dragged").toEqual(["a", "c", "c", "b"]);
   });
 });
+
+describe("a folder's preview", () => {
+  const w = theWindow();
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+  const wait = (ms: number) => { vi.advanceTimersByTime(ms); flushSync(); };
+  const over = (title: string) => w.fire(w.face(title), "pointermove", { clientX: 40, clientY: 40 });
+  const folder = (id: string) => ({ ...row(id, id, { children: list(`${id} 1`) }), expanded: false, count: 1 });
+  const show = () => w.retell((s) => ({ ...inSpace(s, { pinned: [folder("f"), folder("g")] }), folderPreviews: true }));
+  const said = () => w.sent.filter((c) => c.do === "folderPreview").map((c) => (c as { title: string; id?: string }).id ?? (c as { title: string }).title);
+
+  it("goes without taking the next folder's with it (#743)", () => {
+    const tell = show();
+    over("f"); wait(400);
+    tell({ ...w.now, folderPreview: { id: "f", title: "f", tabs: [], adds: false, height: 98 } });
+    over("g"); wait(150);
+    expect(said()).toEqual(["f", "close"]);
+    tell({ ...w.now, folderPreview: undefined });
+    wait(300);
+    expect(said()).toEqual(["f", "close", "g"]);
+  });
+});

@@ -20,12 +20,14 @@
   let stays = false, still = false, mid = $state(0), typed = $state(""), chosen = $state(0);
   let list = $state<HTMLElement>();
 
-  function close(keys = true) {
-    clearTimeout(showing); clearTimeout(closing);
+  /** `next`: another folder's, on its way, still comes (#743). */
+  function close(keys = true, next = false) {
+    if (!next) clearTimeout(showing);
+    clearTimeout(closing);
     stays = false;
     if (preview) send({ do: "folderPreview", title: "close", ...(keys ? {} : { on: false }) });
   }
-  const leave = () => { clearTimeout(closing); if (preview && !stays) closing = setTimeout(close, ms.grace); };
+  const leave = () => { clearTimeout(closing); if (preview && !stays) closing = setTimeout(() => close(true, true), ms.grace); };
   function over(node?: Element) {
     clearTimeout(showing);
     const id = node && under(node, (t) => !!t.folder)?.tip.folder;
