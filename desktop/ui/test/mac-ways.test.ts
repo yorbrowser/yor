@@ -187,3 +187,25 @@ describe("a Tidy Tabs group's name", () => {
     expect(mac("Sidebar/List/SidebarRowViews").split("final class GroupHeaderRowView")[1]!.split("\nfinal class ")[0]).not.toContain("hoverFill");
   });
 });
+
+describe("a tab dragged over the favorites [SpaceColumnView.dropChanged]", () => {
+  const w = theWindow(), real = [Element.prototype.getBoundingClientRect, Element.prototype.animate] as const;
+  afterEach(() => { [Element.prototype.getBoundingClientRect, Element.prototype.animate] = real; });
+  it("slides the list under them as a line opens and closes, in 0.15 s", () => {
+    const tiles = () => document.querySelector<HTMLElement>("section:not([inert]) .favorites")!, ran: { frames: Keyframe[]; how: KeyframeAnimationOptions }[] = [];
+    Element.prototype.getBoundingClientRect = function (this: Element) { return this === tiles() ? new DOMRect(0, 0, 248, this.querySelector(".slot") ? 104 : 48) : new DOMRect(); };
+    window.matchMedia = ((query: string) => ({ matches: !query.includes("reduced-motion"), addEventListener() {}, removeEventListener() {} })) as never;
+    Element.prototype.animate = function (this: Element, frames: Keyframe[], how: KeyframeAnimationOptions) { if (this === tiles()) ran.push({ frames, how }); return { cancel() {}, onfinish: null } as never; } as never;
+    w.retell((s) => inSpace(s, { favorites: list("1", "2", "3", "4"), today: list("a") }));
+    const data = { types: [], setData() {}, getData: () => "", effectAllowed: "all", dropEffect: "none" };
+    w.fire(w.row("a"), "dragstart", {}, { dataTransfer: data });
+    w.fire(tiles(), "dragover", { clientX: 20, clientY: 20 }, { dataTransfer: data });
+    expect(tiles().querySelector(".slot")).not.toBeNull();
+    expect(ran).toEqual([{ frames: [{ height: "48px" }, { height: "104px" }], how: { duration: 150, easing: "ease-out" } }]);
+    w.fire(tiles(), "dragleave", {}, { dataTransfer: data });
+    expect(ran.at(-1)!.frames).toEqual([{ height: "104px" }, { height: "48px" }]);
+    w.fire(w.row("a"), "dragend", {}, { dataTransfer: data });
+    // The tiles keep their own height while the line opens.
+    expect(css("Sidebar.svelte", ".favorites")).toContain("align-content: start");
+  });
+});

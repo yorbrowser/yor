@@ -211,12 +211,16 @@
   }
   $effect.pre(() => { if (!drag.id) slot = undefined; });
   const tilesIn = () => [...(node?.querySelectorAll("section:not([inert]) [data-tile]") ?? [])];
-  $effect.pre(() => { void slot; stood = new Map(tilesIn().map((e) => [e, e.getBoundingClientRect()])); });
+  const tileBox = () => node?.querySelector("section:not([inert]) .favorites");
+  $effect.pre(() => { void slot; stood = new Map([tileBox() ?? [], tilesIn()].flat().map((e) => [e, e.getBoundingClientRect()])); });
   $effect(() => {
     void slot;
     for (const s of slides) s.cancel();
     slides = [];
     if (!drag.id || !moves()) return;
+    // A line more, or one less: the list under them slides as they do.
+    const box = tileBox(), before = box && stood.get(box)?.height, now = box?.getBoundingClientRect().height;
+    if (box && before !== undefined && before !== now) slides.push(box.animate([{ height: `${before}px` }, { height: `${now}px` }], { duration: 150, easing: "ease-out" }));
     for (const e of tilesIn()) {
       const was = stood.get(e), is = e.getBoundingClientRect();
       if (was && (was.x !== is.x || was.y !== is.y)) slides.push(e.animate([{ translate: `${was.x - is.x}px ${was.y - is.y}px` }, {}], { duration: 150, easing: "ease-out" }));
@@ -425,7 +429,7 @@
   /* Its own colours: the space left keeps them while it slides away. */
   section { --lift: 0 1px 1.6px light-dark(rgb(0 0 0 / 0.16), transparent); position: relative; grid-area: 1 / 1; color: var(--ink); display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0 var(--rowInset); }
   .tools { display: grid; margin-bottom: 8px; }
-  .favorites { display: grid; gap: var(--tileGap); margin-bottom: 2px; }
+  .favorites { display: grid; align-content: start; gap: var(--tileGap); margin-bottom: 2px; }
   .toFavorites { position: relative; display: grid; place-items: center; flex: none; height: 6px; border-radius: round(10 * var(--cornerUnit), 1px); overflow: hidden; font-size: 11px; font-weight: 500; white-space: nowrap; color: var(--secondary); transition: height 0.15s ease-out; }
   .toFavorites.aimed { height: 36px; background: var(--hover); }
   .agent { position: absolute; right: 4px; bottom: 4px; color: light-dark(#1c1c1f, #fff); }
