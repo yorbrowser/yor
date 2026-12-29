@@ -20,8 +20,15 @@ extension Shell {
         // A page an agent works in out of sight, or beside the person's, opens nothing in front of them (MCPServer.keepsPagesTabBehind).
         let select = select && opener.map { MCPServer.shared.keepsPagesTabBehind($0, onScreen: agents.visibleTabIDs.contains($0)) } != true
         let source = opener.map { peeks[$0]?.source ?? $0 }.flatMap { store.item($0) == nil ? nil : $0 }
-        let space = store.focusedSpaceID, standalone = isStandalone(space)
+        let space = source.flatMap { store.spaceID(ofItem: $0) } ?? store.focusedSpaceID, standalone = isStandalone(space)
         let routed = routedSpace(url, from: space), profile = source.map { profileFolder(of: $0) } ?? store.profileDirectoryName(space: space)
+        // The tab that shows its address already keeps its page: the one made here closes (popupTabHost).
+        if !standalone, let existing = store.reusableTab(for: url, in: routed ?? space, referrer: source, window: window) {
+            if select { store.selectTab(existing, in: routed ?? space, window: window) }
+            let unwanted = UUID()
+            order("unload", id: unwanted)
+            return unwanted
+        }
         let (slot, grouped) = routed != nil ? (nil, nil) : source.map {
             linkSlot(from: $0, space: space, trying: LinkTabPlacement.popupSlots(
                 background: !select, backgroundTabsBelowCurrent: store.settings.backgroundTabsBelowCurrent, standalone: standalone,

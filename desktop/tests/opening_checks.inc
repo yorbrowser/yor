@@ -74,8 +74,22 @@ void RoutesLinks() {
   Expect(listed("https://fjord.test/pop", far) && listed("https://plain.test/pop", home), "follow their routes too");
 }
 
+// A page's new tab is in the page's own space, whichever is shown; with "Reuse existing tabs", one with its address already is shown.
+void OpensBesideItsPage() {
+  const std::string there = NewSpace("Shoal"), page = Loaded("Slow", "https://slow.test/"), here = NewSpace("Reefs"), open = Tab("Coral");
+  const std::string made = Opened("https://slow.test/late", page, false);
+  Expect(TodayOf(made) == TodayOf(there) && Space() == here && Selected() == open, "a tab from a page in another space is in that one");
+  const std::string sudden = Opened("https://slow.test/sudden", page, true);
+  Expect(TodayOf(sudden) == TodayOf(there) && Space() == there && Selected() == sudden, "and one in front takes the window along, as on the Mac");
+  Expect(Do("selectTab", page) && Setting("behavior", "reuseExistingTabs", "on"), "Reuse existing tabs");
+  orders.clear();
+  const std::string again = Opened("https://slow.test/late", page, true);
+  Expect(Selected() == made && Count("\"url\":\"https://slow.test/late\"") == 1 && !Has(again) && Told("unload", again), "an address that is open shows its tab, and the page made for it goes");
+  Expect(Setting("behavior", "reuseExistingTabs", "off"), "off again");
+}
+
 void Opening(const std::string& only) {
-  const std::pair<const char*, void (*)()> all[] = {{"clears", ClearsLast}, {"routes", RoutesLinks}};
+  const std::pair<const char*, void (*)()> all[] = {{"clears", ClearsLast}, {"routes", RoutesLinks}, {"beside", OpensBesideItsPage}};
   for (const auto& [name, check] : all) {
     if (only.empty() || only == name) check();
   }
