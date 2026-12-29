@@ -623,6 +623,10 @@ class CraView::Page : public content::WebContentsObserver {
     TellMedia(web_contents());
     TellIcon(web_contents());
     TellSharing(web_contents());
+    // Only a change of it is told.
+    if (web_contents()->IsCurrentlyAudible()) {
+      OnAudioStateChanged(true);
+    }
     StateSoon();
   }
   // Its back and forward list, for the tab's next page to open with (BrowserManager.saveHistory): each time it settles, so that a
@@ -2062,7 +2066,7 @@ void CraView::RunOrder(const std::string& json) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(&CraView::LeavePeek, weak_factory_.GetWeakPtr(), id, *text));
   } else if (*verb == "rename" && text) {
-    // An expanded Peek's page is a tab's.
+    // An expanded Peek's page is a tab's, and a pinned tab's its copy's in a split.
     if (Page* page = PageFor(id)) {
       page->Rename(*text);
     }

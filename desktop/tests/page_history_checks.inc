@@ -29,8 +29,47 @@ void DuplicatesPage() {
   Expect(copy != tab && Has("\"" + copy + "\""), "and is in the state told with it");
 }
 
+// A split made of a pinned tab goes on with its live page, which is its copy's from then on (#1113).
+void SplitTakesPage() {
+  const auto renamed = [](const std::string& tab) {
+    const size_t at = orders.find("\"do\":\"rename\",\"id\":\"" + tab + "\",\"text\":\"");
+    return at == std::string::npos ? "" : orders.substr(orders.find("\"text\":\"", at) + 8, 36);
+  };
+  const auto pin = [](const std::string& title) {
+    const std::string tab = Tab(title);
+    Expect(Send(R"({"do":"pinTab","id":")" + tab + "\"}") && Send(R"({"do":"selectTab","id":")" + tab + "\"}") && Commits(tab, "https://side.test/" + title), "a pinned tab with its page");
+    Expect(Send(R"({"do":"pageNav","id":")" + tab + R"(","back":true,"forward":false,"on":false})"), "which has been elsewhere");
+    orders.clear();
+    return tab;
+  };
+  const std::string heron = pin("Hoopoe");
+  Expect(Send(R"({"do":"perform","title":"addSplitView"})"), "Add Split View");
+  const std::string copy = renamed(heron);
+  Expect(!copy.empty() && copy != heron && In("today", "2 Tabs") && In("pinned", "Hoopoe"), "its copy has its page");
+  Expect(Send(R"({"do":"barEscape"})") && Selected() == copy && Has("\"back\":true"), "and what was known of it");
+  Expect(Goes(heron) && Commits(copy, "https://side.test/Hoopoe"), "as the engine then says");
+  orders.clear();
+  Expect(Send(R"({"do":"selectTab","id":")" + heron + "\"}") && Commits(heron, "https://side.test/Hoopoe") && !Ordered("\"do\":\"rename\""), "shown again, the pinned tab has its own");
+
+  // The one its page asks "Leave site?" for keeps it.
+  const std::string ibis = pin("Ibis");
+  Expect(Send(R"({"do":"closeTab","id":")" + ibis + "\"}") && Ordered("\"do\":\"leavePage\""), "asked");
+  Expect(Send(R"({"do":"perform","title":"addSplitView"})") && renamed(ibis).empty(), "a page that is asked stays");
+  Expect(Send(R"({"do":"pageAnswered","id":")" + ibis + R"(","on":false})") && Send(R"({"do":"barEscape"})"), "and its tab too");
+
+  // Peek's Add To Split.
+  const std::string jay = pin("Jacana");
+  Expect(Send(R"({"do":"linkOpens","id":")" + jay + R"(","url":"https://peek.test/","title":"newTab","n":0,"y":0.1})") && !PeekId().empty(), "a Peek over a pinned tab");
+  const std::string peek = PeekId();
+  Expect(Send(R"({"do":"pageCommitted","id":")" + peek + R"(","url":"https://peek.test/"})") && Send(R"({"do":"peekFrom","id":")" + peek + R"(","x":0,"y":0,"width":100,"height":100,"screen":[1,1,9]})"), "with its page");
+  orders.clear();
+  Expect(Send(R"({"do":"peek","id":")" + peek + R"(","title":"split"})") && !renamed(peek).empty(), "beside the tab");
+  Expect(!renamed(jay).empty() && renamed(jay) != renamed(peek) && Has("\"" + renamed(jay) + "\""), "whose page goes on too");
+}
+
 void PageHistories() {
   DuplicatesPage();
+  SplitTakesPage();
   const std::string one = "https://side.test/Crane", two = one + "/two", three = one + "/three";
   const std::string tab = Tab("Crane");
   Expect(Listed(tab).empty(), "a new tab has no list");

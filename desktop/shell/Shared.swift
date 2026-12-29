@@ -203,6 +203,8 @@ final class Shared {
     @ObservationIgnored var panelsLeaving: Set<UUID> = []
     /// Which window has a tab's page (PageElsewhere).
     @ObservationIgnored var holders: [UUID: UUID] = [:]
+    /// The tabs each window had on screen when it was last told (SplitPages.swift).
+    @ObservationIgnored var shownLast: [UUID: [UUID]] = [:]
     /// Just come to the front: the one in use once its call is over.
     @ObservationIgnored var activated: UUID?
     @ObservationIgnored private let tell: (UUID?, String) -> Void
@@ -438,6 +440,7 @@ final class Shared {
     func publish() {
         watch += 1
         let mine = watch
+        handPagesToCopies()
         var asks: [DesktopPictureInPicture.Ask] = []
         let states = withObservationTracking {
             settle()
