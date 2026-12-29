@@ -2,6 +2,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { list, out, quit, sleep, start, Target, test, until } from "./browser.mjs";
 
+// Wine ends a program whose window is made maximized: own_size_test is its.
+if (process.argv[2].endsWith("yor-in-wine")) { console.log("not here"); process.exit(0); }
 process.env.CRA_PANELS = "1";
 process.env.PLACED = "0";
 mkdirSync(`${out}/data/Chromium/Default`, { recursive: true });

@@ -38,6 +38,8 @@ test("own_size_test", async () => {
   };
   await same("over it");
   await quit();
+  // Wine ends a program whose window is made maximized, as the browser's own is from here on.
+  if (process.argv[2].endsWith("yor-in-wine")) return;
   main = await start(...(wayland ? ["--ozone-platform=wayland"] : []));
   await sleep(1000);
   console.log(`ok: the browser's window comes back at ${await size(main)}`);
