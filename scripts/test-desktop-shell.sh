@@ -47,7 +47,7 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
   export XDG_DATA_HOME="$test_dir/share"
   CRA_DATA_DIR="$test_dir/first" XDG_CONFIG_HOME="$test_dir/config" CRA_IMPORT_HOME="$test_dir/home" CRA_IMPORT_KEYRING="a secret in the keyring" "$test_dir/shell_test" onboarding
   CRA_PANELS=1 CRA_DATA_DIR="$test_dir/panels" XDG_CONFIG_HOME="$test_dir/config-panels" CRA_IMPORT_HOME="$test_dir/home" CRA_IMPORT_KEYRING="" "$test_dir/shell_test" panels
-  for each in data import live kept sidebar privacy library reading extensions plugins developer containers sleep easels translate; do mkdir -p "$test_dir/$each"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/$each/settings.json"; done
+  for each in data import live kept sidebar privacy library reading extensions plugins developer containers sleep easels translate histories; do mkdir -p "$test_dir/$each"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/$each/settings.json"; done
   export XDG_CONFIG_HOME="$test_dir/config-make"
   mkdir -p "$test_dir/translation/ui"; ln -s /src/resources/* "$test_dir/translation"; ln -s /src/desktop/ui/public/translator "$test_dir/translation/ui/translator"
   "$test_dir/shell_test" make
@@ -83,6 +83,8 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
   mkdir "$test_dir/system"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/system/settings.json"
   CRA_DATA_DIR="$test_dir/system" CRA_LAUNCHER_FOLDER=/opt/yor XDG_DATA_DIRS="$test_dir/entries" CRA_TEST_ENTRY="$XDG_DATA_HOME/applications/yor.desktop" "$test_dir/shell_test" system
   CRA_DATA_DIR="$test_dir/easels" "$test_dir/shell_test" easels
+  # Two runs: each tab has the back and forward list its page had.
+  for each in histories histories-again; do CRA_DATA_DIR="$test_dir/histories" "$test_dir/shell_test" $each; done
   # The folders of one who had Cra: while it is open, then once it is closed, and at the start after.
   moved="$test_dir/moved"; mkdir -p "$moved/config/cra/Chromium/Default" "$moved/config/autostart" "$moved/data/Cra" "$moved/data/applications" "$moved/cache/cra"
   cp "$test_dir/data/"*.json "$moved/data/Cra/"; sed -i "0,/\"title\" *: *\"[^\"]*\"/s//\"title\":\"Kept from Cra\"/" "$moved/data/Cra/sidebar.json"

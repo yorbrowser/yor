@@ -84,6 +84,10 @@ class CraView : public views::WebView,
   // The shell's tab whose page this is, in any window; "" for none.
   // Every window's pages.
   static std::vector<content::WebContents*> OpenPages();
+  // Every page's back and forward list, before the process ends with them.
+  static void TellStates();
+  // How long until Chromium has what was typed last in a page.
+  static base::TimeDelta StateWait();
   static std::string TabAnywhere(content::WebContents* contents);
   // Whether the shell closes the page, or has asked it.
   static bool ClosesUnasked(content::WebContents* contents);

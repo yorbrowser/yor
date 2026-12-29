@@ -125,7 +125,7 @@ toujours `chrome.exe`, `chrome_proxy.exe` et `chrome_pwa_launcher.exe` ; l'archi
 
 ### L'API C attendue
 
-[desktop/include/cra_shell.h](../desktop/include/cra_shell.h) fait foi. Dix fonctions, convention C, exportées par leur nom,
+[desktop/include/cra_shell.h](../desktop/include/cra_shell.h) fait foi. Onze fonctions, convention C, exportées par leur nom,
 textes en UTF-8, toutes appelées sur le même thread, le principal du navigateur :
 
 | Fonction | Rôle |
@@ -137,6 +137,7 @@ textes en UTF-8, toutes appelées sur le même thread, le principal du navigateu
 | `void cra_shell_window_closed(const char* window)` | fenêtre fermée pour de bon |
 | `int cra_shell_send(const char* window, const char* json)` | une commande ; 1 ou 0 |
 | `int cra_shell_open(const char* window, const char* url, const char* opener, int select, char id[37])` | un onglet pour une page qui existe déjà |
+| `const char* cra_shell_history(const char* id, int* n)` | les pages précédentes et suivantes de l'onglet, pour sa page qui s'ouvre, et sa place parmi elles ; nul : aucune |
 | `int cra_shell_key(const char* window, int code, int modifiers, int phase)` | une touche ; 1 si elle est à Yor |
 | `double cra_shell_pump(void)` | minuteries et files dues ; secondes avant le prochain appel |
 | `void cra_shell_stop(void)` | écrit ce qui reste |

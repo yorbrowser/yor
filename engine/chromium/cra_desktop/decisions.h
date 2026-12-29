@@ -281,6 +281,11 @@ inline bool KeyScrolls(int code) {
   return code == 9 || (code >= 32 && code <= 40);
 }
 
+// Whether a key may change what a page holds: not one held with others, nor by itself Shift, Ctrl, Alt or Windows'.
+inline bool KeyEdits(int code, bool held) {
+  return !held && !(code >= 16 && code <= 18) && code != 91 && code != 92;
+}
+
 struct Key {
   int code = 0;  // Windows virtual key code: the letter or digit of the layout in use
   bool ctrl = false;

@@ -33,6 +33,7 @@ extension Shared {
             self?.store.appInUse = false
             self?.inFront = false
             self?.updates.behindSince = Date()
+            PageHistoryStore.shared.flushAllAsync()
             NotificationCenter.default.post(name: NSApplication.didResignActiveNotification, object: nil)
             self?.sync.appBecame(active: false)
         }

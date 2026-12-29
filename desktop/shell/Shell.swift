@@ -1235,6 +1235,7 @@ final class Shell {
             shared.sleep.gone(id)
             shared.reclaimSoon()
             shared.pageWent(id)
+            shared.historyRests(id)
             shared.translationGone(id)
             shared.translatedOnce.remove(id)
         case .popupOpens:
@@ -1402,6 +1403,7 @@ public func craShellStart(_ listener: @escaping ShellListener, _ context: Unsafe
         Shared.running?.startSitePreviews()
         Shared.running?.startSystem()
         Shared.running?.startAgents()
+        Shared.running?.startPageHistories()
         return 1
     }
 }
@@ -1448,6 +1450,8 @@ public func craShellSend(_ window: UnsafePointer<CChar>?, _ json: UnsafePointer<
             return 1
         }
         if command.do == .hiddenPage, Shared.running?.current == nil { return HiddenPage.told(command) ? 1 : 0 }
+        // Often, and of nothing the interface shows.
+        if command.do == .pageState, Shared.running?.keeps(state: command) == true { return 1 }
         return Shared.enter(window, or: 0, telling: command.do != .pointer && command.do != .linkHover) { $0.run(command) ? 1 : 0 }
     }
 }

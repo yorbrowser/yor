@@ -116,7 +116,7 @@ final class MainWindowController {
         if shared.sleep.touched(id, now: shared.sleepNow) { shared.tellEngine("wakePage", id: id) }
     }
     func unload(_ id: UUID) { shell.within { shell.unload(id) } }
-    func closeTab(_ id: UUID) { shell.within { shell.closeNow(id) } }
+    func closeTab(_ id: UUID) { shell.within { shell.closeNow(id); shell.shared.closedPinned(id) } }
     func closeSplitPane(_ id: UUID) { shell.within { shell.store.isPinned(id) ? shell.closePane(id) : shell.closeNow(id) } }
 }
 

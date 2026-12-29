@@ -3,6 +3,7 @@
 #define CRA_DESKTOP_SHELL_LIBRARY_H_
 
 #include <map>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -55,6 +56,9 @@ class ShellLibrary {
   // The new tab's id, or "".
   std::string Open(const std::string& window, const std::string& url, const std::string& opener, bool select);
 
+  // The back and forward list the tab's last page had, and the place in it (page_state.h).
+  std::optional<std::pair<std::string, int>> History(const std::string& id);
+
   // Whether the key was Cra's (cra_shell.h's cra_shell_key).
   // 1: it was Cra's, and ran; 2: it is once the page has left it (cra_shell_key).
   int Key(const std::string& window, int code, int modifiers, int phase);
@@ -88,6 +92,7 @@ class ShellLibrary {
   void (*window_closed_)(const char*) = nullptr;
   int (*send_)(const char*, const char*) = nullptr;
   int (*open_)(const char*, const char*, const char*, int, char*) = nullptr;
+  const char* (*history_)(const char*, int*) = nullptr;
   int (*key_)(const char*, int, int, int) = nullptr;
   double (*pump_)() = nullptr;
   void (*stop_)() = nullptr;

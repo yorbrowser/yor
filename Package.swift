@@ -71,7 +71,7 @@ let package = Package(
 let shared = ["App/CraCoreExports", "App/FeatureFlags", "Perf/Perf", 
               "Services/CraLog", "Services/EaselFolder", "Services/BundleDirectory", "Services/SettingsSyncService", "Services/CloudSyncMirror", "Services/CloudSyncTransport", "Services/Persistence", "Services/Scheduler",
               "Services/SidebarIntegrity", "Services/SidebarStore", "Services/SplitDropEdit", "App/KeyBindings",
-              "Services/SuggestionEngine", "Services/SearchSuggestions", "Services/ChromiumHistory",
+              "Services/SuggestionEngine", "Services/SearchSuggestions", "Services/ChromiumHistory", "Services/PageHistoryStore",
               "Services/BlockLists", "Services/BoostStore", "Services/BoostZoomStore", "Services/FilterPageScripts", "Services/PageStyle", "Services/SidebarExport",
               "Services/Import/Importers", "Services/Import/ImportTree", "Services/Import/BrowserSources", "Services/Import/ImportPlanLoader",
               "Services/Import/ChromiumImporter", "Services/Import/FirefoxImporter", "Services/Import/ZenImporter",
