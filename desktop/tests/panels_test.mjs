@@ -66,6 +66,8 @@ test("panels_test", async () => {
   await real(`release ${x + 530} ${y + 62}`);
   await until("dragged by its top", async () => { const [a, b] = await settings.eval("[screenX, screenY]"); return Math.abs(a - x - 100) < 12 && Math.abs(b - y - 50) < 12; });
   if ((await size(settings)) !== settingsSize) throw new Error("moved, not resized");
+  // Wine may miss the button's release and still hold the window, and the keys with it: another click ends that.
+  if (wine) await real(`click ${x + 530} ${y + 400}`);
   await real("tap Control_L+w");
   await windows(1);
   await real("tap Control_L+comma");

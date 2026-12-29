@@ -49,19 +49,19 @@ void ClearsLast() {
 // Air Traffic Control for the tabs a page opens (#868).
 void RoutesLinks() {
   std::string folder;
-  const std::string there = NewSpace("Pier"), far = ProfileSpace("Fjord", folder), home = NewSpace("Dock"), page = Loaded("Links", "https://links.test/");
+  const std::string there = NewSpace("Pier"), away = ProfileSpace("Fjord", folder), home = NewSpace("Dock"), page = Loaded("Links", "https://links.test/");
   Route("routed.test", there);
-  Route("fjord.test", far);
+  Route("fjord.test", away);
   orders.clear();
   const std::string behind = Opened("https://routed.test/a", page, false);
   Expect(TodayOf(behind) == TodayOf(there) && Space() == home && Selected() == page && !Told("unload", behind), "a Ctrl-click's page goes to the space its route names, behind");
   const std::string other = Opened("https://fjord.test/a", page, false);
-  Expect(TodayOf(other) == TodayOf(far) && Told("unload", other) && orders.find("\"do\":\"unload\",\"id\":\"" + other) < orders.find("\"do\":\"load\",\"id\":\"" + other), "on another profile it is loaded anew there, and the page made here goes");
+  Expect(TodayOf(other) == TodayOf(away) && Told("unload", other) && orders.find("\"do\":\"unload\",\"id\":\"" + other) < orders.find("\"do\":\"load\",\"id\":\"" + other), "on another profile it is loaded anew there, and the page made here goes");
   orders.clear();
   const std::string front = Opened("https://routed.test/b", page, true);
   Expect(Space() == there && Selected() == front && !Told("unload", front) && Do("focusSpace", home), "one in front takes the window along");
   const std::string across = Opened("https://fjord.test/b", page, true);
-  Expect(Space() == far && Selected() == across && Told("unload", across) && !Told("load", across) && Do("focusSpace", home), "and loads anew on another profile");
+  Expect(Space() == away && Selected() == across && Told("unload", across) && !Told("load", across) && Do("focusSpace", home), "and loads anew on another profile");
   const std::string plain = Opened("https://plain.test/", page, false);
   Expect(TodayOf(plain) == TodayOf(home) && !Told("unload", plain), "one with no route stays with its page");
 
@@ -71,7 +71,7 @@ void RoutesLinks() {
     const size_t at = state.find("\"url\":\"" + url + "\""), list = state.rfind("\"id\":\"" + space + "\"", at), next = state.find("\"todayList\":\"", list);
     return at != std::string::npos && list != std::string::npos && state.find("\"todayList\":\"", at) == next;
   };
-  Expect(listed("https://fjord.test/pop", far) && listed("https://plain.test/pop", home), "follow their routes too");
+  Expect(listed("https://fjord.test/pop", away) && listed("https://plain.test/pop", home), "follow their routes too");
 }
 
 // A page's new tab is in the page's own space, whichever is shown; with "Reuse existing tabs", one with its address already is shown.
@@ -91,15 +91,15 @@ void OpensBesideItsPage() {
 // A page an extension of another profile opens by itself (chrome.tabs.create) waits in a space on that profile (#1792, #107).
 void ExtensionsPage() {
   std::string folder;
-  const std::string far = ProfileSpace("Lagune", folder), home = NewSpace("Wharf"), page = Loaded("Work", "https://work.test/");
+  const std::string away = ProfileSpace("Lagune", folder), home = NewSpace("Wharf"), page = Loaded("Work", "https://work.test/");
   const auto made = [](const std::string& in) { return Send(R"({"do":"pageMadeIn","profile":")" + in + "\"}"); };
   orders.clear();
   Expect(made(folder), "the engine says which profile made the next page");
   const std::string sale = Opened("https://sale.test/", page, true);
-  Expect(TodayOf(sale) == TodayOf(far) && Space() == home && Selected() == page && !Told("unload", sale) && !Told("load", sale), "it is in the profile's space, behind, with the page it has");
+  Expect(TodayOf(sale) == TodayOf(away) && Space() == home && Selected() == page && !Told("unload", sale) && !Told("load", sale), "it is in the profile's space, behind, with the page it has");
   Expect(made(folder), "with no page to come from");
-  Expect(TodayOf(Opened("https://sale.test/two", "", true)) == TodayOf(far) && Space() == home && Selected() == page, "the same");
-  Expect(made(folder) && TodayOf(Opened("https://sale.test/three", sale, true)) == TodayOf(far) && Space() == home && Selected() == page, "or from that profile's last page, out of sight");
+  Expect(TodayOf(Opened("https://sale.test/two", "", true)) == TodayOf(away) && Space() == home && Selected() == page, "the same");
+  Expect(made(folder) && TodayOf(Opened("https://sale.test/three", sale, true)) == TodayOf(away) && Space() == home && Selected() == page, "or from that profile's last page, out of sight");
   Expect(made("Default"), "one of the space's own profile");
   const std::string welcome = Opened("https://welcome.test/", "", true);
   Expect(TodayOf(welcome) == TodayOf(home) && Selected() == welcome, "comes forward");
@@ -209,7 +209,7 @@ void ShowsOpened() {
 // Share Favorites: a favorite moves to another profile's.
 void MovesFavorite() {
   std::string folder;
-  const std::string far = ProfileSpace("Atoll", folder), home = NewSpace("Basin"), star = Tab("Star"), id = folder.substr(8);
+  const std::string away = ProfileSpace("Atoll", folder), home = NewSpace("Basin"), star = Tab("Star"), id = folder.substr(8);
   // A row's keys are sorted: a space's favorites come before its id.
   const auto has = [](const std::string& space) {
     const size_t at = state.find("\"id\":\"" + space + "\"", state.find("\"spaces\":[")), from = state.rfind("\"favorites\":[", at);
@@ -217,8 +217,8 @@ void MovesFavorite() {
   };
   Expect(Do("favoriteTab", star) && has(home) && !Has("\"sharedFavorites\":true") && !Act(star, "moveToProfile", Quoted("url", id)), "a space's own favorite moves to no profile");
   Expect(Setting("behavior", "sharedFavorites", "on") && Has("\"sharedFavorites\":true"), "shared");
-  Expect(!Act(star, "moveToProfile", Quoted("url", star)) && Act(star, "moveToProfile", Quoted("url", id)) && !has(home) && has(far), "it goes to the other profile's");
-  Expect(Act(star, "moveToProfile") && has(home) && !has(far), "and back to Default's");
+  Expect(!Act(star, "moveToProfile", Quoted("url", star)) && Act(star, "moveToProfile", Quoted("url", id)) && !has(home) && has(away), "it goes to the other profile's");
+  Expect(Act(star, "moveToProfile") && has(home) && !has(away), "and back to Default's");
   Expect(Setting("behavior", "sharedFavorites", "off"), "off again");
 }
 

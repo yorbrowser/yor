@@ -9,6 +9,7 @@ execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyo
 const secure = createServer({ key: readFileSync(`${out}/key.pem`), cert: readFileSync(`${out}/cert.pem`) }, (_, r) => r.end("secret")).listen(0, "127.0.0.1");
 await new Promise((done) => secure.once("listening", done));
 pages["/first"] = "first";
+const wine = process.argv[2].endsWith("yor-in-wine");
 
 test("system_pages_test", async () => {
   const ui = await start("--host-resolver-rules=MAP example.com 127.0.0.1");
@@ -16,7 +17,7 @@ test("system_pages_test", async () => {
   await go(ui, "/first");
   await page("/first");
   const shown = async () => {
-    for (const each of (await list()).filter((t) => t.type !== "browser" && !t.url.startsWith("chrome://"))) {
+    for (const each of (await list()).filter((t) => t.type !== "browser" && (!t.url.startsWith("chrome://") || t.url.startsWith("chrome://network-error")))) {
       const t = await Target.open(each.webSocketDebuggerUrl);
       if (await t.eval("!document.hidden && innerWidth > 300").catch(() => false)) return t;
       t.socket.close();
@@ -48,7 +49,8 @@ test("system_pages_test", async () => {
 
   // By its address, as a person: the page has the keyboard without a click.
   await real("tap Control_L+t");
-  await go(ui, "https://yorbrowser.com/");
+  // Wine says there is a network, and Chromium then looks into the name instead: there the page is asked for by its number.
+  await go(ui, wine ? "chrome://network-error/-106" : "https://yorbrowser.com/");
   const t = await until("offline has its page", async () => { const t = await shown(); return t && await t.eval(`document.body.textContent.includes("ERR_INTERNET_DISCONNECTED")`) && t; });
   await sleep(600);
   need(await t.eval(`getComputedStyle(document.querySelector("#stack-game")).visibility === "hidden" && document.querySelector("h1").innerText`) === "No internet", "without internet: a page as the others, with no sign of the game");
