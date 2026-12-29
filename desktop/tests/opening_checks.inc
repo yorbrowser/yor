@@ -152,9 +152,27 @@ void SpacesWrap() {
   Expect(Archive() && Has("\"library\":{") && Perform("previousSpace") && Has("\"library\":{") && Perform("nextSpace") && !Has("\"library\":{"), "from the Library, Next Space leaves it, and nothing is before it");
 }
 
+// Ctrl+W on a favorite that is a Split View is about all its panes (#784, #803, #804).
+void ClosesFavoriteSplit() {
+  NewSpace("Pairs");
+  const std::string rest = Loaded("Rest", "https://pair.test/rest"), left = Loaded("Left", "https://pair.test/left"), right = Loaded("Right", "https://pair.test/right");
+  Expect(Pick("Left") && Picks("openInSplitView", "Right") && Do("favoriteTab", right) && Has("\"split\":{"), "a split of two, a favorite");
+  const auto shown = [&] { return Do("selectTab", rest) && Do("selectTab", right); };
+  const auto gone = [&] { return Selected() != left && Selected() != right; };
+  Expect(shown() && Do("pageChanged", left, Quoted("url", "https://pair.test/away")), "the pane beside is away");
+  orders.clear();
+  Expect(Perform("closeTab") && Told("navigate", left) && !Told("navigate", right) && !Told("unload", left) && gone(), "it goes home, and both stay loaded");
+  Expect(shown() && Do("pageAudible", left, ",\"on\":true"), "the pane beside plays");
+  orders.clear();
+  Expect(Perform("closeTab") && Told("leavePage", left) && Told("leavePage", right) && Do("pageAudible", left, ",\"on\":false"), "both pages are asked, which stops the sound");
+  std::this_thread::sleep_for(std::chrono::milliseconds(2300));
+  Settle();
+  Expect(!PageAnswers(left, true) && PageAnswers(right, true) && Told("unload", left) && Told("unload", right) && gone(), "and both are unloaded, as when it was pressed");
+}
+
 void Opening(const std::string& only) {
   const std::pair<const char*, void (*)()> all[] = {{"clears", ClearsLast}, {"routes", RoutesLinks}, {"beside", OpensBesideItsPage}, {"extension", ExtensionsPage}, {"permission", PermissionMoves},
-                                                    {"container", SeparatesInContainer}, {"wrap", SpacesWrap}};
+                                                    {"container", SeparatesInContainer}, {"wrap", SpacesWrap}, {"split", ClosesFavoriteSplit}};
   for (const auto& [name, check] : all) {
     if (only.empty() || only == name) check();
   }

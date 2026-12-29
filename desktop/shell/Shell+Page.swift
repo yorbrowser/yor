@@ -265,7 +265,7 @@ extension Shell {
     private func leave(_ what: DesktopPageLeaves.What) {
         within {
             switch what {
-            case .tab(let id, let commandW, let fromItsMenu): closeNow(id, commandW: commandW, fromItsMenu: fromItsMenu)
+            case .tab(let id, let commandW, let fromItsMenu, let audible): closeNow(id, commandW: commandW, fromItsMenu: fromItsMenu, audibleWhenAsked: audible)
             case .archive(let id): store.archiveTab(id, reason: .manual)
             case .peek(let id): forget(id)
             case .group(let id, let closing): store.deleteFolder(id, closing: closing)

@@ -280,30 +280,34 @@ extension Shell {
     /// only deselected. The pages that go with it are asked first.
     func close(_ id: UUID, commandW: Bool = false, fromItsMenu: Bool = false) {
         guard store.item(id)?.isTab == true else { return }
-        let pinned = store.isPinned(id)
-        leave(.tab(id, commandW: commandW, fromItsMenu: fromItsMenu), asking: TabCloseQuestion.pages(tab: id, pinned: pinned, unloads: pinned && pinnedClose(id, fromItsMenu: fromItsMenu) == .unloadToPinnedPage,
-                                                                          panes: store.paneTabIDs(for: id), loaded: hasPage))
+        let pinned = store.isPinned(id), audible = isAudible(id)
+        let unloads = pinned && pinnedClose(id, fromItsMenu: fromItsMenu, audible: audible) == .unloadToPinnedPage
+        leave(.tab(id, commandW: commandW, fromItsMenu: fromItsMenu, audible: audible),
+              asking: TabCloseQuestion.pages(tab: id, pinned: pinned, unloads: unloads, panes: store.paneTabIDs(for: id), loaded: hasPage))
     }
 
     private func isAway(_ id: UUID) -> Bool { store.item(id)?.tab.map { !$0.savedURL.isEmpty && $0.url != $0.savedURL } ?? false }
 
-    private func pinnedClose(_ id: UUID, fromItsMenu: Bool) -> CloseSuccessor.PinnedClose {
-        CloseSuccessor.pinnedClose(isFavorite: store.isFavorite(id), fromItsMenu: fromItsMenu, audible: audible.contains(id), awayFromPinnedPage: isAway(id))
+    /// Its page makes sound, or that of any pane of its split when it is pinned.
+    private func isAudible(_ id: UUID) -> Bool { (store.isPinned(id) ? store.paneTabIDs(for: id) : [id]).contains(where: audible.contains) }
+
+    private func pinnedClose(_ id: UUID, fromItsMenu: Bool, audible: Bool) -> CloseSuccessor.PinnedClose {
+        CloseSuccessor.pinnedClose(isFavorite: store.isFavorite(id), fromItsMenu: fromItsMenu, audible: audible, awayFromPinnedPage: store.paneTabIDs(for: id).contains(where: isAway))
     }
 
-    func closeNow(_ id: UUID, commandW: Bool = false, fromItsMenu: Bool = false) {
+    /// `audibleWhenAsked`: before its pages were asked; nil, it is read now.
+    func closeNow(_ id: UUID, commandW: Bool = false, fromItsMenu: Bool = false, audibleWhenAsked: Bool? = nil) {
         guard store.item(id)?.isTab == true else { return }
         guard store.isPinned(id) else {
             if commandW { store.archiveTabClosedWithCommandW(id) } else { store.archiveTab(id, reason: .manual) }
             return
         }
-        let window = store.activeWindowID, wasSelected = store.selectedTabID == id
-        let away = isAway(id)
-        switch pinnedClose(id, fromItsMenu: fromItsMenu) {
+        let window = store.activeWindowID, panes = store.paneTabIDs(for: id), wasSelected = store.selectedTabID.map(panes.contains) ?? false
+        switch pinnedClose(id, fromItsMenu: fromItsMenu, audible: audibleWhenAsked ?? isAudible(id)) {
         case .deselectKeepingPage, .deselectGoingHome:
-            store.favoritesClosedWithCmdW.insert(id)
+            store.favoritesClosedWithCmdW.formUnion(panes)
             if wasSelected { store.selectTab(store.closeSuccessor(ofDeselectedFavorite: id, window: window)) }
-            if away { reset(id) }
+            for pane in panes where isAway(pane) { reset(pane) }
         case .unloadToPinnedPage:
             for page in store.closePinnedTab(id, wasOpen: wasSelected) { unloadPage(page) }
             if wasSelected { store.selectTab(store.closeSuccessor(ofPinned: id, window: window)) }
