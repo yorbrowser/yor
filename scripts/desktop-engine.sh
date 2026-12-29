@@ -58,7 +58,7 @@ case "${1:-}" in
   publish)
     platform "${2:-}"; work="$(mktemp -d "${TMPDIR:-/var/tmp}/cra-engine.XXXXXX")"; trap 'rm -rf "$work"' EXIT
     pack "$2" "$work/engine"
-    # Safe Browsing's lists come only with Yor's key (engine/chromium/safe_browsing_edits.py engine/chromium/system_pages.py engine/chromium/system_pages): an engine without it isn't published.
+    # Safe Browsing's lists come only with Yor's key (engine/chromium/safe_browsing_edits.py): an engine without it isn't published.
     grep -rqaE 'AIza[0-9A-Za-z_-]{35}' "$work/engine" || { echo "this engine has no Safe Browsing key: build it where the key's file is" >&2; exit 1; }
     tag="desktop-engine-$(id)"
     tar -C "$work/engine" --zstd -cf "$work/engine-$2-x64.tar.zst" .
