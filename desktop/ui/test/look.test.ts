@@ -1,4 +1,5 @@
 // Settings ▸ Design in the window. The numbers are CraCore's (DesktopAppearanceTests).
+import { readFileSync } from "node:fs";
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import { centring, iconSize, overflows, squeezed, widths } from "../src/dock";
@@ -97,7 +98,9 @@ describe("Settings ▸ Design", () => {
     const tile = document.querySelector<HTMLElement>(".favorites button.painted")!;
     expect(tile.style.getPropertyValue("--tile")).toBe("#123456");
     // White over a dark one.
-    expect(tile.style.getPropertyValue("--shade")).toBe("rgb(255 255 255 / 0.12)");
+    expect(tile.style.getPropertyValue("--paint")).toBe("rgb(255 255 255 / 0.12)");
+    // Not a name that app.css has as a number, or the tile has no colour at all under the pointer and while it is open.
+    expect(readFileSync("src/app.css", "utf8")).not.toMatch(/@property --(tile|paint)\b/);
     w.menu(tile);
     w.choose("Tile Color");
     expect(w.items(document.querySelector(".menu.under")!)).toContain("Custom✓");

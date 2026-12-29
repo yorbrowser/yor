@@ -233,7 +233,7 @@
   /** The open favorite in its site's colours, or one in a colour of its own. */
   function tile(f: Row, s: Space): string | undefined {
     const own = f.tile, dark = own ? isDark(own) : s.palette.dark, open = chosen(f, s), of = (f.split && f.children.find((p) => p.id === lit(s))) || f;
-    return [own ? `--tile: ${own}; --shade: ${dark ? "rgb(255 255 255 / 0.12)" : "rgb(0 0 0 / 0.07)"}` : "",
+    return [own ? `--tile: ${own}; --paint: ${dark ? "rgb(255 255 255 / 0.12)" : "rgb(0 0 0 / 0.07)"}` : "",
       // A split's own icon gives its colours; a symbol has none.
       open ? tileStyle(f.split?.symbol ? undefined : f.split?.emoji ? tintOfEmoji(f.split.emoji) : tintOf(of.icon ? `data:image/png;base64,${of.icon}` : iconSource(of.url, of)), dark, shell.look?.logoOutline) : ""].filter(Boolean).join("; ") || undefined;
   }
@@ -449,7 +449,7 @@
   .unread { position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--ink); opacity: 0.6; }
   .favorites small { position: absolute; top: 3px; right: 5px; font-size: 9px; font-weight: 600; line-height: 12px; }
   .favorites button.painted { background: var(--tile); }
-  .favorites button.painted:hover, .favorites button.painted.selected { background: linear-gradient(var(--shade), var(--shade)) var(--tile); }
+  .favorites button.painted:hover, .favorites button.painted.selected { background: linear-gradient(var(--paint), var(--paint)) var(--tile); }
   /* [UnloadedTabFade.opacity] */
   .favorites button.faded > :global(*) { opacity: 0.5; }
   .favorites button.waits { opacity: 0; }
