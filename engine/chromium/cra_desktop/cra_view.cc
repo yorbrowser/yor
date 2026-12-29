@@ -3012,6 +3012,10 @@ void CraView::Adopt(Page& page) {
   if (IsBlank(contents) || !strip) {
     return;
   }
+  // An extension's page may be of another profile than the one shown (#1792). Off the record there is one only.
+  if (!contents->GetBrowserContext()->IsOffTheRecord()) {
+    Send(Json(base::DictValue().Set("do", "pageMadeIn").Set("profile", FolderOf(contents))));
+  }
   page.id = ShellLibrary::Get().Open(window_, contents->GetVisibleURL().spec(), page.opener,
                                      contents == strip->GetActiveWebContents() || page.over == shown_);
 }

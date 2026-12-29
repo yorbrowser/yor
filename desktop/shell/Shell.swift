@@ -98,6 +98,8 @@ struct ShellCommand: Decodable {
         case openBar
         /// Ad blocking (Shell+Blocking.swift). From the engine: whether it took the network rules `id`, a page's new document, its
         /// end, and whether the page at `path` may not open `url`. Then `title` done to the block lists.
+        /// The page the engine opens next (cra_shell_open) was made on `profile`, its Chromium folder.
+        case pageMadeIn
         case rulesTaken, videosReady, pageCommitted, pageGone, popupOpens, blockLists
         /// The import window (Shell+Import.swift): `title` done in it. From the engine: how many rows of a history it took, whether
         /// it has the passwords and cookies.
@@ -390,6 +392,8 @@ struct ShellState: Encodable {
             /// The one the open tab came from.
             var lit: UUID?
         }
+        /// They are its profile's, which every space on it shares: one can move to another profile's.
+        var sharedFavorites: Bool?
         /// "Drag to add Favorites" stands where they go, until it is closed (FavoritesEmptyCardDrop).
         var favoritesCard: Bool?
         var pinned: [Row]
@@ -440,6 +444,9 @@ struct ShellState: Encodable {
     var switcherRing: UUID?
     /// Goes up as the open tab's row is to be brought into sight.
     var reveals: Int
+    /// The row to bring into sight for a tab made behind the page, that tab's or its closed folder's (SidebarReveal); `n` goes up with each.
+    var openedRow: OpenedRow?
+    struct OpenedRow: Encodable, Equatable { var id: UUID; var n: Int }
     var bar: BarState?
     var toast: Toast?
     /// The row whose name is being typed.
@@ -793,6 +800,7 @@ final class Shell {
     var engineWaiting: ChromiumSearchEngine?
     var enginesTaken = 0
     var reveals = 0
+    var openedRow: ShellState.OpenedRow?
     var toastText: ShellState.Toast?
     @ObservationIgnored var toastHide: Task<Void, Never>?
     @ObservationIgnored var toastStays = Shell.toastTime
@@ -936,9 +944,9 @@ final class Shell {
                                 selectedTab: space.id == creation?.origin ? nil : store.selectedTabID(in: space.id),
                                 favoritesList: space.favoritesContainerID, pinnedList: space.pinnedContainerID,
                                 todayList: space.todayContainerID,
-                                favorites: rows(store.shownFavoritesID(of: space)), lent: lent(space), favoritesCard: favoritesCard(space), pinned: rows(space.pinnedContainerID),
+                                favorites: rows(store.shownFavoritesID(of: space)), lent: lent(space), sharedFavorites: store.children(of: store.shownFavoritesID(of: space)).first.flatMap { store.profileList(ofItem: $0.id) } != nil ? true : nil, favoritesCard: favoritesCard(space), pinned: rows(space.pinnedContainerID),
                                 today: rows(space.todayContainerID), tidy: tidyState(of: space.id), liveFolders: liveFolderKinds(in: space.id), menu: menu(of: space), containers: containerMenu(of: space), headerHidden: store.hidesSpaceHeader(space.id) ? true : nil, folded: store.isPinnedCollapsed(space.id) && !store.children(of: space.pinnedContainerID).isEmpty ? true : nil, places: places(in: space))
-        }.map(veiled), pluginIcons: pluginIcons, sidebar: sidebarVisible || library.page != nil, sidebarWidth: sidebarWidth, floating: floatingState, tracks: floating.tracks || floatBar != nil, floatBar: floatBar, hidesTitle: hidesTitle ? true : nil, sideButtons: buttonsInSidebar ? true : nil, ring: ringState, folderPreview: folderPreviewState, folderPreviews: store.settings.folderPreviews ? true : nil, sitePreview: sitePreviewState, meeting: meetingState, switcherRing: switcherRing, reveals: reveals,
+        }.map(veiled), pluginIcons: pluginIcons, sidebar: sidebarVisible || library.page != nil, sidebarWidth: sidebarWidth, floating: floatingState, tracks: floating.tracks || floatBar != nil, floatBar: floatBar, hidesTitle: hidesTitle ? true : nil, sideButtons: buttonsInSidebar ? true : nil, ring: ringState, folderPreview: folderPreviewState, folderPreviews: store.settings.folderPreviews ? true : nil, sitePreview: sitePreviewState, meeting: meetingState, switcherRing: switcherRing, reveals: reveals, openedRow: openedRow,
            bar: barState, toast: elsewhere ? nil : toastText,
            renaming: renaming.flatMap { store.item($0) == nil && store.space($0) == nil ? nil : $0 }, makingSpace: makingSpace, newSpace: newSpaceState, switcher: switcherState, settings: showsSheets ? settingsState : nil,
            theme: themeEditor.map { DesktopThemeEditorLook($0.editor, systemDark: shownDark) }, forcedDark: forcedDark, permission: permissionState, downloads: downloadsState, bin: downloadBinState, siteControls: siteControlsState, developerExtensions: developerExtensionsState, notifyMe: notifyMeState, translate: translateState, watches: store.settings.notifyMe && !incognito ? true : nil, sharePanel: Self.sharing == "panel" ? true : nil,
@@ -1075,7 +1083,7 @@ final class Shell {
         }
         if let ran = run(little: command) { return ran }
         if let id = command.id, peeks[id] != nil, let ran = run(peekPage: command, id) { return ran }
-        if ![.pointer, .fetches, .fetched, .hiddenPage, .agentPage, .rulesTaken, .pageCommitted, .pageGone, .popupOpens, .pageChanged, .pageAudible, .evaluated, .pictureFound, .pictureInPicture, .pictureLines, .pageSharing, .windowCovered, .pageNav, .pageCapturing, .paneArea, .download, .downloadRemoved, .downloadStarted, .extensions, .captured, .capture, .activateWindow, .deactivateWindow, .windowFrame, .pageLanguage, .translator].contains(command.do) { tellArchived() }
+        if ![.pointer, .fetches, .fetched, .hiddenPage, .agentPage, .rulesTaken, .pageCommitted, .pageGone, .popupOpens, .pageMadeIn, .pageChanged, .pageAudible, .evaluated, .pictureFound, .pictureInPicture, .pictureLines, .pageSharing, .windowCovered, .pageNav, .pageCapturing, .paneArea, .download, .downloadRemoved, .downloadStarted, .extensions, .captured, .capture, .activateWindow, .deactivateWindow, .windowFrame, .pageLanguage, .translator].contains(command.do) { tellArchived() }
         switch command.do {
         case .openTab:
             guard let url = command.url, !url.isEmpty else { return false }
@@ -1222,6 +1230,8 @@ final class Shell {
         case .pageCommitted:
             guard let id = command.id, let url = command.url else { return false }
             shared.committed(id, url: url)
+            // The engine says so of an error page only when it is a tab's first, before its title (ErrorPageTitle.committed).
+            store.endErrorPage(id)
             shared.translationGone(id)
             shared.hearsDeletions(id, at: url)
         case .pageGone:
@@ -1238,6 +1248,7 @@ final class Shell {
             shared.historyRests(id)
             shared.translationGone(id)
             shared.translatedOnce.remove(id)
+        case .pageMadeIn: pageTurn.madeIn = command.profile
         case .popupOpens:
             guard let url = command.url, let opener = command.path else { return false }
             return BlockLists.shared.blocksPopup(url: url, opener: opener)
@@ -1336,7 +1347,8 @@ final class Shell {
             if let secure = command.on, let cert = command.x, let content = command.y {
                 connections[id] = .init(secureConnection: secure, certStatus: UInt(cert), contentStatus: UInt(content))
             }
-            store.updateTab(id, url: command.url, title: command.title)
+            let failed = ErrorPageTitle.isErrorPage(title: command.title, url: command.url, hasCertificate: command.on == true)
+            store.updateTab(id, url: command.url, title: command.title, errorPage: failed)
         case .pageAudible: shared.heard(id, command.on == true)
         case .favoriteTab: store.isFavorite(id) ? store.removeFromFavorites(id) : store.addToFavorites(id)
         case .pinTab: store.pinTab(id)

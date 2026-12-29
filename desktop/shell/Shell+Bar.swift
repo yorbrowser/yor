@@ -408,6 +408,7 @@ extension Shell {
         }
         let tab = store.createTab(url: url, select: false, fresh: true)
         store.markUnread(tab.id, false)
+        showOpened(tab.id)
         order("load", id: tab.id)
         return true
     }

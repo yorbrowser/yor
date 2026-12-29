@@ -11,6 +11,8 @@ struct PageTurn: Equatable {
     /// Which side's menu the page's history was asked for.
     /// The pinned tab whose pop-up, on its way, goes in a Peek.
     var peeksPopup: UUID?
+    /// The Chromium folder of the page the engine is about to give a tab (pageMadeIn).
+    var madeIn: String?
     var historyAsked: (page: UUID, forward: Bool, newTab: Bool)?
     var histories = 0
     /// Ctrl+F waits for the page's selection.
@@ -138,7 +140,10 @@ extension Shell {
             guard let id = command.id, let on = command.on, let answer = shared.leaves.answered(id, leaves: on) else { return false }
             switch answer {
             case .closes(let what, let window): (shared.windows[window] ?? self).leave(what)
-            case .stays(let what, let window): (shared.windows[window] ?? self).stay(what)
+            case .stays(let what, let window):
+                // Ctrl+W on picks counted it among those one Reopen brings back (askPagesBeforeClosing).
+                store.closeCanceled(id)
+                (shared.windows[window] ?? self).stay(what)
             }
         case .lastCloses: quit()
         // `text`: how its process ended, nothing once it has one again; `n`: the error code.
@@ -263,12 +268,15 @@ extension Shell {
     private func leave(_ what: DesktopPageLeaves.What) {
         within {
             switch what {
-            case .tab(let id, let commandW, let fromItsMenu):
-                closeNow(id, commandW: commandW, fromItsMenu: fromItsMenu)
+            case .tab(let id, let commandW, let fromItsMenu, let audible):
+                closeNow(id, commandW: commandW, fromItsMenu: fromItsMenu, audibleWhenAsked: audible)
                 shared.closedPinned(id)
             case .archive(let id): store.archiveTab(id, reason: .manual)
             case .peek(let id): forget(id)
             case .group(let id, let closing): store.deleteFolder(id, closing: closing)
+            case .clear(let space, let tab):
+                // Another opened meanwhile: Clear would take something else.
+                if store.todayClearing(space, playing: audible) == [tab] { store.clearToday(space, playing: audible) }
             case .back(let id, let referrer):
                 store.item(referrer) == nil ? closeNow(id) : store.closeToReferrer(id, referrer: referrer, window: window)
             }
@@ -283,6 +291,14 @@ extension Shell {
     }
 
     func archive(_ id: UUID) { leave(.archive(id), asking: hasPage(id) ? [id] : []) }
+
+    /// MainWindowController.clearToday: the last tab, on screen, is asked first, as by its ✕.
+    func clearToday(_ space: UUID) {
+        guard let last = DesktopPageLeaves.clearAsks(store.todayClearing(space, playing: audible), selected: store.selectedTabID(in: space, window: window)), hasPage(last) else {
+            return store.clearToday(space, playing: audible)
+        }
+        leave(.clear(space: space, tab: last), asking: [last])
+    }
 
     /// A group's ✕, its Close or Delete and File ▸ Close Group, on cards: every page in it is asked first, as for Ctrl+W (#944), then the
     /// group and its tabs go. One that stays keeps them all.

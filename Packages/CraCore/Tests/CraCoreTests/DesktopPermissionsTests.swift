@@ -29,6 +29,17 @@ import Testing
         #expect(all.asks == [ask(1, one, 2)])
     }
 
+    @Test func aPeeksRequestsGoWithItsPageIntoTheTab() {
+        var all = DesktopPermissions()
+        let tab = UUID()
+        all.add(ask(1, one))
+        all.add(ask(2, two))
+        all.add(ask(3, one, 1))
+        all.move(from: one, to: tab)
+        #expect(all.asks == [ask(1, tab), ask(2, two), ask(3, tab, 1)])
+        #expect(all.asking(shownTab: tab)?.id == 1 && all.asking(shownTab: one) == nil)
+    }
+
     @Test func saysItAsTheMacDoes() {
         let it = ask(1, one, 3)
         #expect(it.question == "Allow meet.example.com to access your camera, microphone?")

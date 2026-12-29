@@ -219,7 +219,7 @@ extension Shell {
         case "unloadTab":
             guard let current else { break }
             unload(current)
-        case "clearToday": store.clearToday(space, playing: audible)
+        case "clearToday": clearToday(space)
         case "settings": if settingsPage == nil { open(settings: .general) } else if showsSheets { settingsPage = nil } else { shared.showPanel(.settings) }
         case "connectAgent": open(settings: .agents)
         case "editAdBlockFilters": editFilters()
@@ -256,7 +256,10 @@ extension Shell {
         case "newBoost": openBoost()
         case "newEasel": newEasel()
         case "manageSpaces": if !store.isStandalone(window: window) { openLibrary(.spaces, toggle: false) }
-        case "openPasswords": store.createTab(url: "chrome://password-manager/passwords")
+        // The space's profile's, searched for the site in front; from an incognito window, Default's whole list (AppDelegate.passwordsPage, #905).
+        case "openPasswords":
+            open(page: PasswordManagerPage.address(forPage: current.flatMap { store.item($0)?.tab?.url }, incognito: incognito),
+                 inProfile: incognito ? nil : store.space(space)?.profileID)
         case "appearanceAutomatic": store.settings.websiteAppearance = .automatic
         case "appearanceLight": store.settings.websiteAppearance = .light
         case "appearanceDark": store.settings.websiteAppearance = .dark
@@ -280,30 +283,34 @@ extension Shell {
     /// only deselected. The pages that go with it are asked first.
     func close(_ id: UUID, commandW: Bool = false, fromItsMenu: Bool = false) {
         guard store.item(id)?.isTab == true else { return }
-        let pinned = store.isPinned(id)
-        leave(.tab(id, commandW: commandW, fromItsMenu: fromItsMenu), asking: TabCloseQuestion.pages(tab: id, pinned: pinned, unloads: pinned && pinnedClose(id, fromItsMenu: fromItsMenu) == .unloadToPinnedPage,
-                                                                          panes: store.paneTabIDs(for: id), loaded: hasPage))
+        let pinned = store.isPinned(id), audible = isAudible(id)
+        let unloads = pinned && pinnedClose(id, fromItsMenu: fromItsMenu, audible: audible) == .unloadToPinnedPage
+        leave(.tab(id, commandW: commandW, fromItsMenu: fromItsMenu, audible: audible),
+              asking: TabCloseQuestion.pages(tab: id, pinned: pinned, unloads: unloads, panes: store.paneTabIDs(for: id), loaded: hasPage))
     }
 
     private func isAway(_ id: UUID) -> Bool { store.item(id)?.tab.map { !$0.savedURL.isEmpty && $0.url != $0.savedURL } ?? false }
 
-    private func pinnedClose(_ id: UUID, fromItsMenu: Bool) -> CloseSuccessor.PinnedClose {
-        CloseSuccessor.pinnedClose(isFavorite: store.isFavorite(id), fromItsMenu: fromItsMenu, audible: audible.contains(id), awayFromPinnedPage: isAway(id))
+    /// Its page makes sound, or that of any pane of its split when it is pinned.
+    private func isAudible(_ id: UUID) -> Bool { (store.isPinned(id) ? store.paneTabIDs(for: id) : [id]).contains(where: audible.contains) }
+
+    private func pinnedClose(_ id: UUID, fromItsMenu: Bool, audible: Bool) -> CloseSuccessor.PinnedClose {
+        CloseSuccessor.pinnedClose(isFavorite: store.isFavorite(id), fromItsMenu: fromItsMenu, audible: audible, awayFromPinnedPage: store.paneTabIDs(for: id).contains(where: isAway))
     }
 
-    func closeNow(_ id: UUID, commandW: Bool = false, fromItsMenu: Bool = false) {
+    /// `audibleWhenAsked`: before its pages were asked; nil, it is read now.
+    func closeNow(_ id: UUID, commandW: Bool = false, fromItsMenu: Bool = false, audibleWhenAsked: Bool? = nil) {
         guard store.item(id)?.isTab == true else { return }
         guard store.isPinned(id) else {
             if commandW { store.archiveTabClosedWithCommandW(id) } else { store.archiveTab(id, reason: .manual) }
             return
         }
-        let window = store.activeWindowID, wasSelected = store.selectedTabID == id
-        let away = isAway(id)
-        switch pinnedClose(id, fromItsMenu: fromItsMenu) {
+        let window = store.activeWindowID, panes = store.paneTabIDs(for: id), wasSelected = store.selectedTabID.map(panes.contains) ?? false
+        switch pinnedClose(id, fromItsMenu: fromItsMenu, audible: audibleWhenAsked ?? isAudible(id)) {
         case .deselectKeepingPage, .deselectGoingHome:
-            store.favoritesClosedWithCmdW.insert(id)
+            store.favoritesClosedWithCmdW.formUnion(panes)
             if wasSelected { store.selectTab(store.closeSuccessor(ofDeselectedFavorite: id, window: window)) }
-            if away { reset(id) }
+            for pane in panes where isAway(pane) { reset(pane) }
         case .unloadToPinnedPage:
             for page in store.closePinnedTab(id, wasOpen: wasSelected) { unloadPage(page) }
             if wasSelected { store.selectTab(store.closeSuccessor(ofPinned: id, window: window)) }
@@ -339,8 +346,14 @@ extension Shell {
         store.selectTab(tabs[(index + delta + tabs.count) % tabs.count])
     }
 
+    /// stepSidebarPage(menu:): they wrap where the wheel stops (#1408).
     private func stepSpace(_ delta: Int) {
-        guard let index = store.spaceOrder.firstIndex(of: store.focusedSpaceID), store.spaceOrder.indices.contains(index + delta) else { return }
-        store.focusSpace(store.spaceOrder[index + delta])
+        let order = store.spaceOrder
+        guard let index = order.firstIndex(of: store.focusedSpaceID) else { return }
+        switch WheelSpaceSwitch.menuTarget(step: delta, index: index, count: order.count, inLibrary: library.page != nil, libraryAllowed: true) {
+        case .space(let next): store.focusSpace(order[next])
+        case .closeLibrary: leaveLibrary()
+        case .openLibrary, nil: break
+        }
     }
 }

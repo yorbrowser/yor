@@ -182,19 +182,28 @@ extension Shell {
             return normal.within { normal.open(page: url, inProfile: profile) }
         }
         let bare = { (url: String) in url.split(separator: "#", maxSplits: 1).first.map(String.init) ?? url }
-        let place = { (id: UUID) in ExtensionPagePlacement.Space(id: id, profile: self.store.profileDirectoryName(space: id)) }
         let open = store.allTabs().compactMap { item -> (tab: UUID, space: UUID)? in
             guard item.tab.map({ bare($0.url) == bare(url) }) == true, let space = store.spaceID(ofItem: item.id) else { return nil }
             return (item.id, space)
         }
         let target = ExtensionPagePlacement.target(
-            focused: place(store.focusedSpaceID(window: window)), spaces: store.orderedSpaces.filter { !store.isIncognito(space: $0.id) }.map { place($0.id) },
+            focused: place(store.focusedSpaceID(window: window)), spaces: places,
             profile: store.profile(profile)?.directoryName ?? "Default", openTabs: open,
             containerTabs: Set(open.map(\.tab).filter { store.container(ofItem: $0) != nil }), singleton: true)
         switch target {
         case .select(let tab): store.selectTab(tab, window: window)
         case .create(let space): store.createTab(url: url, in: space, select: true, window: window)
         }
+    }
+
+    private func place(_ space: UUID) -> ExtensionPagePlacement.Space { .init(id: space, profile: store.profileDirectoryName(space: space)) }
+    private var places: [ExtensionPagePlacement.Space] { store.orderedSpaces.filter { !store.isIncognito(space: $0.id) }.map { place($0.id) } }
+
+    /// The space a page of the profile's Chromium folder goes in: the first on it, else the one shown.
+    func spaceOn(profile folder: String?) -> UUID {
+        let shown = store.focusedSpaceID
+        guard case .create(let space) = ExtensionPagePlacement.target(focused: place(shown), spaces: places, profile: folder, openTabs: [], singleton: false) else { return shown }
+        return space
     }
 }
 

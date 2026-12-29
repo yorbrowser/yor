@@ -309,6 +309,7 @@ extension Shell {
     private func give(_ peek: DesktopPeeks.Peek, to id: UUID) {
         (pageNavs[id], connections[id]) = (pageNavs[peek.id], connections[peek.id])
         shared.holders[id] = window
+        permissions.move(from: peek.id, to: id)
         order("rename", id: peek.id, text: id.uuidString)
         forget(peek.id)
     }

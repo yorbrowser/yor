@@ -107,10 +107,15 @@ export const appMenu = (shell: ShellState): MenuItem[] => appRows(shell.appMenu 
 export const downloadMenu = (row: Download): MenuItem[] => row.menu.flatMap((group, i) => [...(i ? ["line" as const] : []),
   ...group.map((m): MenuItem => ({ title: m.title, run: { do: "downloadAct", title: m.action, url: row.id } }))]);
 
+/** [SpaceColumnView.moveToProfile] A shared favorite goes to another profile's. */
+const toProfile = (id: string, space: Space, shell: Shown): MenuItem[] => !space.sharedFavorites || !space.favorites.some((f) => f.id === id) ? []
+  : [{ title: t("Move to"), under: [{ title: t("Profile"), under: (shell.profiles ?? []).map((p): MenuItem => ({ title: p.name, on: p.id === space.profile, run: act(id, "moveToProfile", p.id) })) }] }];
 /** SidebarMenus.split. */
 export function splitMenu(row: Row, pinned: boolean, space: Space, shell: Shown): MenuItem[] {
   const open = row.children.some((c) => c.id === space.selectedTab), near = around(row, space);
+  const profile = toProfile(row.id, space, shell);
   return keyed([
+    ...profile, ...(profile.length ? ["line" as const] : []),
     { title: t("Share Split View…"), run: act(row.id, "share") }, "line",
     { title: t("Separate All Tabs"), run: act(row.id, "separateAll") },
     { title: t("Add Tab…"), off: !open || row.split!.full, run: act(row.id, "addSplitView") },
@@ -170,7 +175,7 @@ export function tabMenu(row: Row, pinned: boolean, space: Space, shell: Shown): 
       : space.selectedTab ? [{ title: t("Open in Split View"), run: act(row.id, "openInSplit") }] : []),
     { title: t("Duplicate"), run: act(row.id, "duplicate") },
     // The Mac has it in its menu bar.
-    ...(favorite ? [] : [{ title: t("Add to Favorites"), run: { do: "favoriteTab", id: row.id } as Command }, ...(shell.cards ? places(row, space, shell) : []),
+    ...(favorite ? toProfile(row.id, space, shell) : [{ title: t("Add to Favorites"), run: { do: "favoriteTab", id: row.id } as Command }, ...(shell.cards ? places(row, space, shell) : []),
       ...moves(row.id, shell.spaces, space.id, shell.standalone), ...containers(row, space), ...(shell.cards ? [] : places(row, space, shell)),
       ...(shell.newHeader && space.today.some((r) => r.id === row.id) ? [{ title: shell.newHeader, run: act(row.id, "newHeader") }] : [])]), "line",
     { title: t("Unload Tab"), off: !row.awake, run: act(row.id, "unload") },
