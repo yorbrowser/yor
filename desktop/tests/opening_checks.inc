@@ -180,9 +180,18 @@ void ErrorKeepsName() {
   Expect(page("Selkie", true) && In("today", "Selkie"), "which may give another");
 }
 
+// Open Passwords shows the site's own, in the one tab (#905).
+void SitesPasswords() {
+  NewSpace("Keys");
+  Loaded("Login", "https://www.login.test/in");
+  Expect(Perform("openPasswords") && Has("chrome://password-manager/passwords?q=login.test"), "searched for the site");
+  const std::string page = Selected();
+  Expect(Do("selectTab", IdOf("Login")) && Perform("openPasswords") && Selected() == page && Count("\"url\":\"chrome://password-manager/passwords?q=login.test\"") == 1, "once");
+}
+
 void Opening(const std::string& only) {
   const std::pair<const char*, void (*)()> all[] = {{"clears", ClearsLast}, {"routes", RoutesLinks}, {"beside", OpensBesideItsPage}, {"extension", ExtensionsPage}, {"permission", PermissionMoves},
-                                                    {"container", SeparatesInContainer}, {"wrap", SpacesWrap}, {"split", ClosesFavoriteSplit}, {"error", ErrorKeepsName}};
+                                                    {"container", SeparatesInContainer}, {"wrap", SpacesWrap}, {"split", ClosesFavoriteSplit}, {"error", ErrorKeepsName}, {"passwords", SitesPasswords}};
   for (const auto& [name, check] : all) {
     if (only.empty() || only == name) check();
   }

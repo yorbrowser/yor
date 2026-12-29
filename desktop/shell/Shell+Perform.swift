@@ -256,7 +256,10 @@ extension Shell {
         case "newBoost": openBoost()
         case "newEasel": newEasel()
         case "manageSpaces": if !store.isStandalone(window: window) { openLibrary(.spaces, toggle: false) }
-        case "openPasswords": store.createTab(url: "chrome://password-manager/passwords")
+        // The space's profile's, searched for the site in front; from an incognito window, Default's whole list (AppDelegate.passwordsPage, #905).
+        case "openPasswords":
+            open(page: PasswordManagerPage.address(forPage: current.flatMap { store.item($0)?.tab?.url }, incognito: incognito),
+                 inProfile: incognito ? nil : store.space(space)?.profileID)
         case "appearanceAutomatic": store.settings.websiteAppearance = .automatic
         case "appearanceLight": store.settings.websiteAppearance = .light
         case "appearanceDark": store.settings.websiteAppearance = .dark
