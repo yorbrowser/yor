@@ -145,7 +145,11 @@ final class AppDialog {
     private let dialog: DesktopDialog
     private weak var over: Shell?
     private var answer: ((NSApplication.ModalResponse) -> Void)?
-    init(title: String, message: String, actions: [DialogAction]) { dialog = DesktopDialog(title: title, message: message, actions: actions, holds: AgentAsk.holds) }
+    init(title: String, message: String, actions: [DialogAction], needsClick: Bool = false) {
+        var dialog = DesktopDialog(title: title, message: message, actions: actions, holds: AgentAsk.holds)
+        dialog.actions = DialogActions(actions, needsClick: needsClick)
+        self.dialog = dialog
+    }
 
     func present(over window: MainWindowController.Window, completion: @escaping (NSApplication.ModalResponse) -> Void) {
         (over, answer) = (window.shell, completion)

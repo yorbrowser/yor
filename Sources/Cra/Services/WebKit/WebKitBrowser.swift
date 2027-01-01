@@ -31,6 +31,8 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
     private var closed = false
     private var pageClosedItself = false
     private var committed = false
+    /// The address the delegate was told last.
+    private var reportedAddress: String?
     /// Main-frame navigations started, as the engine's bridge counts them (BrowserManager reads a page again on a new one).
     private var starts = 0
     /// The page's own navigation to another app's address asks once per load (decidePolicyFor).
@@ -102,7 +104,8 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
     /// ProtectedVideoHandoff's seek, kept for the page's scripts when they are installed again.
     private var resumeScript: String?
     /// Downloads in flight, with their info for the sidebar.
-    private var downloads: [ObjectIdentifier: (download: WKDownload, info: CraDownloadInfo, progress: NSKeyValueObservation?)] = [:]
+    private var downloads: [ObjectIdentifier: (download: WKDownload, info: CraDownloadInfo,
+                                               progress: NSKeyValueObservation?, file: TidyDownloadFiles.WebKitFile)] = [:]
     private static var nextDownloadID: UInt32 = 0x7000_0000
 
     /// Cra's isolated world: PageScript's own script, plus what WebKit doesn't report natively.
@@ -349,8 +352,9 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
             },
             web.observe(\.url, options: [.new]) { [weak self] web, _ in
                 MainActor.assumeIsolated {
-                    guard let self, !self.closed, let url = web.url?.absoluteString else { return }
-                    self.delegate?.browser(self, didChangeURL: url)
+                    guard let self, !self.closed, let url = web.url?.absoluteString,
+                          ShownPageAddress.showsNow(url, committed: Self.committedAddress(of: web)) else { return }
+                    self.reportAddress(url)
                 }
             },
             web.observe(\.isLoading, options: [.new]) { [weak self] _, _ in
@@ -396,6 +400,18 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
             return super.observeValue(forKeyPath: keyPath, of: object, change: change, context: context)
         }
         MainActor.assumeIsolated { setPlaying((web.value(forKey: "_isPlayingAudio") as? Bool) ?? false) }
+    }
+
+    /// The address of the page that is in the view. `url` is the next page's from the moment it is asked for.
+    @MainActor
+    private static func committedAddress(of web: WKWebView) -> String? {
+        guard web.responds(to: NSSelectorFromString("_committedURL")) else { return nil }
+        return (web.value(forKey: "_committedURL") as? URL)?.absoluteString
+    }
+
+    private func reportAddress(_ url: String) {
+        reportedAddress = url
+        delegate?.browser(self, didChangeURL: url)
     }
 
     // MARK: State
@@ -592,6 +608,8 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         appRedirects.pageLoaded()
+        // Not told while it was on its way (ShownPageAddress), and before anything says whose page this is.
+        if !closed, let url = webView.url?.absoluteString, url != reportedAddress { reportAddress(url) }
         setCommitted(true)
         // The page left is in neither list: its script put this one in its place (location.replace, a refresh at once).
         let list = webView.backForwardList
@@ -602,6 +620,17 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
         leaving = nil
         // The new page took every frame's link with it, whether or not their scripts' pagehide got here.
         if let url = hover.pageCommitted() { delegate?.browser(self, didChangeStatusMessage: url) }
+    }
+
+    /// Back or Forward within one page (a site that changes its address without loading): `url` was named before the page had
+    /// it, so it wasn't told (ShownPageAddress), and nothing commits after.
+    @objc(_webView:navigation:didSameDocumentNavigation:)
+    func webView(_ webView: WKWebView, navigation: WKNavigation?, didSameDocumentNavigation type: Int) {
+        MainActor.assumeIsolated {
+            guard !closed, let url = webView.url?.absoluteString, url != reportedAddress,
+                  ShownPageAddress.showsNow(url, committed: Self.committedAddress(of: webView)) else { return }
+            reportAddress(url)
+        }
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -901,14 +930,7 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
             CraLog.note("WebKit Picture in Picture: \(action) (WebKit: can toggle \(Self.flag(web, "_canTogglePictureInPicture")), active \(Self.flag(web, "_isPictureInPictureActive")))")
             switch action {
             case .toggle: Self.togglePictureInPicture(web)
-            case .page:
-                runPictureInPicture("""
-                (() => { if (document.pictureInPictureElement) return;
-                  const area = v => { const r = v.getBoundingClientRect(); return r.width * r.height; };
-                  const v = [...document.querySelectorAll('video')].filter(v => v.readyState >= 1)
-                    .sort((a, b) => ((b.paused ? 0 : 1) - (a.paused ? 0 : 1)) || (area(b) - area(a)))[0];
-                  v?.requestPictureInPicture().catch(() => {}); })()
-                """)
+            case .page: runPictureInPicture(PictureInPictureRequest.script(engine: .webKit, automatic: automatic, request: true))
             case .exit: Self.endPictureInPicture(web)
             case .none: break
             }
@@ -1040,8 +1062,23 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
         const v = document.pictureInPictureElement;
         if (v && e.target === v && (ev === 'play' || ev === 'pause')) post({ t: 'pipPlaying', on: ev === 'play' });
       }, true);
-      addEventListener('enterpictureinpicture', e => post({ t: 'pip', on: true, playing: !e.target.paused }), true);
-      addEventListener('leavepictureinpicture', () => post({ t: 'pip', on: false }), true);
+      // A detached video's leave never reaches the window. If the player also releases its source,
+      // WebKit can report only the move back inline. Stop listening before the next episode (#2210).
+      let pipEvents;
+      addEventListener('enterpictureinpicture', ({ target: pip }) => {
+        pipEvents?.abort();
+        const events = new AbortController();
+        pipEvents = events;
+        const leave = () => {
+          events.abort();
+          post({ t: 'pip', on: false });
+        };
+        pip.addEventListener('leavepictureinpicture', leave, { signal: events.signal });
+        pip.addEventListener('webkitpresentationmodechanged', () => {
+          if (\(PictureInPictureRequest.webKitReleasedVideo)) leave();
+        }, { signal: events.signal });
+        post({ t: 'pip', on: true, playing: !pip.paused });
+      }, true);
       {
         // Every frame reports the link under the pointer in it, as Chromium's frames do; `f` names the frame, whose ""
         // clears only its own link (FrameLinkHover), and `top` says whether it is the top one, where a ⇧-click peeks.
@@ -1472,7 +1509,6 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
             awaitingInitialRules = false
             heldInteractionState = nil
             audibleOff?.cancel()
-            for (_, d) in downloads { d.progress?.invalidate() }
             if let web = webView {
                 observations.forEach { $0.invalidate() }
                 observations = []
@@ -1551,18 +1587,22 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
         let profilePath = incognitoPage ? nil : profile
         DownloadDestinations.destination(profilePath: profilePath, suggestedName: suggestedFilename, replaceExisting: true) { [weak self] dest in
             guard let self, let dest else { return completionHandler(nil) }
-            self.startDownload(download, response: response, to: dest, completionHandler: completionHandler)
+            Task { @MainActor in
+                guard let file = await TidyDownloadFiles.shared.stageWebKit(dest) else { return completionHandler(nil) }
+                self.startDownload(download, response: response, to: file, completionHandler: completionHandler)
+            }
         }
     }
 
-    private func startDownload(_ download: WKDownload, response: URLResponse, to dest: URL,
+    @MainActor
+    private func startDownload(_ download: WKDownload, response: URLResponse, to file: TidyDownloadFiles.WebKitFile,
                                completionHandler: @escaping @MainActor (URL?) -> Void) {
         Self.nextDownloadID &+= 1
         let info = CraDownloadInfo()
         info.identifier = Self.nextDownloadID
         info.url = response.url?.absoluteString ?? ""
-        info.fullPath = dest.path
-        info.suggestedName = dest.lastPathComponent
+        info.fullPath = file.destination.path
+        info.suggestedName = file.destination.lastPathComponent
         info.totalBytes = response.expectedContentLength
         info.state = .inProgress
         let key = ObjectIdentifier(download)
@@ -1577,9 +1617,14 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
                 }
             }
         }
-        downloads[key] = (download, info, progress)
+        downloads[key] = (download, info, progress, file)
+        // WKDownload's delegate is weak. Keep it until the transfer ends, even if its tab closes (#3137).
+        DownloadHistory.shared.trackWebKit(info.identifier) {
+            guard self.downloads[key] != nil else { return }
+            download.cancel { _ in self.finish(download, .cancelled) }
+        }
         delegate?.browser(self, didUpdateDownload: info)
-        completionHandler(dest)
+        completionHandler(file.temporary)
     }
 
     func downloadDidFinish(_ download: WKDownload) {
@@ -1595,12 +1640,21 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
     private func finish(_ download: WKDownload, _ state: CraDownloadState) {
         guard let d = downloads.removeValue(forKey: ObjectIdentifier(download)) else { return }
         d.progress?.invalidate()
-        d.info.state = state
-        if state == .complete {
-            d.info.receivedBytes = max(d.info.receivedBytes, d.info.totalBytes)
-            d.info.percent = 100
+        Task { @MainActor in
+            let file = await TidyDownloadFiles.shared.finishWebKit(d.file, complete: state == .complete)
+            if let file {
+                d.info.state = .complete
+                d.info.fullPath = file.path
+                d.info.suggestedName = file.lastPathComponent
+                d.info.receivedBytes = max(d.info.receivedBytes, d.info.totalBytes)
+                d.info.percent = 100
+            } else {
+                d.info.state = state == .cancelled ? .cancelled : .interrupted
+            }
+            self.delegate?.browser(self, didUpdateDownload: d.info)
+            DownloadHistory.shared.endWebKit(d.info.identifier, file: file, cancelled: state == .cancelled,
+                                             profile: (self.profile as NSString?)?.lastPathComponent ?? "Default")
         }
-        delegate?.browser(self, didUpdateDownload: d.info)
     }
 
     // MARK: Helpers
@@ -1704,6 +1758,13 @@ private final class ScriptMessageProxy: NSObject, WKScriptMessageHandler {
     }
 }
 
+extension NSEvent {
+    /// −1 for a mouse's back button, 1 for its forward button; nil for the middle button and every other event.
+    var sideButtonStep: Int? {
+        [.otherMouseDown, .otherMouseUp].contains(type) ? MouseButtonSpaceSwitch.offset(buttonNumber: buttonNumber) : nil
+    }
+}
+
 /// The page view: tells its browser about focus and keys the way Chromium's page view does.
 final class CraWebView: WKWebView {
     weak var owner: WebKitBrowser?
@@ -1722,6 +1783,18 @@ final class CraWebView: WKWebView {
     override func mouseDown(with event: NSEvent) {
         owner?.releaseMediaSuspension()
         super.mouseDown(with: event)
+    }
+
+    // A mouse's back and forward buttons go through the page's history on their release, as Chromium's do. WebKit takes
+    // them for a click: a link under the pointer opened (#3122).
+    override func otherMouseDown(with event: NSEvent) {
+        if event.sideButtonStep == nil { super.otherMouseDown(with: event) }
+    }
+
+    override func otherMouseUp(with event: NSEvent) {
+        guard let step = event.sideButtonStep else { return super.otherMouseUp(with: event) }
+        if step < 0 { owner?.goBack() } else { owner?.goForward() }
+        CraLog.note("mouse button \(step < 0 ? "back" : "forward"): history")
     }
 
     override func keyDown(with event: NSEvent) {

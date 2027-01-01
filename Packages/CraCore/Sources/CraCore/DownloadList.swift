@@ -29,7 +29,7 @@ public enum DownloadList {
         public var name: String { (path as NSString).lastPathComponent }
     }
 
-    /// A download Chromium is still reporting on, or one that ended without a file.
+    /// A download still in progress, or one that ended without a file.
     public struct Live: Identifiable, Equatable, Sendable {
         public let id: UInt32
         public var name: String
@@ -44,8 +44,12 @@ public enum DownloadList {
         public var sampleAt = Date.distantPast
         public var failed = false
         public var cancelled = false
+        /// WebKit writes to a temporary file and can cancel a transfer, but cannot pause it (#3137).
+        public var isWebKit = false
         /// Paused from its menu (#272): still in progress for Chromium, so quitting would cancel it.
         public var paused = false
+        /// Chromium has all its bytes and waits for Keep or Discard (#3051).
+        public var hold: DownloadHold?
         /// When Chromium last reported on it.
         public var updated: Date
         /// When it last received bytes (Chromium reports a stalled one again and again, unchanged).
@@ -70,12 +74,20 @@ public enum DownloadList {
             moved = updated
         }
 
-        /// Still in progress, paused or not.
-        public var running: Bool { !failed && !cancelled }
+        /// Still in progress, paused or not. A held one isn't: nothing more happens until it is answered.
+        public var running: Bool { !failed && !cancelled && hold == nil }
         public var row: DownloadRow.State {
-            failed ? .failed : cancelled ? .cancelled : paused ? .paused
+            if let hold, !failed, !cancelled { return .held(hold) }
+            return failed ? .failed : cancelled ? .cancelled : paused ? .paused
                 : .downloading(received: received, total: total, bytesPerSecond: bytesPerSecond)
         }
+    }
+
+    /// Why an automatic update restart waits: it would cancel a download in progress, and drop a held file nobody has
+    /// answered, maybe while no one is at the Mac. Quitting yourself doesn't ask about a held one (#3051).
+    public static func updateBlocker(_ live: [Live]) -> String? {
+        if live.contains(where: \.running) { return "a download is in progress" }
+        return live.contains { $0.hold != nil && !$0.failed && !$0.cancelled } ? "a download waits for Keep or Discard" : nil
     }
 
     /// How far the downloads still in progress have got together, 0…1, for the ring on the Library
@@ -136,6 +148,11 @@ public enum DownloadList {
             return false
         }
 
+        public var live: Live? {
+            if case .live(let l) = self { return l }
+            return nil
+        }
+
         public var id: String {
             switch self {
             case .finished(let e): return e.id.uuidString
@@ -170,6 +187,12 @@ public enum DownloadList {
         var newest: [String: Entry] = [:]
         for e in entries where newest[e.path].map({ e.date.isAtOrAfter($0.date) }) ?? true { newest[e.path] = e }
         return entries.filter { newest[$0.path]?.id == $0.id }
+    }
+
+    /// The finished downloads left once `range` of the download history in `profile`'s folder is deleted (Chrome's
+    /// Delete browsing data). One saved before Cra kept profiles goes with any of them.
+    public static func kept(_ entries: [Entry], clearing range: BrowsingDataClear.Range, profile: String) -> [Entry] {
+        entries.filter { !range.contains($0.date) || ($0.profile ?? profile) != profile }
     }
 
     /// What downloads.json keeps: never an incognito download (#899).

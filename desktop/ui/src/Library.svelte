@@ -13,6 +13,7 @@
   import Media from "./Media.svelte";
   import { foldersMenu, icon } from "./media";
   import { takesFile } from "./fileDrag";
+  import Answers from "./HoldAnswers.svelte";
   import { downloadMenu, type MenuItem } from "./menus";
   import { moves } from "./motion";
   import RailIcon from "./RailIcon.svelte";
@@ -44,6 +45,8 @@
   });
   /** Files the system has no icon for. */
   const bare = $state<Record<string, boolean>>({});
+  /** How wide the buttons of a held download are. */
+  const widths = $state<Record<string, number>>({});
 
   function railMenu(event: MouseEvent, page: LibraryPage) {
     event.preventDefault();
@@ -117,14 +120,17 @@
             {const file = $derived(row.download)}
             <div class="row" role="presentation" title={row.tip ?? row.url} oncontextmenu={(e) => rowMenu(e, row)}>
               <button class="open" aria-label={row.title} draggable={!!file?.path} ondragstart={(e) => takesFile(e, e.currentTarget.querySelector(".art"), 6, send, file?.path ? { do: "downloadAct", title: "drag", url: row.id } : undefined)} onclick={(e) => pick(e, row)}>
-                <span data-media={file?.path} class={["art", { none: file && file.picture !== "badge" && (!file.path || bare[file.path]) }]}>
+                <span data-media={file?.path} class={["art", { none: file && file.picture !== "badge" && file.picture !== "typeIcon" && (!file.path || bare[file.path]) }]}>
                   {#if !file}<Favicon url={row.url} />
                   {:else if file.picture === "badge"}<DownloadBadge progress={file.progress ?? 0} />
+                  {:else if file.picture === "typeIcon"}<img src={icon({ path: file.name, cloud: true })} alt="" draggable="false" />
                   {:else if file.path && !bare[file.path]}<img src={icon(file)} alt="" draggable="false" onerror={() => (bare[file.path!] = true)} />{/if}
                 </span>
                 <span class="title">{row.title}</span><span class="detail">{row.detail}</span>
               </button>
-              {#if file}<button class="act" aria-label={t("More")} onclick={(e) => rowMenu(e, row)}><Icon name="more" /></button>
+              {#if file?.answers}<Answers row={file} {send} bind:width={widths[file.id]} />{/if}
+              {#if file && file.more === false}<!-- Its buttons are its menu. -->
+              {:else if file}<button class="act" style:right={file.answers && `${(widths[file.id] ?? 0) + 9}px`} aria-label={t("More")} onclick={(e) => rowMenu(e, row)}><Icon name="more" /></button>
               {:else}
                 <button class="act bin" aria-label={t("Delete")} onclick={() => act("remove", { id: row.id })}><Icon name="trash" /></button>
                 <button class="act" aria-label={t("Restore")} onclick={() => act("restore", { id: row.id })}><Icon name="undo" /></button>

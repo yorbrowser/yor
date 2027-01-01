@@ -130,3 +130,107 @@ public enum MCPUploadCopy {
         #endif
     }
 }
+
+/// Files an agent never hands to a page, whatever the page talked it into: keys and sign-ins, and Cra's own data.
+public enum MCPUploadPlaces {
+    /// In the home folder: a file, or a folder with everything in it.
+    private static let refused = [
+        ".ssh", ".gnupg", ".aws", "Library/Keychains",
+        // Sign-ins command line tools keep.
+        ".config/gh", ".config/hub", ".config/glab-cli", ".config/gcloud", ".config/op", ".config/git/credentials", ".azure", ".kube", ".docker/config.json",
+        ".netrc", ".git-credentials", ".npmrc", ".yarnrc.yml", ".pypirc", ".cargo/credentials", ".cargo/credentials.toml", ".gem/credentials",
+        ".pgpass", ".my.cnf", ".vault-token", ".terraform.d/credentials.tfrc.json", ".password-store",
+        ".codex/auth.json", ".claude/.credentials.json", ".claude.json",
+        // Other browsers: their cookies and saved passwords. Every one the import window lists is here (StoreTests).
+        "Library/Cookies", "Library/Safari", "Library/Containers/com.apple.Safari",
+    ] + ["Google/Chrome", "Google/Chrome Beta", "Google/Chrome Dev", "Google/Chrome Canary", "Chromium", "BraveSoftware", "Microsoft Edge",
+         "Arc", "Dia", "Vivaldi", "com.operasoftware.Opera", "com.operasoftware.OperaGX", "Firefox", "zen", "LibreWolf", "Orion", "Crest",
+         "com.ardia.browser", "com.phibrowser.Mac", "net.imput.helium", "Yab", "Fast", "Aside"].map { "Library/Application Support/" + $0 }
+
+    /// The same on Windows and Linux: where their keys are, and every browser the import window lists there (`DesktopBrowsers`).
+    /// A part ending in "*" is any that begins so.
+    static func refusedHere(_ system: DesktopBrowsers.System, _ at: DesktopBrowsers.Places) -> [String] {
+        let browsers = DesktopBrowsers.all(system, at).flatMap(\.folders)
+        switch system {
+        case .linux:
+            return browsers + [".local/share/keyrings", ".local/share/kwalletd", ".local/share/pki", ".pki", ".mozilla", ".librewolf"].map { at.home + "/" + $0 }
+                + ["google-chrome-beta", "google-chrome-unstable", "BraveSoftware", "microsoft-edge-beta", "microsoft-edge-dev", "opera-beta",
+                   "vivaldi-snapshot", "librewolf", "gh", "hub", "glab-cli", "gcloud", "op", "git/credentials"].map { at.config + "/" + $0 }
+        case .windows:
+            return browsers + ["Microsoft/Credentials", "Microsoft/Protect", "Microsoft/Vault", "Microsoft/Crypto", "GitHub CLI", "gcloud", "glab-cli",
+                               "gnupg", "Mozilla/Firefox", "librewolf", "postgresql/pgpass.conf", "Composer/auth.json"].map { at.config + "/" + $0 }
+                + ["Microsoft/Credentials", "Microsoft/Vault", "Google/Chrome Beta", "Google/Chrome Dev", "Google/Chrome SxS", "BraveSoftware",
+                   "Microsoft/Edge Beta", "Microsoft/Edge Dev", "Microsoft/Edge SxS", "1Password"].map { at.local + "/" + $0 }
+        }
+    }
+
+    private static func isIn(_ folder: [String], _ file: [String]) -> Bool {
+        file.count >= folder.count && zip(folder, file).allSatisfy { part, own in
+            part.hasSuffix("*") ? own.hasPrefix(part.dropLast()) : part.contains("*") ? matches(part, own) : part == own
+        }
+    }
+    private static func matches(_ part: String, _ own: String) -> Bool {
+        let halves = part.split(separator: "*", maxSplits: 1, omittingEmptySubsequences: false)
+        return own.count >= halves[0].count + halves[1].count && own.hasPrefix(halves[0]) && own.hasSuffix(halves[1])
+    }
+
+    #if !canImport(Darwin)
+    private static func places(_ home: String) -> DesktopBrowsers.Places {
+        func folder(_ name: String, or standard: String) -> String {
+            ProcessInfo.processInfo.environment[name].flatMap { $0.isEmpty ? nil : $0 } ?? home + "/" + standard
+        }
+        #if os(Windows)
+        return .init(home: home, config: folder("APPDATA", or: "AppData/Roaming"), local: folder("LOCALAPPDATA", or: "AppData/Local"))
+        #else
+        return .init(home: home, config: folder("XDG_CONFIG_HOME", or: ".config"))
+        #endif
+    }
+    #endif
+
+    /// `exports`: the folders in Cra's data where the agent's own PDFs and downloads are saved, which it may pass on.
+    public static func allows(_ path: String, home: String, dataFolders: [String], exports: [String]) -> Bool {
+        let file = parts(path)
+        guard !refused.contains(where: { file.starts(with: parts(home + "/" + $0)) }) else { return false }
+        #if !canImport(Darwin)
+        #if os(Windows)
+        let system = DesktopBrowsers.System.windows
+        #else
+        let system = DesktopBrowsers.System.linux
+        #endif
+        guard !refusedHere(system, places(home)).contains(where: { isIn(parts($0), file) }) else { return false }
+        #endif
+        return !dataFolders.contains { file.starts(with: parts($0)) } || exports.contains {
+            let folder = URL(fileURLWithPath: $0)
+            return file.starts(with: parts(folder.deletingLastPathComponent().path) + [folder.lastPathComponent.lowercased()])
+        }
+    }
+
+    /// Where an open file really is: a folder on its path can be swapped for a link between the check and the open.
+    public static func allows(opened file: Int32, home: String, dataFolders: [String], exports: [String]) -> Bool {
+        guard let path = path(ofOpen: file) else { return false }
+        return allows(path, home: home, dataFolders: dataFolders, exports: exports)
+    }
+
+    private static func path(ofOpen file: Int32) -> String? {
+        #if canImport(Darwin)
+        var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+        return fcntl(file, F_GETPATH, &path) == 0 ? String(cString: path) : nil
+        #elseif os(Windows)
+        guard file >= 0, let handle = HANDLE(bitPattern: _get_osfhandle(file)), handle != INVALID_HANDLE_VALUE else { return nil }
+        var path = [UInt16](repeating: 0, count: 32_768)
+        let length = Int(GetFinalPathNameByHandleW(handle, &path, DWORD(path.count), 0))
+        guard length > 0, length < path.count else { return nil }
+        let whole = String(decoding: path[..<length], as: UTF16.self)
+        // "\\?\C:\…"; one on another computer ("\\?\UNC\…") was refused by its name already.
+        return whole.hasPrefix(#"\\?\"#) && !whole.hasPrefix(#"\\?\UNC\"#) ? String(whole.dropFirst(4)) : nil
+        #else
+        return file < 0 ? nil : try? FileManager.default.destinationOfSymbolicLink(atPath: "/proc/self/fd/\(file)")
+        #endif
+    }
+
+    /// The Mac's disks take upper and lower case as the same name.
+    private static func parts(_ path: String) -> [String] {
+        URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath().pathComponents
+            .map { $0.precomposedStringWithCanonicalMapping.lowercased() }
+    }
+}

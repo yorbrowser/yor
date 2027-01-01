@@ -51,11 +51,17 @@ public struct AppcastRelease: Equatable, Sendable {
     public var build: String
     /// The update archive (`Cra.zip`, `Cra-Intel.zip`).
     public var archiveURL: String
+    /// The oldest build that may install it (`sparkle:minimumUpdateVersion`), and the oldest macOS it runs on
+    /// (`sparkle:minimumSystemVersion`).
+    public var minimumUpdateBuild: String?
+    public var minimumSystem: String?
 
-    public init(version: String, build: String, archiveURL: String) {
+    public init(version: String, build: String, archiveURL: String, minimumUpdateBuild: String? = nil, minimumSystem: String? = nil) {
         self.version = version
         self.build = build
         self.archiveURL = archiveURL
+        self.minimumUpdateBuild = minimumUpdateBuild
+        self.minimumSystem = minimumSystem
     }
 
     /// The disk image released beside the archive (`Cra.zip` → `Cra.dmg`), what a person downloads to install it.
@@ -89,6 +95,8 @@ private final class FeedReader: NSObject, XMLParserDelegate {
     private var version: String?
     private var build: String?
     private var archive: String?
+    private var minimumUpdate: String?
+    private var minimumSystem: String?
 
     func parser(_ parser: XMLParser, didStartElement name: String, namespaceURI: String?, qualifiedName: String?,
                 attributes: [String: String] = [:]) {
@@ -97,7 +105,8 @@ private final class FeedReader: NSObject, XMLParserDelegate {
         case "item":
             inItem = true
             (version, build, archive) = (nil, nil, nil)
-        case "enclosure" where inItem:
+            (minimumUpdate, minimumSystem) = (nil, nil)
+        case "enclosure" where inItem && attributes["sparkle:deltaFrom"] == nil:
             archive = attributes["url"]
         default:
             break
@@ -113,10 +122,13 @@ private final class FeedReader: NSObject, XMLParserDelegate {
         switch qualifiedName ?? name {
         case "sparkle:shortVersionString" where inItem: version = value
         case "sparkle:version" where inItem: build = value
+        case "sparkle:minimumUpdateVersion" where inItem: minimumUpdate = value
+        case "sparkle:minimumSystemVersion" where inItem: minimumSystem = value
         case "item":
             inItem = false
             if let version, let build, let archive {
-                releases.append(AppcastRelease(version: version, build: build, archiveURL: archive))
+                releases.append(AppcastRelease(version: version, build: build, archiveURL: archive,
+                                               minimumUpdateBuild: minimumUpdate, minimumSystem: minimumSystem))
             }
         default:
             break

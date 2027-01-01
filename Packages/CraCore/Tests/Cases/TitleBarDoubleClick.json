@@ -1,0 +1,19 @@
+{"format": 1, "source": "TitleBarDoubleClick.swift", "functions": [
+{"id": "TitleBarDoubleClick.runs(clickCount:dragged:)", "takes": [["clickCount", "Int"], ["dragged", "Bool"]], "gives": "Bool", "cases": [
+  {"name": "edge 1", "in": {"clickCount":4,"dragged":false}, "out": false},
+  {"name": "edge 2", "in": {"clickCount":2,"dragged":false}, "out": true},
+  {"name": "from the tests 1", "in": {"clickCount":2,"dragged":true}, "out": false}
+]},
+{"id": "TitleStripPress.keeps(_:)", "takes": [["self", "TitleStripPress"], ["event", "TitleStripPress.Event"]], "gives": "Bool", "cases": [
+  {"name": "edge 1", "in": {"event":{"press":{"takenByStrip":true}},"self":{}}, "out": {"result":true,"self":{"changed":{"held":true}}}},
+  {"name": "edge 2", "in": {"event":"release","self":{}}, "out": {"result":false,"self":{"changed":{}}}},
+  {"name": "edge 3", "in": {"event":"drag","self":{}}, "out": {"result":false,"self":{"changed":{}}}},
+  {"name": "from the tests 1", "in": {"event":{"press":{"takenByStrip":false}},"self":{"held":true}}, "out": {"result":false,"self":{"changed":{}}}}
+]},
+{"id": "TitleStripPress.putsWindowInUse(windowIsKey:command:)", "takes": [["windowIsKey", "Bool"], ["command", "Bool"]], "gives": "Bool", "cases": [
+  {"name": "edge 1", "in": {"command":false,"windowIsKey":false}, "out": true},
+  {"name": "edge 2", "in": {"command":true,"windowIsKey":false}, "out": false},
+  {"name": "edge 3", "in": {"command":false,"windowIsKey":true}, "out": false},
+  {"name": "edge 4", "in": {"command":true,"windowIsKey":true}, "out": false}
+]}
+]}

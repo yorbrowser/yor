@@ -16,6 +16,11 @@ struct DownloadsState: Encodable, Equatable {
         /// Its picture is its file's: a number that changes with the file.
         var stamp: Int?
         var menu: [[DesktopDownloads.MenuItem]]
+        /// A held download's buttons (DownloadHold), and why it is held, for its answer.
+        var answers: [DesktopDownloads.MenuItem]?
+        var hold: Int?
+        /// The buttons leave the menu something more to offer.
+        var more: Bool?
     }
     /// The running downloads' progress together; nil when none runs.
     var progress: Double?
@@ -96,7 +101,8 @@ extension Shell {
             it.path = e.path
             if FilesOnDisk.shared.state(e.path) == .away { it.cloud = true } else if DownloadMenu.Kind.named(e.name) == .image { it.stamp = Int(e.date.timeIntervalSince1970) }
         case .live(let l):
-            it.picture = "\(DownloadsTrayRow.picture(finished: false, running: l.running))"
+            it.picture = "\(DownloadsTrayRow.picture(finished: false, running: l.running, held: l.hold != nil))"
+            if let hold = l.hold { (it.answers, it.hold, it.more) = (hold.rowAnswers.map { .init(action: "\($0.menuAction)", title: $0.title) }, hold.rawValue, hold.showsMore) }
             if l.running { it.progress = DownloadList.progress([l]) }
         }
         return it
@@ -112,7 +118,7 @@ extension Shell {
             let now = Date(), known = downloads.live.contains { $0.id == report.id }, ran = downloads.live.contains { $0.id == report.id && $0.running }
             if downloads.report(report, now: now) { saveDownloads() }
             for shell in shared.windows.values where shell.incognito == incognito { shell.downloadBin?.heard(report, ran: ran, now: now) }
-            if !known, report.state != .dangerous, let live = downloads.live.first(where: { $0.id == report.id }) { stand(live, now: now) }
+            if !known, report.state.hold == nil, let live = downloads.live.first(where: { $0.id == report.id }) { stand(live, now: now) }
             shared.agentsHear(download: report.id, state: command.state ?? "", first: !known, from: command.id)
             // Of a Little Window's page: its card there.
             if let page = command.id, let shell = shared.littles.first(where: { $0.littlePage?.id == page }) {
@@ -156,6 +162,8 @@ extension Shell {
             }
         case .downloadAct:
             guard let id = command.url, let action = command.title, let row = (downloads.listed(fileExists: Self.onDisk) + libraryDownloads).first(where: { $0.id == id }) else { return false }
+            // A button answers only for the reason it was drawn for: a dangerous file, once kept, may still be held as insecure.
+            if let n = command.n, row.live?.hold?.rawValue != n { return true }
             return act(action, on: row)
         default: return false
         }
@@ -265,8 +273,9 @@ extension Shell {
         case (.finished(let e), "copy"): order("copyFile", text: e.path)
         case (.finished(let e), "showInFinder"): order("showFile", text: e.path)
         case (.live(let l), "showInFinder"): order("showFile", text: l.path)
-        case (.live(let l), "pause"), (.live(let l), "resume"), (.live(let l), "cancel"), (.live(let l), "keep"):
+        case (.live(let l), "pause"), (.live(let l), "resume"), (.live(let l), "cancel"), (.live(let l), "keep"), (.live(let l), "discard"):
             order(action + "Download", n: Int(l.id))
+        case (.live(let l), "copyLink"): order("copy", text: l.url)
         case (_, "hide"): hide(row)
         case (.finished(let e), "drag"): order("dragFile", text: e.path)
         case (.finished(let e), "rename"):

@@ -26,6 +26,17 @@ enum SafariExportError: LocalizedError {
 enum SafariImporter {
     static let names = ["Bookmarks.html", "History.json", "Passwords.csv"]
 
+    /// Takes away what an import that crashed left in the temporary folder, passwords included (`ImportLeftovers`).
+    static func removeLeftovers(in folder: URL = FileManager.default.temporaryDirectory) {
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        for file in files {
+            let modified = (try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? Date()
+            guard ImportLeftovers.isLeftOver(file.lastPathComponent, modified: modified, now: Date(),
+                                             isRunning: { kill($0, 0) == 0 || errno != ESRCH }) else { continue }
+            try? FileManager.default.removeItem(at: file)
+        }
+    }
+
     /// Reads an exported .zip (unpacked with ditto into a temporary folder) or folder.
     static func read(_ url: URL) throws -> SafariExport {
         let fm = FileManager.default
@@ -36,7 +47,7 @@ enum SafariImporter {
         defer { if let temp { try? fm.removeItem(at: temp) } }
         if !isDir.boolValue {
             guard url.pathExtension.lowercased() == "zip" else { throw SafariExportError.unsupported }
-            let dest = fm.temporaryDirectory.appendingPathComponent("cra-safari-\(UUID().uuidString)", isDirectory: true)
+            let dest = fm.temporaryDirectory.appendingPathComponent(ImportLeftovers.folderName(pid: getpid()), isDirectory: true)
             temp = dest
             let p = Process()
             p.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")

@@ -7,8 +7,16 @@ public struct DesktopDownloads: Sendable {
     public struct Report: Equatable, Sendable {
         public enum State: String, Sendable {
             case running, paused, complete, cancelled, failed
-            /// Chrome holds a file of a risky kind until someone keeps it.
-            case dangerous
+            /// Chrome has it all and holds it until someone keeps or discards it (DownloadHold).
+            case insecure, dangerous, blocked
+            public var hold: DownloadHold? {
+                switch self {
+                case .insecure: .insecure
+                case .dangerous: .dangerous
+                case .blocked: .blocked
+                default: nil
+                }
+            }
         }
         public var id: UInt32
         public var state: State
@@ -31,8 +39,6 @@ public struct DesktopDownloads: Sendable {
     /// Finished ones, as downloads.json keeps them, newest last.
     public private(set) var entries: [DownloadList.Entry]
     public private(set) var live: [DownloadList.Live] = []
-    /// Those Chrome holds back.
-    public private(set) var held: Set<UInt32> = []
     /// What else is in the Downloads folder (DownloadsFolderFeed).
     public var folder: [DownloadList.Entry] = []
     /// The last day's screenshots (ScreenshotFeed), from their folder: neither system marks the files.
@@ -59,15 +65,13 @@ public struct DesktopDownloads: Sendable {
 
     /// True when `entries` changed, and with them downloads.json.
     public mutating func report(_ r: Report, now: Date) -> Bool {
-        held.remove(r.id)
-        if r.state == .dangerous { held.insert(r.id) }
         let was = live.first { $0.id == r.id }
-        if r.state == .complete ? was != nil : (r.state == .failed || r.state == .cancelled) && was?.running != false { lastEnded = now }
+        if r.state == .complete ? was != nil : (r.state == .failed || r.state == .cancelled || r.state.hold != nil) && was?.running != false { lastEnded = now }
         guard r.state == .complete else {
             let old = live.first { $0.id == r.id }
             let new = DownloadList.Live.reported(old, id: r.id, name: r.name, path: r.path, received: r.received, total: r.total,
                                                  percent: r.total > 0 ? Int(r.received * 100 / r.total) : 0, cancelled: r.state == .cancelled,
-                                                 failed: r.state == .failed, paused: r.state == .paused, url: r.url, now: now)
+                                                 failed: r.state == .failed, paused: r.state == .paused, hold: r.state.hold, url: r.url, now: now)
             if let i = live.firstIndex(where: { $0.id == r.id }) { live[i] = new } else { live.append(new) }
             return false
         }
@@ -83,7 +87,6 @@ public struct DesktopDownloads: Sendable {
     public mutating func removed(_ id: UInt32, now: Date = Date()) {
         if live.first(where: { $0.id == id })?.running == true { lastEnded = now }
         live = DownloadList.removedByChrome(id, from: live)
-        held.remove(id)
     }
 
     public var progress: Double? { DownloadList.progress(live) }
@@ -145,11 +148,8 @@ public struct DesktopDownloads: Sendable {
         }
     }
 
-    /// A row's menu: the Mac's groups. A held download is kept or cancelled.
+    /// A row's menu: the Mac's groups.
     public func menu(for row: DownloadList.Listed, windows: Bool, fileExists: (String) -> Bool) -> [[MenuItem]] {
-        if case .live(let l) = row, held.contains(l.id) {
-            return [[.init(action: "keep", title: L10n.tr("Keep File")), .init(action: "cancel", title: L10n.tr("Cancel Download"))]]
-        }
         return DownloadMenu.sections(for: row, fileExists: fileExists).map { group in
             group.flatMap { action -> [MenuItem] in
                 let title = switch action {
@@ -195,13 +195,14 @@ public struct DesktopDownloads: Sendable {
     public struct MenuItem: Codable, Equatable, Sendable {
         public var action: String
         public var title: String
+        public init(action: String, title: String) { (self.action, self.title) = (action, title) }
     }
 
     /// The line under a row's name.
     public func line(_ row: DownloadList.Listed, now: Date) -> String {
         switch row {
         case .finished(let e): DownloadRow.subtitle(.finished(at: e.date), now: now)
-        case .live(let l): held.contains(l.id) ? L10n.tr("This file may be harmful") : DesktopLanguage.line(DownloadRow.subtitle(l.row, now: now, host: l.host))
+        case .live(let l): DesktopLanguage.line(DownloadRow.subtitle(l.row, now: now, host: l.host))
         }
     }
 }
@@ -225,7 +226,7 @@ public extension DownloadMenu.Kind {
 public extension DownloadList.Live {
     /// A download's row after the engine's next report on it (DownloadHistory.report).
     static func reported(_ old: DownloadList.Live?, id: UInt32, name: String, path: String, received: Int64, total: Int64, percent: Int,
-                         cancelled: Bool, failed: Bool, paused: Bool, incognito: Bool = false, url: String, now: Date) -> DownloadList.Live {
+                         cancelled: Bool, failed: Bool, paused: Bool, hold: DownloadHold? = nil, incognito: Bool = false, url: String, now: Date) -> DownloadList.Live {
         var l = old ?? .init(id: id, name: name, path: path, started: now, received: received, total: total, percent: percent, updated: now)
         l.incognito = incognito
         if let host = URL(string: url)?.host, !host.isEmpty { l.host = host }
@@ -238,8 +239,8 @@ public extension DownloadList.Live {
             (l.sampleBytes, l.sampleAt) = (received, now)
         }
         l.updated = now
-        // Paused or resumed: the wait for bytes starts again.
-        if received != l.received || (paused && !failed && !cancelled) != l.paused { l.moved = now }
+        // Paused, resumed or kept: the wait for bytes starts again.
+        if received != l.received || hold != l.hold || (paused && !failed && !cancelled) != l.paused { l.moved = now }
         l.name = name
         if !path.isEmpty { l.path = path }
         l.received = received
@@ -248,8 +249,9 @@ public extension DownloadList.Live {
         l.failed = failed
         l.cancelled = cancelled
         l.paused = paused && !failed && !cancelled
-        // A paused download has no speed; it starts measuring again when it resumes.
-        if l.paused { (l.bytesPerSecond, l.sampleAt) = (nil, .distantPast) }
+        l.hold = failed || cancelled ? nil : hold
+        // A paused or held download has no speed; it starts measuring again when it resumes.
+        if l.paused || l.hold != nil { (l.bytesPerSecond, l.sampleAt) = (nil, .distantPast) }
         return l
     }
 }

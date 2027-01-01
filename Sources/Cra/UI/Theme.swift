@@ -1123,6 +1123,8 @@ enum CraMetrics {
     static var rowFillCorner: CGFloat { SidebarDensitySetting.current.rowFillCorner }
     /// An open folder's card's corner (TabSize.cardCorner).
     static func cardCorner(level: Int) -> CGFloat { SidebarDensitySetting.current.cardCorner(level: level) }
+    /// A closed group's box's corner (TabSize.boxCorner).
+    static func boxCorner(level: Int, height: CGFloat) -> CGFloat { SidebarDensitySetting.current.boxCorner(level: level, height: height) }
     /// A tab, folder, split or New Tab row's title: Arc's 14 pt, Settings ▸ Tabs ▸ Text size makes it smaller.
     static var titleSize: CGFloat { SidebarDensitySetting.current.textSize }
     static let favicon: CGFloat = 16

@@ -50,7 +50,7 @@ import JavaScriptCore
         var asked = [], answer = 'pending', chromium = \(chromium);
         const video = o => Object.assign({
           disablePictureInPicture: false, readyState: 4, paused: false, ended: false, muted: false, volume: 1, videoWidth: 1920,
-          width: 1280, height: 720, refuses: null, webkit: true,
+          width: 1280, height: 720, refuses: null, webkit: true, isConnected: true,
           getBoundingClientRect() { return { width: this.width, height: this.height }; },
           on: {},
           addEventListener(event, f) { this.on[event] = f; },
@@ -64,7 +64,10 @@ import JavaScriptCore
           webkitSetPresentationMode(mode) { asked.push('webkit:' + this.name + ':' + mode); },
         }, o);
         const videos = (\(videos)).map(video);
-        var document = { pictureInPictureElement: \(inPictureInPicture ? "videos[0]" : "null"), querySelectorAll: () => videos };
+        var document = {
+          pictureInPictureElement: \(inPictureInPicture ? "videos[0]" : "null"),
+          querySelectorAll: () => videos.filter(v => v.isConnected)
+        };
         """)
         context.evaluateScript("Promise.resolve(\(script)).then(v => { answer = v; });")
         if !after.isEmpty { context.evaluateScript(after) }
@@ -146,6 +149,27 @@ import JavaScriptCore
         }
     }
 
+    @Test(.bug("https://github.com/crabrowser/cra/issues/2210"))
+    func webKitCanStillNameThePreviousEpisodeAfterItsWindowClosed() {
+        let episodes = "[{ name: 'first', isConnected: false, readyState: 0, webkitPresentationMode: 'inline' }, { name: 'next' }]"
+        for automatic in [true, false] {
+            let look = PictureInPictureRequest.script(engine: .webKit, automatic: automatic, request: false)
+            let ask = PictureInPictureRequest.script(engine: .webKit, automatic: automatic, request: true)
+            #expect(run(look, videos: episodes, inPictureInPicture: true) == ("video", ""))
+            #expect(run(ask, videos: episodes, inPictureInPicture: true) == ("ok", "std:next"))
+            // Removing the video alone can leave its window playing.
+            let live = "[{ name: 'first', isConnected: false, webkitPresentationMode: 'picture-in-picture' }, { name: 'next' }]"
+            #expect(run(ask, videos: live, inPictureInPicture: true) == ("ok", ""))
+            // On a normal return WebKit says inline before the window finishes moving back (#1844).
+            let returning = "[{ name: 'first', webkitPresentationMode: 'inline' }]"
+            #expect(run(ask, videos: returning, inPictureInPicture: true) == ("ok", ""))
+            let loading = "[{ name: 'first', readyState: 0, webkitPresentationMode: 'picture-in-picture' }, { name: 'next' }]"
+            #expect(run(ask, videos: loading, inPictureInPicture: true) == ("ok", ""))
+        }
+        let chrome = PictureInPictureRequest.script(engine: .chromium, automatic: true, request: true)
+        #expect(run(chrome, videos: episodes, inPictureInPicture: true) == ("ok", ""))
+    }
+
     @Test func leavingATabTakesOnlyAVideoPlayingAloud() {
         for engine in [PictureInPictureRequest.Engine.chromium, .webKit] {
             let look = PictureInPictureRequest.script(engine: engine, automatic: true, request: false)
@@ -154,6 +178,72 @@ import JavaScriptCore
                 #expect(run(look, videos: "[{ name: 'preview', \(quiet) }]") == ("none", ""), "\(engine) \(quiet)")
             }
         }
+    }
+
+    /// Douyin closes the video it opened over its home page when Picture in Picture ends, so a video Cra took out as its
+    /// tab was left came home to the home page. The page doesn't hear of Cra's window, nor of its end; it hears of its own.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3245"))
+    func douyinDoesNotHearOfCrasWindow() {
+        /// The page's `heard` after its video went out by Cra's ask and came home, then by the page's own; `refuses`: the
+        /// video turns Cra's ask down.
+        func heard(host: String, refuses: Bool = false) -> String {
+            let context = JSContext()!
+            context.evaluateScript("""
+            var heard = [], answer = 'pending', caught = [];
+            const v = {
+              disablePictureInPicture: true, readyState: 4, paused: false, ended: false, muted: false, volume: 1, videoWidth: 1920, on: [],
+              getBoundingClientRect: () => ({ width: 1280, height: 720 }),
+              addEventListener(name, f) { this.on.push([name, f]); },
+              removeEventListener(name, f) { this.on = this.on.filter(l => l[0] !== name || l[1] !== f); },
+              requestPictureInPicture() {
+                if (this.disablePictureInPicture || \(refuses)) return Promise.reject({ name: 'InvalidStateError', message: 'no' });
+                fire('enterpictureinpicture');
+                return Promise.resolve({});
+              },
+            };
+            var document = {
+              pictureInPictureElement: null, querySelectorAll: () => [v],
+              addEventListener(name, f, capture) { if (capture) caught.push([name, f]); },
+              removeEventListener(name, f) { caught = caught.filter(l => l[0] !== name || l[1] !== f); },
+            };
+            function fire(type) {
+              let stopped = false;
+              const e = { type, target: v, stopImmediatePropagation() { stopped = true; } };
+              for (const [name, f] of [...caught, ...v.on]) if (name === type && !stopped) f(e);
+            }
+            v.addEventListener('enterpictureinpicture', () => heard.push('out'));
+            v.addEventListener('leavepictureinpicture', () => heard.push('home'));
+            """)
+            let ask = PictureInPictureRequest.script(engine: .chromium, automatic: true, request: true, host: host)
+            context.evaluateScript("Promise.resolve(\(ask)).then(v => { answer = v; });")
+            context.evaluateScript("""
+            const cra = heard.join();
+            if (!\(refuses)) fire('leavepictureinpicture');
+            const back = heard.join(), flag = v.disablePictureInPicture;
+            fire('enterpictureinpicture'); fire('leavepictureinpicture');
+            """)
+            return context.evaluateScript("[answer, cra, back, flag, heard.join()].join(' | ')").toString()
+        }
+        #expect(heard(host: "www.douyin.com") == "ok |  |  | true | out,home")
+        #expect(heard(host: "www.example.com") == "ok | out | out,home | true | out,home,out,home")
+        // Turned down: the flag is back, and nothing goes on listening.
+        #expect(heard(host: "www.douyin.com", refuses: true) == "InvalidStateError: no |  |  | true | out,home")
+    }
+
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3245"))
+    func onlyDouyinsPagesAreNotTold() {
+        for host in ["douyin.com", "www.douyin.com", "WWW.Douyin.com", "live.douyin.com"] {
+            #expect(PictureInPictureRequest.isUnheard(host: host), "\(host)")
+        }
+        for host in ["www.youtube.com", "notdouyin.com", "douyin.com.example", "", nil] {
+            #expect(!PictureInPictureRequest.isUnheard(host: host), "\(host ?? "nil")")
+            // Every other page's ask is the one it was.
+            #expect(PictureInPictureRequest.script(engine: .chromium, automatic: true, request: true, host: host)
+                    == PictureInPictureRequest.script(engine: .chromium, automatic: true, request: true))
+        }
+        // WebKit's window is the system's, and its events are Cra's way of following it.
+        #expect(PictureInPictureRequest.script(engine: .webKit, automatic: true, request: true, host: "www.douyin.com")
+                == PictureInPictureRequest.script(engine: .webKit, automatic: true, request: true))
     }
     #endif
 }

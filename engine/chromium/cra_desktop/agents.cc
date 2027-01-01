@@ -344,6 +344,13 @@ class AgentPage : public content::WebContentsDelegate, public content::WebConten
       item->Cancel(/*user_cancel=*/false);
       return;
     }
+    // Nobody can keep a file for an agent (CraDownloadHold).
+    if (const cra::DownloadHold hold = cancelled_ ? cra::DownloadHold::kNone : cra::HoldOn(item); hold != cra::DownloadHold::kNone) {
+      TellDownload("held", item, static_cast<int>(hold));
+      Forget();
+      cra::DiscardHeld(item);
+      return;
+    }
     const auto state = item->GetState();
     TellDownload(cancelled_ || state == download::DownloadItem::CANCELLED ? "cancelled"
                  : state == download::DownloadItem::COMPLETE              ? "complete"
@@ -373,13 +380,16 @@ class AgentPage : public content::WebContentsDelegate, public content::WebConten
     item->AddObserver(this);
     OnDownloadUpdated(item);
   }
-  void TellDownload(std::string_view state, download::DownloadItem* item) {
+  void TellDownload(std::string_view state, download::DownloadItem* item, int hold = 0) {
     base::DictValue told;
     told.Set("state", state);
     if (item) {
       told.Set("x", static_cast<double>(item->GetReceivedBytes()));
       told.Set("y", static_cast<double>(item->GetTotalBytes()));
       told.Set("text", item->GetSuggestedFilename());
+    }
+    if (hold) {
+      told.Set("n", hold);
     }
     Tell(id_, "download", std::move(told));
   }

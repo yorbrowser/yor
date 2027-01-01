@@ -33,6 +33,7 @@ suite "Both engines share one release" python3 Tests/test_desktop_engine_release
 suite "The desktop engine takes the Mac's patches" python3 Tests/test_desktop_engine_edits.py
 suite "A stable version is no prerelease" python3 Tests/test_desktop_release_flags.py
 suite "Adaptive dark mode engine" python3 Tests/test_adaptive_dark_engine.py
+suite "Held downloads in the engine (#3051)" python3 Tests/test_download_hold.py
 suite "Chromium filter worker and loader" Tests/test-filter-worker.sh
 suite "Filter list scriptlets (#845)" node --test Tests/ScriptletTests.js
 suite "Procedural element hiding" node --test Tests/ProceduralTests.js
@@ -44,6 +45,14 @@ suite "Settings search index parser (#1089)" python3 Tests/test_settings_index.p
 suite "Translations: stale keys, placeholders, shipped list (#240)" python3 -I scripts/l10n.py check
 suite "Translation checker (#240)" python3 Tests/test_l10n.py
 suite "Web features check" python3 Tests/test_web_features.py
+suite "Recorded core cases (script)" python3 Tests/test_core_cases.py
+suite "Every behaviour has a check" python3 -I scripts/behaviours.py
+suite "Behaviour list check" python3 Tests/test_behaviours.py
+suite "Behaviour trace" python3 Tests/test_behaviour_trace.py
+suite "Slower than the baseline" python3 Tests/test_slower.py
+suite "Animations a scenario starts" python3 Tests/test_motions.py
+suite "Deliberate faults" python3 Tests/test_faults.py
+suite "Films of a window compared" python3 Tests/test_outside.py
 suite "Harness list" python3 Tests/test_harnesses.py
 suite "Draft housekeeping" python3 Tests/test_draft_housekeeping.py
 suite "Ideas housekeeping" python3 Tests/test_ideas_housekeeping.py
@@ -69,6 +78,7 @@ suite "Scenario files" scripts/test-scenario-files.sh
 suite "Scenario helpers, built once" scripts/test-scenario-helper.sh
 suite "Scenario runs stop when the Mac starts no Cra" scripts/test-scenario-wedge.sh
 suite "Scenario lines" scripts/test-scenario-line.sh
+suite "Scenario shadow" scripts/test-scenario-shadow.sh
 suite "Scenario until-log (Discussion #1641)" scripts/test-until-log.sh
 suite "Scenario stalls" scripts/test-scenario-stalls.sh
 if [ "${1:-}" != core ]; then
@@ -96,6 +106,7 @@ if [ "${1:-}" != core ]; then
   suite "Extension popup window" scripts/test-extension-popup-window.sh
   suite "Peek dismiss panel" scripts/test-peek-dim-panel.sh
   suite "Shiny toast" scripts/test-shiny-toast.sh
+  suite "Log of animations" scripts/test-motion-log.sh
   suite "Docked window accessibility" scripts/test-docked-window-accessibility.sh
   suite "Page host strip (crash-page-host-layout-loop)" scripts/test-page-host-windows.sh
   suite "Exception diagnostics" scripts/test-exception-diagnostics.sh
@@ -107,6 +118,7 @@ if [ "${1:-}" != core ]; then
   suite "5-Second Previews image transport" scripts/test-link-summary-image.sh
   suite "Capture overlay" scripts/test-capture-overlay.sh
   suite "Dialogs" scripts/test-dialogs.sh
+  suite "Permission prompt buttons" scripts/test-permission-prompt.sh
   suite "Certificate sheet (crash-certificate-sheet-unreadable)" scripts/test-certificate-window.sh
   suite "Sidebar creation menu" scripts/test-sidebar-creation-menu.sh
   suite "Back and Forward history menu" scripts/test-back-forward-menu.sh
@@ -132,15 +144,18 @@ if [ "${1:-}" != core ]; then
   suite "WebKit content blocking" scripts/test-webkit-content-blocking.sh
   suite "WebKit media presentations" scripts/test-webkit-media.sh
   suite "Update channels" scripts/test-update-channels.sh
+  suite "A newer update replaces the one that waits" scripts/test-update-newest.sh
   suite "Appcast deltas" scripts/test-appcast-deltas.sh
   suite "Sparkle fetch lock" scripts/test-fetch-sparkle.sh
   suite "Feed counts kept on promote" scripts/test-feed-counts.sh
   suite "Command bar glyph" scripts/test-command-bar-glyph.sh
   suite "Command bar index" scripts/test-command-bar-index.sh
   suite "Command bar address selection" scripts/test-field-editor-selection.sh
+  suite "Address field navigation" scripts/test-address-field-navigation.sh
   suite "Command bar typing undo" scripts/test-field-typing-undo.sh
   suite "No AutoFill panel over fields" scripts/test-autofill-heuristics.sh
   suite "Input methods past a field's text" scripts/test-text-input-bounds.sh
+  suite "Recorded core cases" scripts/test-core-cases.sh
   suite "Folder glyph" scripts/test-folder-glyph.sh
   suite "Arc glass" scripts/test-arc-glass.sh
   suite "Tidy title layout" scripts/test-tidy-title-layout.sh
@@ -157,6 +172,7 @@ if [ "${1:-}" != core ]; then
   suite "Theme noise" scripts/test-theme-noise.sh
   suite "Drawn window shadow" scripts/test-drawn-window-shadow.sh
   suite "Chromium window corners" scripts/test-chromium-window-corners.sh
+  suite "DevTools window chrome" scripts/test-devtools-window-chrome.sh
   suite "Tooltip cover (#770)" scripts/test-tooltip-cover.sh
   suite "Picture in Picture corners" scripts/test-pip-corners.sh
   suite "Picture in Picture overlay" scripts/test-pip-overlay.sh

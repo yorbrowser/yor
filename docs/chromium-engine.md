@@ -869,3 +869,19 @@ on 17 Dec 2026 (#1793); the history below names them as they were.
     Expired visits and other devices' visits are left out, and so is the page the ✕ in ⌘T deletes, which keeps its
     archived tabs (#779). Chromium says nothing of a range without a visit of its own. Scenarios
     `history-deleted-by-extension` and `command-bar-delete-keeps-archived`.
+- 29 Dec 2026: **engine-159.0.8154.113-44**: Dark websites lightens large dark drawings (#3072), an app link is
+  credited to the frame that opened it (by asahasrabuddhe), and a helper that loses its files as it starts exits quietly in
+  two more cases. -42 and -43 were test builds on the way and never published.
+  - Chrome 159 leaves every SVG over 64 px as it is under force dark, so Wikipedia's formulas stayed black on a page turned
+    dark. `cra-dark-drawings.patch` looks at what such an SVG paints: only dark fills and lines on no background of its own,
+    and it is lightened as the text is. A light fill, light text, a gradient or pattern, a picture, or a dark rectangle over
+    most of it, and it keeps its colours, as in Chrome. A light line alone doesn't count: a chart's orange curve stays and
+    its black axes are lightened. An inline SVG whose script changes the answer later is painted again. Scenario
+    `dark-websites-drawings`.
+  - `LinkOpen` and `AskAppLink` (`bridge.mm`) name the frame a link is in, not the page around it, so "Always allow" for
+    another app's links is offered, saved and looked up for that frame's origin. A sandboxed frame is named by its site and
+    never remembered, as in Chrome. Scenario `app-link-frame`.
+  - `cra-helper-framework-gone.patch` looked only at helpers started with --type. The update warm-up starts them with
+    --version and macOS starts the Alerts helper bare, so a helper is known by its name now too. One that has lost its own
+    Info.plist exits before it looks for the framework inside its own app. Scenario `helper-framework-gone`, steps `plist`
+    and `bare` (signal 5 on -43).

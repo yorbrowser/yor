@@ -10,6 +10,12 @@ built release app with a test profile. Note anything that fails in the release's
 
 ## Manual checks
 
+### Speed
+
+- On a Mac nobody uses, hold the release build to the baseline ([speed.md](speed.md)): `python3 scripts/perf/slower.py judge
+  Tests/Speed/m2-max.json <1.0.8's Cra.app> <the new Cra.app> build/perf/judge`. It lists what got slower, heavier or less
+  smooth and exits 1. That holds no release up by itself; each row it names gets a fix or a sentence on why it costs that.
+
 ### Locked spaces
 
 - **Discussion #929:** the `space-lock` scenario answers macOS's prompt itself, so the real one needs a person. Right-click a
@@ -325,6 +331,18 @@ built release app with a test profile. Note anything that fails in the release's
   so a quick flick lifted early ticks every time; a slow drag adds none at half, and back past half
   ticks for home. With Settings ▸ Advanced ▸ "Haptic feedback when switching spaces" off, no swipe
   ticks at all.
+- **Discussion #2773:** visit at least three pages in one tab. Swipe Back with two fingers
+  over the page and pause with the arrow full. Feel the menu open. Try small circles, then
+  slide down to an older page. The panel should give a little, then snap a full row
+  with a haptic tick at the midpoint. Hold still or drift within the row: neither should
+  tick again. Cross the same midpoint in reverse and check it snaps back straight away.
+  Lift, then try Forward and slide up.
+  Pull slightly left on Back or right on Forward: the list closes before lift and the
+  page stays put. A quick swipe still goes one page. With Reduce Motion on, the panel
+  stays put and the highlight moves.
+  In a short window with twelve entries, try the top and bottom of the display. Each
+  row must come fully into view and lifting must open the highlighted page.
+  `held-history-swipe` supplies synthetic touches, so check the timing and feel by hand.
 - **#370:** on a built-in trackpad, click a link that opens a new tab, then swipe back with two
   fingers over its page: Chromium's back arrow shows, and letting go closes the tab and shows the
   one the link was clicked in, as the Back button does. On a pinned tab or a split pane with no
@@ -372,6 +390,12 @@ built release app with a test profile. Note anything that fails in the release's
 
 ### Peek, Little Window, Picture in Picture, split view, Capture
 
+- **Force click to Peek (a MacBook's own trackpad or a Magic Trackpad):** press deep on a link: the Peek opens at the
+  second tick, no Look Up or link preview shows with it, and lifting the finger does nothing more. The same on a page on
+  Safari's engine. A deep press on a word that is no link still looks it up, and an ordinary firm click on a link loads
+  it. With System Settings ▸ Trackpad ▸ Look up & data detectors off or on a three-finger tap, a deep press on a link
+  loads it too, without a restart of Cra. `peek-force-click` posts the trackpad's
+  events; macOS's own Look Up for a force click needs a real finger.
 - **Prime Video ads on Safari's engine:** with Block ads on Strict, play a free, ad-supported episode: each break is
   jumped over and playback goes on. `filter-hls-skip` covers a stand-in stream; Amazon's stream changes.
 - **Subtitles in Picture in Picture (Discussion #2485):** on YouTube and on Prime Video with Safari's Engine off, turn
@@ -490,6 +514,10 @@ built release app with a test profile. Note anything that fails in the release's
 - **#774:** the same two displays: a click on a link that downloads (with and without Ask Where to
   Save), a page's file picker and an alert leave the primary display on its full-screen Space,
   and only Cra's download flight shows, no arrow of Chromium's.
+- **#3051:** a download Safe Browsing calls dangerous (testsafebrowsing.appspot.com, a download warning) says
+  "Dangerous download" in the list over the Library button and on Library ▸ Downloads, with Discard alone in the row and
+  Keep Download in its right-click menu. Discard leaves nothing in the Downloads folder, Keep Download saves the file.
+  The verdict needs the real service; an insecure one is `download-held-insecure.scenario`'s.
 - **#231:** with Keep Cra in the menu bar on, the C shows in the menu bar in light and dark.
   ⌘Q takes the windows and the Dock icon away, and focus goes to the app behind. A full-screen
   window leaves its Space first. ⌥⌘N from another app opens a Little Window at once, with the
@@ -597,6 +625,13 @@ built release app with a test profile. Note anything that fails in the release's
 - **#203:** import a store extension from Arc, open a page, then reload the extension in
   `chrome://extensions`: it stays on and shows as from the Web Store. "Add to Chrome" puts
   nothing in `~/Downloads` and shows no save panel.
+- **Imported extension data:** import from Arc with Arc running, with an extension that is set up and signed in there (a
+  password manager, Tampermonkey). After the restart it has its settings and is signed in or asks only to unlock, and Arc's
+  own still works.
+- **External installs:** on a test copy whose data folder has `Chromium/External Extensions/<id>.json` with the
+  store's `external_update_url` for an imported store extension, open a page, then quit and reopen Cra twice. The
+  extension stays in the toolbar, the Extensions menu and Settings ▸ Extensions (`Secure Preferences` has it at
+  location 6 by then). The store's download needs the real Web Store, which no scenario has.
 - **#43:** Load unpacked in `chrome://extensions`. The extension shows in the open Extensions
   popover within about 1 s, and so does an on/off switch.
 - **#41:** on a test copy, `Extensions.triggerAction` on a turned-off extension answers "No
@@ -663,6 +698,17 @@ built release app with a test profile. Note anything that fails in the release's
 
 ### Profiles, privacy, media and the engine
 
+- **An automatic update while the Mac sleeps (PR #3107, #3214):** only the installed, signed Cra takes the automatic restart's
+  note, so no test copy can try this. On a Mac that can spare it, set the login keychain to lock when sleeping (Keychain
+  Access ▸ Edit ▸ Change Settings for Keychain "login"…), run the release before this one with automatic updates on, sign in
+  to two sites, let it download this release, and leave the Mac asleep overnight. In the morning, after unlocking, Cra is on
+  the new version, both sites are still signed in, and no "Cra couldn’t access your Keychain" came up. When it had to wait,
+  cra.log says "launch: waiting to open the profile after an automatic update" with the reason, then "launch: the automatic
+  update can now check Safe Storage". `SafeStorageTests`, `IdleTimersPrefsTests` and `test-update-newest.sh wake` pin the rest.
+- **Tidy Tab Titles' sparks** (behaviour: TabRowView.sparkles): pin a tab with a long title with Tidy Tab Titles on: small dots
+  twinkle along the row while the new title sweeps in, and all go when it's there (about half a second).
+- **Reveal Cra Data** (behaviour: revealData): Help ▸ Troubleshooting ▸ Reveal Cra Data opens the Finder with Cra's data
+  folder selected. A scenario can't run it on a Mac in use: the Finder would come to the front.
 - **#1793, the first release on Chrome's entitlements** (no hardened-runtime exception on the app, JIT on the Renderer
   and GPU helpers only, library validation off on the plain helper only; `scripts/check-hardened-runtime.sh` stops a
   signed build that claims more; on a Developer ID debug build a page's JavaScript ran, WebGL 2 drew and Google's
@@ -753,11 +799,15 @@ built release app with a test profile. Note anything that fails in the release's
     onto the tab list: the insertion line shows, and let go it opens as a tab there (the PDF in the PDF
     viewer), behind the page you're on, as in Arc. A .zip dragged the same way is refused. (`drop-file`
     drops them through `cra://debug`; a scenario can't drive a real drag.)
-- **#272:** download a large file. The bin over the Library button keeps a ring that fills as it
+- **#272:** download a large file in Chromium. The bin over the Library button keeps a ring that fills as it
   downloads; right-clicking its row in the tray and on Library ▸ Downloads offers Pause Download and
   Cancel Download, and a paused row reads "Paused". ⌘Q while it runs asks "Downloads in progress";
   Keep browsing keeps it going. Once it finishes, a check replaces the arrow, and its row's menu
   reads Open / Copy <kind>, Show in Finder, Hide from Cra and Move to Trash.
+- **#3137:** start a large download in Safari's Engine. Its menu in the tray and Library ▸ Downloads
+  offers Cancel Download without Pause Download. Cancel it. The row reads "Cancelled" and no partial
+  file remains in Downloads. Repeat after closing the source window, keeping another open.
+  A second download in Chromium can still pause and resume.
 - **Screenshots in the downloads list:** on a Mac whose screenshots go to the Desktop (the default)
   and where Cra hasn't been allowed the Desktop yet: launching asks nothing. Open the Library once:
   macOS asks for Desktop access; allow it. Press ⇧⌘4 and take a screenshot: within a few seconds it is

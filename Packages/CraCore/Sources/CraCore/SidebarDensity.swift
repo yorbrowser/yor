@@ -98,6 +98,12 @@ public struct TabSize: Equatable, Sendable {
     public func cardCorner(level: Int) -> CGFloat {
         min(SidebarFolderCards.cornerRadius(level: level, roundness: roundness), ((rowHeight + 2 * SidebarFolderCards.pad) / 2).rounded(.down))
     }
+    /// The box a closed group with a color, or one under the pointer, draws in its row's place: an open group's card's
+    /// corner, never past half of the box. It is a card one row tall without the card's pads, and with the card's own
+    /// corner it came out pointed (#3076).
+    public func boxCorner(level: Int, height: CGFloat) -> CGFloat {
+        min(cardCorner(level: level), (max(0, height) / 2).rounded(.down))
+    }
     /// `tileCorner` on a tile drawn at `size`: never past half its shorter side. A tile in a narrow sidebar is narrower than
     /// it is tall, and a corner held to its height alone came out pointed (#2923).
     public func tileCorner(on size: CGSize) -> CGFloat { min(tileCorner, (max(0, min(size.width, size.height)) / 2).rounded(.down)) }

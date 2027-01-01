@@ -27,6 +27,33 @@ struct LinkRoutingTests {
         #expect(LinkRoute(match: style, text: text).matches(url) == matches)
     }
 
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3282"))
+    func anAddressInTheQueryIsNotTheRoutesScheme() {
+        let text = "work.example/login?next=https://shop.example/cart"
+        let shop = "https://shop.example/cart"
+        let page = "https://www.work.example/login"
+        let host = LinkRoute(match: .host, text: text)
+        #expect(host.matches("https://work.example:8443/inbox"))
+        #expect(!host.matches(shop))
+        let equal = LinkRoute(match: .equals, text: text)
+        #expect(equal.matches(page))
+        #expect(!equal.matches(shop))
+        let contains = LinkRoute(match: .contains, text: text)
+        #expect(contains.matches("https://" + text))
+        #expect(!contains.matches(shop))
+        #expect(LinkRoute(match: .contains, text: "next=https://shop.example/cart").matches("https://" + text))
+        #expect(!LinkRoute(match: .host, text: "ftp://work.example/").matches(page))
+    }
+
+    /// What matched before #3282 still does: a wildcard for the scheme, as in an extension's patterns, or none of it.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3282"), arguments: ["*://github.com/crabrowser", "http*://github.com/crabrowser", "://github.com/crabrowser"])
+    func aRouteMayNameAnyScheme(text: String) {
+        for style in [LinkMatchStyle.contains, .equals] {
+            #expect(LinkRoute(match: style, text: text).matches("https://www.github.com/crabrowser"))
+            #expect(!LinkRoute(match: style, text: text).matches("https://github.com/other"))
+        }
+    }
+
     @Test func firstMatchWinsElseTheDefault() {
         let work = UUID()
         var settings = AppSettings()
@@ -331,5 +358,49 @@ struct LinkRoutingTests {
                                                      spaceAvailable: available, now: t0.addingTimeInterval(5 + Double(i))) == .none)
             }
         }
+    }
+
+    /// Another app's link to a locked space opens in a Little Window, whether a route or the space in use sends it there.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/2850"))
+    func anotherAppsLinkStaysOutsideTheLock() {
+        let home = UUID(), work = UUID(), gone = UUID()
+        func opens(_ d: LinkDestination, locked: Set<UUID>) -> LinkDestination {
+            d.outsideLock(inUse: home, exists: { $0 != gone }, isLocked: locked.contains)
+        }
+        #expect(opens(.mostRecentSpace, locked: [home]) == .littleWindowInUse)
+        #expect(opens(.space(work), locked: [work]) == .littleWindow(space: work), "Open in still names the route's space")
+        #expect(opens(.space(gone), locked: [home]) == .littleWindowInUse, "a route's space that is gone gives way to the one in use")
+        // Only the lock of the space it goes to counts.
+        #expect(opens(.space(work), locked: [home]) == .space(work))
+        #expect(opens(.mostRecentSpace, locked: [work]) == .mostRecentSpace)
+        for d in [LinkDestination.mostRecentSpace, .space(work), .space(gone), .littleWindowInUse, .littleWindow(space: work)] {
+            #expect(opens(d, locked: []) == d)
+        }
+        #expect(opens(.littleWindow(space: work), locked: [home, work]) == .littleWindow(space: work))
+    }
+
+    /// The same for one that gets to the locked space's route by a redirect. A tab opened in Cra asks to unlock the space first,
+    /// once, whether it is in front or behind.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/2850"))
+    func anotherAppsRedirectStaysOutsideTheLock() {
+        let home = UUID(), work = UUID()
+        let routes = [LinkRoute(match: .contains, text: "work.example", destination: .space(work))]
+        let now = Date(timeIntervalSince1970: 3_000)
+        func decide(_ state: inout LinkRedirectState, inFront: Bool = true, locked: Bool = true) -> LinkRedirectDecision {
+            LinkRedirectRouting.decision(for: "https://work.example/", currentSpaceID: home, isStandalone: false, isPinnedOrFavorite: false,
+                                         inSplit: false, isInFront: inFront, state: &state, routes: routes, spaceAvailable: { _ in true },
+                                         isLocked: { $0 == work && locked }, now: now)
+        }
+        var front = LinkRedirectState(fromOtherApp: true), behind = front, open = front, own = LinkRedirectState()
+        #expect(decide(&front) == .littleWindow(space: work, inFront: true))
+        #expect(!front.isTransient, "it goes once")
+        #expect(decide(&behind, inFront: false) == .littleWindow(space: work, inFront: false))
+        #expect(decide(&open, locked: false) == .moveTab(toSpace: work, follow: true))
+        var ownBehind = own, ownOpen = own
+        #expect(decide(&own) == .askToUnlock(space: work))
+        #expect(!own.isTransient, "it asks once")
+        #expect(decide(&own) == .none)
+        #expect(decide(&ownBehind, inFront: false) == .askToUnlock(space: work))
+        #expect(decide(&ownOpen, locked: false) == .moveTab(toSpace: work, follow: true))
     }
 }

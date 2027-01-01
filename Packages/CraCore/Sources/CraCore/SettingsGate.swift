@@ -6,6 +6,7 @@ import Foundation
 /// should see are off: Privacy's rows under "Send anonymous data to Cra", and Max's switches without Apple
 /// Intelligence. A Settings search that finds a hidden row lights the one it hangs on instead.
 public enum SettingsGate: CaseIterable, Sendable {
+    case todayOnlyCards
     case siteIconsOnFolders
     case sidebarGlassButtons
     case roundedCorners
@@ -30,6 +31,7 @@ public enum SettingsGate: CaseIterable, Sendable {
     /// The row's title, as its pane writes it (SettingsIndex has it).
     public var title: String {
         switch self {
+        case .todayOnlyCards: "Cards in Today only"
         case .siteIconsOnFolders: "Site icons on folders"
         case .sidebarGlassButtons: "Liquid Glass sidebar buttons"
         case .roundedCorners: "Rounded corners"
@@ -60,7 +62,7 @@ public enum SettingsGate: CaseIterable, Sendable {
     /// of its own (the address bar's tiles, the agents' switch).
     public var parent: String {
         switch self {
-        case .siteIconsOnFolders: "Open folders on cards"
+        case .todayOnlyCards, .siteIconsOnFolders: "Open folders on cards"
         case .sidebarGlassButtons: "Liquid Glass sidebar controls"
         case .roundedCorners: "Page edges"
         case .toolbarFullURL, .toolbarSuggestions, .toolbarAutoHide: "Address bar"
@@ -88,7 +90,7 @@ public enum SettingsGate: CaseIterable, Sendable {
     public func isOpen(_ state: State) -> Bool {
         let s = state.settings
         switch self {
-        case .siteIconsOnFolders: return s.folderCards
+        case .todayOnlyCards, .siteIconsOnFolders: return s.folderCards
         case .sidebarGlassButtons: return s.liquidGlassSidebarControls
         case .roundedCorners: return s.edgeToEdgeContent
         case .toolbarFullURL, .toolbarSuggestions, .toolbarAutoHide: return s.addressBarPlacement == .toolbar

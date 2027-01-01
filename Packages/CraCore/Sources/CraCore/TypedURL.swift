@@ -12,16 +12,27 @@ public enum TypedURL {
     private static let dottedHost = #"[\w\-]+(\.[\w\-]+)+\.?"#
 
     private static func isLocalhost(_ t: String) -> Bool {
-        t.range(of: #"^localhost\.?(:\d*)?([/?#].*)?$"#, options: .regularExpression) != nil
+        t.range(of: #"^localhost\.?(:\d*)?([/?#].*)?$"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     /// A dotted-quad IPv4 address (each octet 0...255), with optional port and path, query or fragment.
-    private static func isIPv4(_ t: String) -> Bool {
+    static func isIPv4(_ t: String) -> Bool {
         guard t.range(of: #"^(\d{1,3}\.){3}\d{1,3}(:\d+)?([/?#]\S*)?$"#, options: .regularExpression) != nil else {
             return false
         }
         let host = t.prefix { !"/:?#".contains($0) }
         return host.split(separator: ".").allSatisfy { UInt8($0) != nil }
+    }
+
+    /// Brackets distinguish a literal IPv6 host from its optional port (#3086).
+    private static func isIPv6(_ t: String) -> Bool {
+        guard t.first == "[", let end = t.firstIndex(of: "]") else { return false }
+        let host = t[t.index(after: t.startIndex)..<end]
+        guard IPAddressParse.ipv6(String(host)) != nil else { return false }
+        let suffix = t[t.index(after: end)...].prefix { !"/?#".contains($0) }
+        if suffix.isEmpty { return true }
+        let port = suffix.dropFirst()
+        return suffix.first == ":" && port.allSatisfy { $0.isASCII && $0.isNumber } && UInt16(port) != nil
     }
 
     /// The host of "go/docs" or "go/": one word with no dot, then a slash, as a company's link service or intranet has
@@ -30,6 +41,20 @@ public enum TypedURL {
         guard t.range(of: #"^[\w\-]+/\S*$"#, options: .regularExpression) != nil else { return nil }
         let host = t.prefix { $0 != "/" }
         return host.contains { $0.isLetter } ? host.lowercased() : nil
+    }
+
+    /// Kinds of link whose text can be all digits, so what follows the colon is no port: "tel:123" is a number to call.
+    private static let schemesWithDigits: Set<String> = ["tel", "sms", "callto", "facetime", "facetime-audio", "mailto", "about", "data",
+                                                         "file", "javascript", "blob", "view-source"]
+
+    /// "openwrt:8080" or "nas:5000/admin": a one-word host and a port, a device or a container on the local network, as
+    /// Chromium's omnibox reads it (url_fixer.cc HasPort, #3039). "12:30" has no letter, and "a:99999" no port there is.
+    /// Not localhost, which has its own rule.
+    static func isOneWordHostWithPort(_ t: String) -> Bool {
+        guard !isLocalhost(t), t.range(of: #"^[\w\-]+:\d{1,5}([/?#]\S*)?$"#, options: .regularExpression) != nil else { return false }
+        let host = t.prefix { $0 != ":" }
+        let port = t.dropFirst(host.count + 1).prefix { $0.isNumber }
+        return host.contains { $0.isLetter } && !schemesWithDigits.contains(host.lowercased()) && (1...65535).contains(Int(port) ?? 0)
     }
 
     /// A dotted name only the local network answers for ("nas.local", "router.lan:8080/admin"): no public certificate
@@ -41,6 +66,24 @@ public enum TypedURL {
         if host.hasSuffix(".") { host.removeLast() }
         return LinkSummaryPolicy.hasLocalNetworkSuffix(host)
     }
+
+    /// "https://example.com/find?q=hello world": a full address with a space in it. As in Chromium's omnibox
+    /// (autocomplete_input.cc), a space after the host is part of the address, and one in the host makes the text a
+    /// search ("https://example.com is down") (#3091). Only a file's address has no host.
+    private static func isFullAddressWithSpaces(_ t: String, filePaths: Bool) -> Bool {
+        guard t.contains(" "), let scheme = t.range(of: fullAddress, options: .regularExpression) else { return false }
+        let rest = t[scheme.upperBound...]
+        switch t[scheme].lowercased() {
+        case "file:/": return filePaths
+        case "file://": return filePaths && (rest.hasPrefix("/") || rest.range(of: "localhost/", options: [.anchored, .caseInsensitive]) != nil)
+        default: break
+        }
+        let host = rest.prefix { !"/?#".contains($0) }
+        return !host.isEmpty && !host.contains(" ")
+    }
+
+    /// Match the authority form first, so only a local path can use the shorter file:/ form (#3160).
+    private static let fullAddress = #"^(?:[a-zA-Z][a-zA-Z0-9+.\-]*://|(?i:file:/|view-source:https?://))"#
 
     /// The one-word hosts whose address was entered in the command bar in `profile`, from history's typed counts:
     /// `looksLikeURL`'s `typedHosts`. Clearing history forgets them.
@@ -59,12 +102,17 @@ public enum TypedURL {
     public static func looksLikeURL(_ s: String, filePaths: Bool = true, windows: Bool = HostPath.isWindows,
                                     typedHosts: @autoclosure () -> Set<String> = []) -> Bool {
         let t = s.trimmingCharacters(in: .whitespaces)
+        // A script is searched for, "javascript://…" too: it would run in the page in front, and another app's link can
+        // put it in the command bar.
+        if AppleScriptAddress.runsScript(t) { return false }
         if filePaths && isFilePath(t, windows: windows) { return true }
+        if isFullAddressWithSpaces(t, filePaths: filePaths) { return true }
         if t.isEmpty || t.contains(" ") { return false }
-        if t.range(of: #"^[a-zA-Z][a-zA-Z0-9+.\-]*://"#, options: .regularExpression) != nil { return true }
+        if t.range(of: fullAddress, options: .regularExpression) != nil { return true }
         if !isLocalhost(t), let host = oneWordHost(t) { return t.hasSuffix("/") || typedHosts().contains(host) }
-        if isLocalhost(t) || t.hasPrefix("about:") || t.hasPrefix("view-source:") || t.hasPrefix("data:") || t.hasPrefix("file:") { return true }
-        if isIPv4(t) { return true }
+        if isLocalhost(t) { return true }
+        if plainScheme(t) != nil { return true }
+        if isIPv4(t) || isIPv6(t) || isOneWordHostWithPort(t) { return true }
         // host.tld[.][:port][/path|?query|#frag]: Chromium opens a host with a known TLD whatever follows it
         // (autocomplete_input.cc), so "example.com?q=1", "example.com#top" and "example.com." are addresses.
         guard t.range(of: "^" + dottedHost + #"(:\d+)?([/?#]\S*)?$"#, options: .regularExpression) != nil else { return false }
@@ -83,19 +131,31 @@ public enum TypedURL {
             if windows, HostPath.startsAtDrive(path) { return HostPath.driveURL(path) }
             return URL(fileURLWithPath: path, isDirectory: path.hasSuffix("/")).absoluteString
         }
-        if t.range(of: #"^[a-zA-Z][a-zA-Z0-9+.\-]*://"#, options: .regularExpression) != nil { return t }
+        if t.range(of: fullAddress, options: .regularExpression) != nil { return lowercasedScheme(t).replacingOccurrences(of: " ", with: "%20") }
         // Before the bare-scheme check: "localhost:3000" is a host and port, not a "localhost:" URL.
         // A one-word host answers on the local network or to an extension, over HTTP (#2344), and so
         // does a name on it ("nas.local", #2958).
-        if isLocalhost(t) || oneWordHost(t) != nil || isIPv4(t) || isLocalName(t) {
+        if isLocalhost(t) || oneWordHost(t) != nil || isOneWordHostWithPort(t) || isIPv4(t) || isIPv6(t) || isLocalName(t) {
             return "http://" + t
         }
         // Before the bare-scheme check: a dotted host and port opens over HTTPS (#1191).
         if t.range(of: "^" + dottedHost + #":\d+([/?#].*)?$"#, options: .regularExpression) != nil {
             return "https://" + t
         }
-        if t.range(of: #"^[a-zA-Z][a-zA-Z0-9+.\-]*:"#, options: .regularExpression) != nil { return t }
+        if t.range(of: #"^[a-zA-Z][a-zA-Z0-9+.\-]*:"#, options: .regularExpression) != nil { return lowercasedScheme(t) }
         return "https://" + t
+    }
+
+    /// The schemes that make an address without a host, in any case (#3130): the range of the one `t` starts with.
+    private static func plainScheme(_ t: String) -> Range<String.Index>? {
+        t.range(of: #"^(about|view-source|data|file):"#, options: [.regularExpression, .caseInsensitive])
+    }
+
+    /// Cra compares these schemes in lower case ("about:blank" is an empty tab), so "ABOUT:blank" opens as that. What
+    /// follows the colon stays as typed (#3130).
+    private static func lowercasedScheme(_ t: String) -> String {
+        guard let scheme = plainScheme(t) else { return t }
+        return t[scheme].lowercased() + t[scheme.upperBound...]
     }
 
     /// The page a command bar "go to" row opens on Return. While the typed text is still what the
@@ -103,7 +163,7 @@ public enum TypedURL {
     /// after "example.com") opens only if it is an address itself; nil means search it (#512).
     public static func navigation(typed: String, rowURL: String?, rowIsForTyped: Bool, typedHosts: @autoclosure () -> Set<String> = []) -> String? {
         // A history row from Arc keeps its arc:// address: it opens the Chromium page too (#1768).
-        if rowIsForTyped { return rowURL.map { ChromePageAddress.typed($0) } ?? fromInput(typed) }
+        if rowIsForTyped { return rowURL.map { ChromePageAddress.typed($0) } ?? (AppleScriptAddress.runsScript(typed) ? nil : fromInput(typed)) }
         return looksLikeURL(typed, typedHosts: typedHosts()) ? fromInput(typed) : nil
     }
 

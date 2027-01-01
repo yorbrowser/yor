@@ -6,6 +6,17 @@ private func roundSidebarButton(_ layer: CALayer?) {
     layer?.cornerCurve = .continuous
 }
 
+/// The 6 pt corner on the highlight of a space's icon, the Library's button and Developer Mode's ⌄. Settings ▸ Design ▸
+/// Sidebar ▸ Tab size ▸ Corners scales it, as it does the + and the other buttons beside them (#3076).
+@MainActor
+enum SidebarButtonCorner {
+    private static let views = NSHashTable<NSView>.weakObjects()
+    /// `view` lays out again when Corners changes: it keeps its size, so nothing else asks it to.
+    static func follow(_ view: NSView) { views.add(view) }
+    static func densityChanged() { for v in views.allObjects { v.needsLayout = true } }
+    static func radius(in bounds: CGRect) -> CGFloat { CraMetrics.roundness.radius(arc: 6, side: min(bounds.width, bounds.height)) }
+}
+
 /// The whole left column in AppKit, laid out like Arc: traffic lights + sidebar toggle with the
 /// nav buttons at the right of the top row, the space pager (favorites, header, tab list), the
 /// update banner and the dock. The Library takes the column over while it is open.
@@ -18,6 +29,10 @@ final class SidebarView: NSView {
     private let tabs = FlippedView()
     private let topBar: SidebarTopBarView
     var titleAreaHeight: CGFloat { topBar.titleAreaHeight }
+    /// The header for the window's new state now, not at the next turn of the run loop (WindowFullscreenLayout.laysOutAtOnce).
+    func layOutHeaderAtOnce() { topBar.layOutAtOnce() }
+    /// Where the header's sidebar toggle starts, nil while it has none (cra.log as the window leaves full screen, #3111).
+    var sidebarToggleX: CGFloat? { topBar.sidebarToggleX }
 
     /// The URL field's sliders button (screen rect), nil while the toolbar has it.
     var siteControlsButtonFrameOnScreen: NSRect? { topBar.siteControlsButtonFrameOnScreen }
@@ -952,8 +967,7 @@ final class SidebarTopBarView: NSView {
 
     private func needsNarrowRow(_ width: CGFloat) -> Bool {
         if glassNavigation && (navRow || devNav) {
-            let menu = devNav ? SidebarHeaderLayout.Glass.menuWidth : 0
-            return width < SidebarHeaderLayout.Glass.narrowBelow + menu
+            return SidebarHeaderLayout.Glass.isNarrow(width: Double(width), fullscreen: fullscreen, developer: devNav)
         }
         return SidebarHeaderLayout.isNarrow(width: Double(width))
     }
@@ -1151,6 +1165,17 @@ final class SidebarTopBarView: NSView {
         observation.track({ apply() }) { [weak self] in self?.sync() }
     }
 
+    func layOutAtOnce() {
+        sync()
+        needsLayout = true
+        layoutSubtreeIfNeeded()
+        displayIfNeeded()
+        // On its way to the window server before AppKit goes on.
+        CATransaction.flush()
+    }
+
+    var sidebarToggleX: CGFloat? { sidebarToggleButton.flatMap { $0.superview === self && !$0.isHidden ? $0.frame.minX : nil } }
+
     private func button(_ key: String, symbol: String, help: String, size: CGFloat, height: CGFloat, iconSize: CGFloat,
                         weight: NSFont.Weight = .regular, active: Bool?, enabled: Bool = true, animated: Bool = false,
                         history: BackForwardMenu.Direction? = nil, action: @escaping () -> Void) -> SidebarGlyphButton {
@@ -1302,8 +1327,7 @@ final class SidebarTopBarView: NSView {
         if showsAddress, let peek {
             // The Peek's page, with the tab's accessories acting on it, as in Arc (PeekAddress, #1891): its pins (the tab's
             // profile's, which the Peek's page is in), Copy Link and the Site Control Center.
-            let host = IDNDisplay.host(URL(string: peek.url)?.host ?? "")
-            let text = host.isEmpty ? SuggestionEngine.humanURL(peek.url) : host.replacingOccurrences(of: "www.", with: "")
+            let text = WebHost.shown(for: peek.url) ?? SuggestionEngine.humanURL(peek.url)
             let ext = ExtensionStore.shared
             let profile = tab.map { store.profileDirectoryName(item: $0.id) }
                 ?? store.profileDirectoryName(space: store.focusedSpaceID(window: ui.windowID))
@@ -1322,9 +1346,8 @@ final class SidebarTopBarView: NSView {
         } else if showsAddress {
             let url = tab?.tab?.url ?? ""
             // The host as people read it: Cyrillic, not Punycode (IDNDisplay, #1148).
-            let host = IDNDisplay.host(URL(string: url)?.host ?? "")
             // With no tab the field reads its placeholder instead (SidebarAddressField).
-            let text = host.isEmpty ? SuggestionEngine.humanURL(url) : host.replacingOccurrences(of: "www.", with: "")
+            let text = WebHost.shown(for: url) ?? SuggestionEngine.humanURL(url)
             let ext = ExtensionStore.shared
             let profile = tab.map { store.profileDirectoryName(item: $0.id) }
                 ?? store.profileDirectoryName(space: store.focusedSpaceID(window: ui.windowID))
@@ -1369,11 +1392,11 @@ final class SidebarTopBarView: NSView {
 
     func sidebarToggleFrame(_ toggle: SidebarGlyphButton) -> NSRect {
         // With the traffic lights hidden in fullscreen, the toggle takes their place.
-        let afterLights: CGFloat = fullscreen ? 13 : CGFloat(SidebarHeaderLayout.toggleAfterLights)
+        let afterLights: CGFloat = CGFloat(fullscreen ? SidebarHeaderLayout.toggleInFullscreen : SidebarHeaderLayout.toggleAfterLights)
         let size = glassNavigation ? CGFloat(SidebarHeaderLayout.Glass.size) : toggle.size.width
         if glassNavigation {
             toggle.glyphDrop = 0
-            let x = fullscreen ? afterLights : CGFloat(SidebarHeaderLayout.Glass.toggleX)
+            let x = CGFloat(SidebarHeaderLayout.Glass.toggleX(fullscreen: fullscreen))
             return NSRect(x: x, y: rowCenter - size / 2, width: size, height: size)
         }
         // Leave 2 pt before the navigation buttons when they are also in the header.
@@ -1403,7 +1426,7 @@ final class SidebarTopBarView: NSView {
         let paired = hasHistory && !nav[1].isHidden
         if narrow || (glassNavigation && (navRow || devNav)) {
             let boxes = glassNavigation
-                ? SidebarHeaderLayout.Glass.navButtons(width: Double(w), canGoForward: paired, developer: chevron != nil)
+                ? SidebarHeaderLayout.Glass.navButtons(width: Double(w), canGoForward: paired, developer: chevron != nil, fullscreen: fullscreen)
                 : SidebarHeaderLayout.navButtons(width: Double(w))
             for (b, box) in zip(nav, boxes) {
                 let frame = NSRect(x: box.x, y: rowCenter - box.size / 2, width: box.size, height: box.size)
@@ -1483,6 +1506,7 @@ final class SidebarTopBarView: NSView {
                 context.timingFunction = CAMediaTimingFunction(controlPoints: 0.25, 0.7, 0.3, 1)
                 back.animator().frame = frame
                 glass.animator().frame = capsule
+                historyGlass.fill?.animator().frame = capsule
             }
         } else {
             back.frame = frame
@@ -1628,6 +1652,7 @@ private final class DevMenuChevron: NSView, PointerHovering, SidebarGlassButton 
         super.init(frame: .zero)
         wantsLayer = true
         roundSidebarButton(layer)
+        SidebarButtonCorner.follow(self)
         updateSymbol()
         image.imageScaling = .scaleNone
         image.autoresizingMask = [.width, .height]
@@ -1669,7 +1694,9 @@ private final class DevMenuChevron: NSView, PointerHovering, SidebarGlassButton 
             let shift = fill.placeOnGlass(in: bounds, part: .right)
             image.frame = bounds.offsetBy(dx: shift - 0.5, dy: isFlipped ? 0.5 : -0.5)
         } else {
-            fill.place(in: bounds, corner: layer?.cornerRadius ?? 6)
+            let corner = SidebarButtonCorner.radius(in: bounds)
+            layer?.cornerRadius = corner
+            fill.place(in: bounds, corner: corner)
             image.frame = bounds
         }
     }
@@ -1919,7 +1946,7 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
         let wasGlass = !glass.isHidden
         let slide = window == nil || isHiddenOrHasHiddenAncestor || field != nil ? nil
             : SidebarAddressField.slide(from: shownReads, to: reads,
-                                        reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+                                        reduceMotion: ReduceMotion.isOn)
         shownReads = reads
         label.stringValue = reads.text
         label.font = .systemFont(ofSize: 13, weight: reads.textIsMedium ? .medium : .regular)
@@ -2723,7 +2750,8 @@ final class SpaceDockView: NSView {
         let canBoost = ["http", "https"].contains(url?.scheme?.lowercased() ?? "") && url?.host != nil
         let canSplit = selected.map { store.paneTabIDs(for: $0).count < store.splitPaneLimit } ?? false
         // On Open folders on cards New Group, an empty group at the top of Today, with no folder glyph, as no group shows one.
-        let cards = store.settings.folderCards
+        // With Cards in Today only it is Arc's New Folder, in Pinned.
+        let cards = store.settings.cards(inToday: false)
         let entries: [(String, String, SidebarCreationSymbol, Bool)] = [
             ("newSpace", L10n.tr("New Space"), .space, true),
             ("newFolder", L10n.lookup(TabGroupEdits.commandName("newFolder", name: L10n.key("New Folder"), cards: cards)), cards ? .group : .folder, true),
@@ -2748,6 +2776,7 @@ final class SpaceDockView: NSView {
         var agentTabs: Set<UUID> = []
         var agentNames: [UUID: String] = [:]
         var spaceFaces = false
+        var normalizeIcons = false
         observation.track({
             // Settings ▸ AI ▸ Agents ▸ Mark in the sidebar ▸ Face on the space (Discussion #1123): a face on each space an agent
             // works in.
@@ -2766,6 +2795,7 @@ final class SpaceDockView: NSView {
             // keeps the + in a Blank Window).
             spaces = store.isStandalone(window: ui.windowID) || store.hidesSpaceIcons(f) ? [] : store.orderedSpaces
             pending = ui.spaceCreation
+            normalizeIcons = store.settings.normalizeSpaceIconSize
         }) { [weak self] in self?.sync() }
         library.colors = colors
         library.glassNavigation = glassNavigation
@@ -2794,7 +2824,8 @@ final class SpaceDockView: NSView {
                 return c
             }()
             // A dot until a theme is chosen, then the picked icon (SpaceCreationDraft.dockMark).
-            c.show(icon: pending.themeChosen ? pending.icon : .none, title: L10n.tr("Create Space"))
+            c.show(icon: pending.themeChosen ? pending.icon : .none, title: L10n.tr("Create Space"),
+                   normalizeSize: normalizeIcons)
         }
         for s in spaces {
             let c = cells[s.id] ?? {
@@ -2803,7 +2834,7 @@ final class SpaceDockView: NSView {
                 row.addSubview(c)
                 return c
             }()
-            c.show(icon: s.icon, title: s.title)
+            c.show(icon: s.icon, title: s.title, normalizeSize: normalizeIcons)
         }
         // The spaces an agent works in wear its face, its tip naming the agents and how many of the space's tabs.
         let withAgents = MCPAgentPresence.spacesWithAgents(agentTabs, spaceOf: { store.spaceID(ofItem: $0) })
@@ -2919,6 +2950,16 @@ final class SpaceDockView: NSView {
     /// That setting changed: every dock lays its cells out again.
     static func densityChanged() {
         for d in all.allObjects { d.needsLayout = true }
+    }
+
+    /// Scenarios (cra://debug?boxCorners=<label>, #3076): the highlights' corners over their shorter sides as drawn, of the
+    /// widest space's cell, the Library's button and the +, as "space=<r>/<side> library=<r>/<side> plus=<r>/<side>".
+    static func debugCorners(ui: SidebarUIState) -> String? {
+        guard let dock = all.allObjects.first(where: { $0.ui === ui && $0.window != nil }),
+              let cell = dock.cells.values.max(by: { $0.bounds.width < $1.bounds.width }) else { return nil }
+        let plus = dock.plus.debugHoverFill
+        return "space=\(cell.debugCorner) library=\(dock.library.debugCorner) "
+            + String(format: "plus=%.0f/%.0f", plus.radius, min(plus.frame.width, plus.frame.height))
     }
 
     /// Scenarios (cra://debug?spaceDock=<label>): what each cell of the window's dock draws, at what width.
@@ -3267,8 +3308,19 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
     /// it gets the same dimming and desaturation as an emoji while the cell isn't lit.
     private let picture = NSImageView()
     /// What `picture` shows, nil while it shows none. The two shades are drawn for one ink, so another ink draws them again.
-    private struct ShownPicture: Equatable { let data: Data; let style: SpaceIconTint.Style; var ink: NSColor?; var dark = false }
+    private struct ShownPicture: Equatable {
+        let data: Data
+        let style: SpaceIconTint.Style
+        var inkRGBA: UInt32 = 0
+        var dark = false
+        var normalized = false
+        var points: CGFloat = 0
+    }
     private var shownPicture: ShownPicture?
+    /// Settings ▸ Design ▸ Pages ▸ Normalize space icon sizes (SpaceIconSize).
+    private var normalizeSize = false
+    private var symbolNormalized = false
+    private var symbolPoints: CGFloat = 0
     /// Arc's dot, outside `emojiHolder` so its own ink sets how faint it is.
     private let dot = CALayer()
     private var icon = SpaceIcon.none
@@ -3314,6 +3366,7 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
         super.init(frame: .zero)
         wantsLayer = true
         roundSidebarButton(layer)
+        SidebarButtonCorner.follow(self)
         pressFill = SidebarPressFill(in: self)
         emojiHolder.wantsLayer = true
         emojiHolder.layerUsesCoreImageFilters = true
@@ -3331,7 +3384,8 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    func show(icon: SpaceIcon, title: String) {
+    func show(icon: SpaceIcon, title: String, normalizeSize: Bool = false) {
+        self.normalizeSize = normalizeSize
         self.icon = icon
         self.title = title
         setAccessibilityLabel(title)
@@ -3378,7 +3432,7 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
         emojiHolder.isHidden = { if case .dot = mark { return true } else { return false } }()
         dot.isHidden = !emojiHolder.isHidden
         symbol.contentTintColor = colors.textPrimary
-        // A picture of one colour takes the symbol's ink (SpaceIconTint).
+        // A picture drawn as a template takes the symbol's ink (SpaceIconTint).
         picture.contentTintColor = colors.textPrimary
         let fade: SidebarHoverFade? = animated && !squeezed && window != nil && swipeInk == nil && !ReduceMotion.isOn ? .space : nil
         refreshInk(fade: fade)
@@ -3463,6 +3517,7 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
 
     /// Scenarios (cra://debug?buttonPress=space, #1750): the fill's scale.
     var debugPressFill: String { "fill=\(pressFill.debugScale) nudge=+0.0" }
+    var debugCorner: String { pressFill.debugCorner }
 
     var debugInk: String {
         if emojiHolder.isHidden {
@@ -3480,20 +3535,31 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
     }
 
     private func showSymbol(_ name: String?) {
-        guard symbolName != name else { return }
+        let target: CGFloat = normalizeSize ? SpaceIconSize.dockTarget(cellWidth: bounds.width > 0 ? bounds.width : SpaceDock.cellWidth) : 0
+        guard symbolName != name || symbolNormalized != normalizeSize || symbolPoints != target else { return }
         symbolName = name
-        // Arc's planet, pizza, skull and shapes come from Ionicons (#944); an SF Symbol takes the view's configuration.
-        symbol.image = name.flatMap { IoniconSpaceGlyph.image(forSymbol: $0, pointSize: 11) ?? NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
+        symbolNormalized = normalizeSize
+        symbolPoints = target
+        if normalizeSize {
+            symbol.symbolConfiguration = nil
+            symbol.image = name.flatMap { SpaceIconImage.normalizedSymbol($0, points: target, weight: .medium) }
+        } else {
+            // Arc's planet, pizza, skull and shapes come from Ionicons (#944); an SF Symbol takes the view's configuration.
+            symbol.image = name.flatMap { IoniconSpaceGlyph.image(forSymbol: $0, pointSize: 11) ?? NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
+        }
         symbol.isHidden = name == nil
         // Down to fit a narrow sidebar's cell (#988); Arc's cells are wider than any icon, so it draws as is there.
         if symbol.superview == nil { symbol.imageScaling = .scaleProportionallyDown; emojiHolder.addSubview(symbol) }
     }
 
     private func showPicture(_ data: Data?) {
+        let target: CGFloat = normalizeSize ? SpaceIconSize.dockTarget(cellWidth: bounds.width > 0 ? bounds.width : SpaceDock.cellWidth) : 16
         let shown = data.map { data in
-            let style = SpaceIconTint.style(isOneColor: SpaceIconImage.isOneColour(data), open: selected)
-            return style == .twoShades ? ShownPicture(data: data, style: style, ink: colors.textPrimary, dark: colors.isDark)
-                : ShownPicture(data: data, style: style)
+            let style = SpaceIconTint.style(SpaceIconImage.colors(of: data), open: selected)
+            return style == .twoShades
+                ? ShownPicture(data: data, style: style, inkRGBA: SpaceIconImage.inkRGBA(colors.textPrimary),
+                               dark: colors.isDark, normalized: normalizeSize, points: target)
+                : ShownPicture(data: data, style: style, normalized: normalizeSize, points: target)
         }
         guard shownPicture != shown else { return }
         // The same picture as its space opens or closes fades, as the dock's ink does.
@@ -3506,8 +3572,8 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
         }
         shownPicture = shown
         picture.image = shown.flatMap {
-            guard let ink = $0.ink else { return SpaceIconImage.picture($0.data, points: 16) }
-            return SpaceIconImage.twoShades($0.data, points: 16, ink: ink, dark: $0.dark)
+            SpaceIconImage.picture($0.data, points: $0.points, open: selected, ink: colors.textPrimary,
+                                   dark: $0.dark, normalized: $0.normalized)
         }
         picture.isHidden = data == nil
         if picture.superview == nil { picture.imageScaling = .scaleProportionallyDown; emojiHolder.addSubview(picture) }
@@ -3527,20 +3593,32 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
             let inset = bounds.insetBy(dx: (bounds.width - side) / 2, dy: (bounds.height - side) / 2)
             pressFill.place(in: inset, corner: side / 2)
         } else {
-            pressFill.place(in: bounds, corner: 6)
+            pressFill.place(in: bounds, corner: SidebarButtonCorner.radius(in: bounds))
         }
         emojiHolder.frame = bounds
         // Arc's icon shows only in a cell of 22 pt or more (squeezed cells are dots), so it keeps its 13 pt there. A
         // narrow sidebar's dock (#988) keeps icons in narrower cells, drawn smaller, the emoji let out past the cell's
         // edges so the label doesn't clip its ink.
         let size = SpaceDock.iconSize(cellWidth: bounds.width)
-        if emoji.font?.pointSize != size { emoji.font = .systemFont(ofSize: size) }
+        let emojiSize: CGFloat = if normalizeSize, !emoji.stringValue.isEmpty, bounds.width > 0 {
+            SpaceIconImage.normalizedEmojiFontSize(for: emoji.stringValue, target: SpaceIconSize.dockTarget(cellWidth: bounds.width))
+        } else {
+            size
+        }
+        if emoji.font?.pointSize != emojiSize { emoji.font = .systemFont(ofSize: emojiSize) }
         let h = emoji.intrinsicContentSize.height
         let out: CGFloat = bounds.width < SpaceDock.openCellWidth ? 2 : 0
         emoji.frame = emoji.frameHoldingInk(NSRect(x: -out, y: (bounds.height - h) / 2, width: bounds.width + 2 * out, height: h))
         symbol.frame = bounds
         picture.frame = bounds
-        symbol.symbolConfiguration = .init(pointSize: size - 2, weight: .medium)
+        if normalizeSize, bounds.width > 0 {
+            symbol.symbolConfiguration = nil
+            let target = SpaceIconSize.dockTarget(cellWidth: bounds.width)
+            if symbolName != nil, symbolPoints != target { showSymbol(symbolName) }
+            if let shown = shownPicture, shown.points != target { showPicture(shown.data) }
+        } else if !normalizeSize {
+            symbol.symbolConfiguration = .init(pointSize: size - 2, weight: .medium)
+        }
         if case .dot(let d) = mark {
             dot.bounds = CGRect(x: 0, y: 0, width: d, height: d)
             dot.cornerRadius = d / 2
@@ -3659,6 +3737,7 @@ final class LibraryButtonView: NSView, SidebarGlassButton {
         binTip = ArcTooltipAnchorView(frame: .zero)
         super.init(frame: .zero)
         wantsLayer = true
+        SidebarButtonCorner.follow(self)
         // The hover fill under the glyph, on its own layer so a press shrinks it (#1750). Rounding the button itself
         // would clip the overhanging thumbnail.
         pressFill = SidebarPressFill(in: self)
@@ -3843,7 +3922,7 @@ final class LibraryButtonView: NSView, SidebarGlassButton {
         super.layout()
         glyph.frame = bounds
         if glassNavigation { pressFill.placeOnGlass(in: bounds) }
-        else { pressFill.place(in: bounds, corner: 6) }
+        else { pressFill.place(in: bounds, corner: SidebarButtonCorner.radius(in: bounds)) }
         tip.frame = bounds
         let c = NSPoint(x: bounds.midX + Self.binOffset.width, y: bounds.midY + Self.binOffset.height)
         bin.frame = NSRect(x: c.x - 16, y: c.y - 16, width: 32, height: 32)
@@ -3955,6 +4034,7 @@ final class LibraryButtonView: NSView, SidebarGlassButton {
     }
     /// Scenarios (cra://debug?buttonPress=library, #1750): the fill's scale.
     var debugPressReadout: String { "fill=\(pressFill.debugScale) nudge=+0.0" }
+    var debugCorner: String { pressFill.debugCorner }
     /// Scenarios (cra://debug?buttonPress=library, #1750): the glyph's ink opacity.
     var debugGlyphInk: String { String(format: "%.2f", glyph.inkOpacity) }
     /// Anywhere on it, the bin too: the Library, on Downloads while the bin is up. Cra's bin opened a Finder

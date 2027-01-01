@@ -2,7 +2,6 @@
 # scripts/l10n.py check fails on any other text in its PLAIN_SOURCES (the iPhone app, the Mac's Performance page) that
 # skips L10n, on text the rest of the Mac app puts on screen that does (SHOWN), and on a line here nothing needs.
 # "NOT COVERED" is text a person does read, in a place that can't load Cra's tables yet.
-Packages/CraCore/Sources/CraCore/AppMenu.swift	Services	AppKit's Services submenu name (#2205)
 Packages/CraCore/Sources/CraCore/Mobile/MobileBrowseForMe.swift	%@ for beginners	a made-up answer for tests
 Packages/CraCore/Sources/CraCore/Mobile/MobileBrowseForMe.swift	About %@	a made-up answer for tests
 Packages/CraCore/Sources/CraCore/Mobile/MobileBrowseForMe.swift	Answer in %@.\n\n%@\n\nWEB PAGES:\n	what the model is told
@@ -126,6 +125,7 @@ iOS/Cra/Tabs/TabStackFlight.swift	page into the button	only a UI test reads it (
 iOS/Cra/Tabs/TabSwitcherView.swift	favicon alone	only a UI test reads it (a trace or readout behind a -Cra launch option)
 iOS/Cra/Tabs/TabSwitcherView.swift	kept, let go at %%.0f pt/s, %%.0f pt up, %%@	only a UI test reads it: it is on a view that holds the cards, not one VoiceOver stops on
 iOS/Cra/Tabs/TabSwitcherView.swift	let go at %%.0f pt/s, %%.2f to %%d	only a UI test reads it: it is on a view that holds the cards, not one VoiceOver stops on
+iOS/Cra/Tabs/TabSwitcherView.swift	no picture	only a UI test reads it (a trace or readout behind a -Cra launch option)
 iOS/Cra/Tabs/TabSwitcherView.swift	thrown at %%.0f pt/s, swiped at %%.0f, %%@	only a UI test reads it: it is on a view that holds the cards, not one VoiceOver stops on
 iOS/Cra/Tabs/TabSwitcherView.swift	title to %@	only a UI test reads it (a trace or readout behind a -Cra launch option)
 iOS/Cra/Theme/FidgetLogoView.swift	Cra	a product name
@@ -142,3 +142,4 @@ Sources/Cra/Services/Import/PhiImporter.swift	Folder	the name a folder or Space 
 Sources/Cra/UI/Settings/MaxPane.swift	Navan Itinerary.pdf	a made-up file in a picture
 Sources/Cra/UI/Windows/ChromiumDialogs.swift	Bubble	a readout's made-up window
 Sources/Cra/UI/Windows/DevToolsWindowChrome.swift	DevTools - 	Chromium's own name for the window
+iOS/Cra/Browser/BrowserPageMemory.swift	_isPlayingAudio	A WebKit property's name

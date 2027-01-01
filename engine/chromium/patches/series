@@ -140,3 +140,7 @@ cra-no-persistent-histograms.patch
 cra-native-scripts.patch
 cra-tab-indexes-extensions.patch
 cra-side-panel-entry-missing.patch
+cra-occluded-page-picture.patch
+cra-occluded-picture-cap.patch
+cra-zero-refresh-interval.patch
+cra-dark-drawings.patch

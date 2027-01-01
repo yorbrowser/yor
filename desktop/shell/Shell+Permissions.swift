@@ -7,6 +7,8 @@ struct PermissionState: Encodable, Equatable {
     var question: String
     var message: String
     var symbol: String
+    /// Seconds before Allow takes a press (PromptAcceptDelay).
+    var waits = PromptAcceptDelay.standard
 }
 
 extension Shell {

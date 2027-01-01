@@ -68,4 +68,29 @@ struct SidebarRowPressTests {
         #expect(click() == .select)
         #expect(click(count: 2) == .rename)
     }
+
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3139")) func effectiveClickCountRejectsOrphanedDoubleClicks() {
+        #expect(SidebarRowPress.effectiveClickCount(0, priorClickAt: nil, now: 10, doubleClickInterval: 0.5) == 0)
+        #expect(SidebarRowPress.effectiveClickCount(1, priorClickAt: nil, now: 10, doubleClickInterval: 0.5) == 1)
+        #expect(SidebarRowPress.effectiveClickCount(2, priorClickAt: nil, now: 10, doubleClickInterval: 0.5) == 1,
+                "a double-click with no prior accepted click on this row is a single click")
+        #expect(SidebarRowPress.effectiveClickCount(3, priorClickAt: nil, now: 10, doubleClickInterval: 0.5) == 1)
+        #expect(SidebarRowPress.effectiveClickCount(2, priorClickAt: 10, now: 10.51, doubleClickInterval: 0.5) == 1,
+                "expired prior click cannot turn a new click into a double-click")
+        #expect(SidebarRowPress.effectiveClickCount(2, priorClickAt: 10, now: 9.9, doubleClickInterval: 0.5) == 1,
+                "clock skew before prior click downgrades to single click")
+        #expect(SidebarRowPress.effectiveClickCount(2, priorClickAt: 10, now: 10.2, doubleClickInterval: 0.5) == 2)
+        #expect(SidebarRowPress.effectiveClickCount(2, priorClickAt: 10, now: 10.5, doubleClickInterval: 0.5) == 2)
+        #expect(SidebarRowPress.effectiveClickCount(3, priorClickAt: 10.2, now: 10.4, doubleClickInterval: 0.5) == 2,
+                "second click after a downgraded orphaned click counts as a double-click")
+        #expect(SidebarRowPress.effectiveClickCount(2, priorClickAt: 10, now: 10, doubleClickInterval: 0) == 2)
+        #expect(SidebarRowPress.effectiveClickCount(2, priorClickAt: 10, now: 10, doubleClickInterval: -0.1) == 1)
+
+        // End-to-end decision check: orphaned click 2 selects tabs and toggles folders instead of renaming.
+        let orphan = SidebarRowPress.effectiveClickCount(2, priorClickAt: nil, now: 10.2, doubleClickInterval: 0.5)
+        #expect(SidebarRowPress.tabClick(command: false, shift: false, option: false,
+                                         clickCount: orphan, isOpen: false, canSplit: false) == .select)
+        #expect(ToggleRowClick.action(clickCount: orphan, onName: true, firstClickToggled: false,
+                                      sincePreviousClick: nil, renameWindow: 0.25) == .toggle)
+    }
 }

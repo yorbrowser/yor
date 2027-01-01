@@ -55,6 +55,10 @@ struct DesignSidebarPage: View {
         let gate = SettingsGate.State(settings: store.settings)
         let glassEnabled = store.settings.liquidGlassSidebarControls && SidebarControlGlass.isSupported
         SettingsCardPane {
+            // Its glass settings do nothing meanwhile, which looked broken (#3105).
+            if let note = ReduceTransparency.shared.reason?.note {
+                SettingsFootnote(note).maxReasonProbe(note).padding(.bottom, 10)
+            }
             SettingsFeatureCard {
                 // Arc's single-space mode ("Hide Space Header" on the space's menu) and SherpaScott's "never" (Discord,
                 // 30 Nov 2026), one menu since 10 Dec 2026 (SpaceHeaderChoice).
@@ -239,6 +243,13 @@ struct DesignSidebarPage: View {
                 SettingsSwitchRow("Open folders on cards",
                                   detail: "An open folder sits on a colored card, as in Dia.",
                                   isOn: $store.settings.folderCards) { SettingsArt.folderCards }
+                // Discussion #2536: pinned folders look and work as with cards off (AppSettings.cards(inToday:)).
+                if SettingsGate.todayOnlyCards.isOpen(gate) {
+                    SettingsCardDivider()
+                    SettingsSwitchRow("Cards in Today only",
+                                      detail: "Pinned folders keep their plain look.",
+                                      isOn: $store.settings.folderCardsTodayOnly) { SettingsArt.todayOnlyCards }
+                }
                 // Discord (Ady, 9 Dec 2026), on cards only: Dia's site icon on a folder, or Arc's folder (GroupIcon).
                 if SettingsGate.siteIconsOnFolders.isOpen(gate) {
                     SettingsCardDivider()
@@ -325,6 +336,13 @@ struct DesignPagesPage: View {
                                        picture: { SettingsArt.sitesKeptLight },
                                        trailing: { Button(L10n.tr("Sites…")) { showsKeptLightSites = true } })
                 }
+                SettingsCardDivider()
+                // Not in Arc: optically matches emojis, SF symbols and custom space pictures across the dock, header,
+                // space editor and creation previews (SpaceIconSize). Off by default. Lives on Design ▸ Pages to keep
+                // Design ▸ Sidebar within SettingsGateTests.noPageIsAWall.
+                SettingsSwitchRow("Normalize space icon sizes",
+                                  detail: "Emojis, symbols and pictures look equally large.",
+                                  isOn: $store.settings.normalizeSpaceIconSize) { SettingsArt.normalizeSpaceIconSize }
             }
             .sheet(isPresented: $showsKeptLightSites) {
                 KeepActiveSitesView(list: \.lightWebsiteList, copy: .keptLight).environment(store)
@@ -387,9 +405,8 @@ struct DesignCommandBarPage: View {
                                  trailing: {
                                      Picker(L10n.tr("Recent tabs"), selection: $store.settings.commandBarRecentRows) {
                                          ForEach(CommandBarRowWindow.recentRowChoices, id: \.self) { Text("\($0)").tag($0) }
-                                         // Discussions #1563, not in Arc: an empty ⌘T is the field alone.
                                          Divider()
-                                         Text(L10n.tr("None")).tag(0)
+                                         Text(CommandBarRowWindow.noRecentRowsTitle).tag(0)
                                      }
                                      .labelsHidden().fixedSize()
                                  })

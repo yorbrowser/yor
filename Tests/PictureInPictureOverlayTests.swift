@@ -37,6 +37,7 @@ enum PictureInPictureOverlayTests {
         playbackKeysGoToTheVideo()
         hardwareArrowsSeek()
         backToTabGivesTheKeysBackFirst()
+        theAppInUseIsAskedBackBeforeTheWindowGoes()
         aSwipeLetGoStaysAndAFlickGoesToACorner()
         aPointerMoveEndsASwipeWhoseLiftWasLost()
         draggedPastTheEdgeItTucksAwayAndAPressBringsItBack()
@@ -151,7 +152,7 @@ enum PictureInPictureOverlayTests {
         let controls = overlay.controls
         controls.debugShow()
         let tips = controls.subviews.flatMap(\.subviews).compactMap { $0 as? ArcTooltipAnchorView }
-        expect(tips.count == 6 && tips.allSatisfy { $0.allowsPresentation() },
+        expect(tips.count == 7 && tips.allSatisfy { $0.allowsPresentation() },
                "normal PiP hover can show tooltips")
         let tip = NSPanel(contentRect: target.frame.insetBy(dx: 20, dy: 20),
                           styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -406,6 +407,39 @@ enum PictureInPictureOverlayTests {
         close(secondTarget, secondOverlay)
         chrome.actions = nil
         close(target, overlay)
+    }
+
+    // promise: #3031
+    /// A click on the video brought Cra forward, and the window goes: the app the user was in is asked back while the
+    /// window is still there. Once it is out of sight AppKit has given the keyboard to the browser window, over that app.
+    @MainActor
+    private static func theAppInUseIsAskedBackBeforeTheWindowGoes() {
+        let chrome = PictureInPictureChrome.shared
+        var asked: [String] = []
+        let window = chromiumWindow()
+        chrome.appInUse = { 42 }
+        chrome.bringBack = { [weak window] app, frame in
+            asked.append("\(app) \(window?.isVisible == true ? "there" : "gone") \(frame == window?.frame ? "its frame" : "another frame")")
+        }
+        chrome.videoEntered()
+        guard let overlay = window.childWindows?.first(where: { $0 is PictureInPictureOverlay }) as? PictureInPictureOverlay else {
+            return expect(false, "the overlay is on Chromium's window")
+        }
+        for name in ["minimize", "close"] {
+            let at = overlay.controls.debugMiddle(name)
+            expect(at.map { overlay.contentLayoutRect.contains($0) } == true, "\(name) is in the window, for a scenario's click: \(String(describing: at))")
+        }
+        chrome.pressed(on: overlay, craActive: false)
+        spin(until: 0.6) { false }   // the activation has landed
+        expect(asked.isEmpty, "nothing is asked back while the window is there: \(asked)")
+        window.orderOut(nil)
+        expect(asked == ["42 there its frame"], "asked once, before the window went: \(asked)")
+        chrome.videoLeft()
+        window.close()
+        expect(asked.count == 1, "and not again as it closes: \(asked)")
+        chrome.backToTab()
+        chrome.appInUse = nil
+        chrome.bringBack = nil
     }
 
     // promise: #2585

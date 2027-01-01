@@ -477,11 +477,23 @@
     const fetchBlocks = [];  // {match(props), body}
     const xhrBlocks = [];
 
+    // What the browser itself reads from a Request or a URL. A page can put another address on the object: YouTube does,
+    // on a Request for an answer of its own, to see whether a rule for its player changes it (#2667).
+    const nativeGet = (type, name) => {
+        const desc = type && type.prototype && getOwnDescriptor(type.prototype, name);
+        const get = desc && desc.get;
+        return object => { try { return get ? S(apply(get, object, [])) : ''; } catch (_) { return ''; } };
+    };
+    const requestURL = nativeGet(win.Request, 'url'), requestMethod = nativeGet(win.Request, 'method'), urlHref = nativeGet(win.URL, 'href');
+
     function fetchProps(args) {
         const [input, init] = args;
         const props = { url: '', method: 'GET' };
-        if (typeof input === 'string' || (input && typeof input.href === 'string')) props.url = S(input.href || input);
-        else if (input && typeof input.url === 'string') { props.url = input.url; props.method = input.method || 'GET'; }
+        if (typeof input === 'string') props.url = input;
+        else if (input && typeof input === 'object') {
+            props.url = requestURL(input) || urlHref(input);
+            props.method = requestMethod(input) || 'GET';
+        }
         if (init && init.method) props.method = S(init.method).toUpperCase();
         props.written = props.url;
         try { props.url = new win.URL(props.url, loc.href).href; } catch (_) {}

@@ -24,8 +24,8 @@ describe("the command bar's look [CommandBarView]", () => {
     expect(leading(bar({ rows, leadURL: "https://here.test/" }))).toEqual({ url: "https://here.test/" });
   });
   it("draws each command's own symbol, none a stand-in", () => {
-    const path = [`../../Sources/Cra/App/KeyBindings.swift`, `/Sources/Cra/App/KeyBindings.swift`].find(existsSync)!;
-    const used = [...new Set([...readFileSync(path, "utf8").matchAll(/symbol: "([^"]+)"/g)].map((m) => m[1]!))];
+    const path = [`../../Packages/CraCore/Sources/CraCore/ActionSymbols.swift`, `/Packages/CraCore/Sources/CraCore/ActionSymbols.swift`].find(existsSync)!;
+    const used = [...new Set([...readFileSync(path, "utf8").matchAll(/^ +[\w."]+: "([^"]+)",/gm)].map((m) => m[1]!))];
     expect(used.length).toBeGreaterThan(15);
     expect(used.filter((s) => !symbols[s] && !base.symbols[s] && !more.symbols[s] && (!more.near[s] || more.near[s]!.startsWith("shapes")))).toEqual([]);
   });

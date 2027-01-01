@@ -219,6 +219,7 @@ final class Shared {
         sync = SettingsSyncService(store: store, clock: LiveScheduler.shared)
         suggestions = SuggestionEngine(store: store, bindings: bindings)
         suggestions.extensionCommands = { [weak self] in self?.current?.extensions.commands ?? [] }
+        suggestions.commandNeedMet = { [weak self] in self?.current?.meets($0) ?? true }
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         encoder.dateEncodingStrategy = .iso8601
         // A damaged sidebar comes back as it was before, and the Mac's question comes over the first window (settleRecovery).

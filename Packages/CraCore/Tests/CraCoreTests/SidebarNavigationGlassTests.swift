@@ -84,4 +84,41 @@ struct SidebarNavigationGlassTests {
         #expect(boxes[1].x + glass.size + glass.gap == boxes[2].x)
         #expect(boxes[2].x + boxes[2].size + glass.menuWidth == width - glass.inset)
     }
+
+    @Test("Full screen has no traffic lights to avoid, so the toggle and Reload stay in a sidebar that is narrow in a window",
+          .bug("https://github.com/crabrowser/cra/issues/3056"), arguments: [177.0, 212, 228, 244])
+    func fullScreenKeepsTheToggleAndReload(_ width: Double) {
+        let glass = SidebarHeaderLayout.Glass.self
+        #expect(glass.isNarrow(width: width, fullscreen: false))
+        #expect(!glass.isNarrow(width: width, fullscreen: true))
+        let boxes = glass.navButtons(width: width, canGoForward: true, fullscreen: true)
+        #expect(boxes.map { $0.size } == [36, 36, 36])
+        #expect(boxes[0].x >= glass.toggleX(fullscreen: true) + glass.size + glass.gap)
+        #expect(boxes[2].x + boxes[2].size == width - glass.inset)
+    }
+
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3056"))
+    func theDeveloperMenuStillNeedsItsRoomInFullScreen() {
+        let glass = SidebarHeaderLayout.Glass.self
+        #expect(glass.isNarrow(width: 176, fullscreen: true))
+        #expect(glass.isNarrow(width: 194, fullscreen: true, developer: true))
+        #expect(!glass.isNarrow(width: 195, fullscreen: true, developer: true))
+        #expect(!glass.isNarrow(width: 245, fullscreen: false))
+        #expect(glass.isNarrow(width: 262, fullscreen: false, developer: true))
+        #expect(!glass.isNarrow(width: 263, fullscreen: false, developer: true))
+        #expect(glass.toggleX(fullscreen: false) == glass.toggleX)
+    }
+
+    @Test("On a dark theme a Tinted button wears the address field's fill, on a light one macOS' glass; Clear has neither",
+          .bug("https://github.com/crabrowser/cra/issues/3056"))
+    func darkThemesFillTheButtonsLikeTheField() throws {
+        var settings = GlassControlsChoice.tinted.applied(to: AppSettings())
+        settings.liquidGlassSidebarButtons = true
+        let tinted = try #require(SidebarHeaderLayout.Glass(settings: settings, supported: true, reduceTransparency: false))
+        #expect(tinted.usesFieldFill(dark: true) && !tinted.usesMacOSGlass(dark: true))
+        #expect(!tinted.usesFieldFill(dark: false) && tinted.usesMacOSGlass(dark: false))
+        settings = GlassControlsChoice.clear.applied(to: settings)
+        let clear = try #require(SidebarHeaderLayout.Glass(settings: settings, supported: true, reduceTransparency: false))
+        #expect(!clear.usesFieldFill(dark: true) && !clear.usesMacOSGlass(dark: false))
+    }
 }

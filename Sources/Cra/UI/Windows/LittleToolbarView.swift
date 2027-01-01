@@ -18,7 +18,7 @@ final class LittleToolbarView: NSView {
     private let actions: LittleWindowActions
     private let store: SidebarStore
     private let gradient = CAGradientLayer()
-    private let pill = NSView()
+    private let pill = LittleControlView()
     /// The magnifier, or the open padlock for a page that isn't served over https (#330).
     private let search = NSImageView()
     private var isInsecure = false
@@ -70,6 +70,24 @@ final class LittleToolbarView: NSView {
         mouseUp(with: up)
         return true
     }
+    /// For `cra://debug?littleZoomTargets`: the views over a control that macOS 27 would zoom the window for, none when each
+    /// keeps its double clicks (`LittleControlView`). Every spot of the strip, 2 pt apart, goes through the window's hit test.
+    var debugZoomTargets: String {
+        layoutSubtreeIfNeeded()
+        guard let frameView = window?.contentView?.superview else { return "no window" }
+        var found: [String] = [], controls = 0
+        for y in stride(from: bounds.minY + 1, to: bounds.maxY, by: 2) {
+            for x in stride(from: bounds.minX + 1, to: bounds.maxX, by: 2) where isOverControl?(NSPoint(x: x, y: y)) == true {
+                controls += 1
+                let at = frameView.convert(convert(NSPoint(x: x, y: y), to: nil), from: nil)
+                // The window's resize edge lies over the strip's own.
+                guard let hit = frameView.hitTest(at), hit.isDescendant(of: self), titlebarExclusion(of: hit)?.contains(hit.convert(at, from: frameView)) != true else { continue }
+                let name = String(describing: type(of: hit))
+                if !found.contains(name) { found.append(name) }
+            }
+        }
+        return controls == 0 ? "no controls" : found.isEmpty ? "none" : found.joined(separator: ",")
+    }
     /// For `cra://debug?littleGlyphs`: the weights the puzzle piece and Copy Link are drawn in (PR #1905).
     var debugGlyphs: String { "puzzle=\(puzzle.weight.rawValue) link=\(link.weight.rawValue)" }
     /// The colours the strip is drawn in, from the page's colour and the Mac's appearance.
@@ -83,7 +101,9 @@ final class LittleToolbarView: NSView {
     /// Back, left of the pill while the page has one behind (`LittleNavButtons`): an 11 pt chevron, 6 × 9.75 pt of ink
     /// as Arc's 6 × 9.5.
     private let back = LittleIconView(symbol: "chevron.left", size: 11, weight: ToolbarComposition.littleWindowGlyphWeight)
-    private let openButton = NSView()
+    /// Takes Back's clicks: the arrow itself lets them through.
+    private let backArea = LittleControlView()
+    private let openButton = LittleControlView()
     private let openPart = NSView()
     private let openLabel = NSTextField.sidebarLabel(size: 13, weight: .medium)
     private let badge = NSView()
@@ -107,6 +127,7 @@ final class LittleToolbarView: NSView {
         pill.layer?.cornerRadius = 8
         pill.layer?.cornerCurve = .continuous
         addSubview(pill)
+        addSubview(backArea)
         addSubview(back)
         search.wantsLayer = true
         search.layer?.cornerRadius = 5
@@ -177,6 +198,7 @@ final class LittleToolbarView: NSView {
         let showsBack = LittleNavButtons.showsBack(canGoBack: pageBehind)
         if back.isHidden == showsBack {
             back.isHidden = !showsBack
+            backArea.isHidden = back.isHidden
             needsLayout = true
         }
         back.hovered = hover == .back && showsBack
@@ -259,6 +281,7 @@ final class LittleToolbarView: NSView {
         chevron.frame = chevronPart.bounds
         let navSize = LittleNavButtons.size
         back.frame = NSRect(x: LittleNavButtons.backLeft, y: y + (ch - navSize) / 2, width: navSize, height: navSize)
+        backArea.frame = back.frame
         // The pill fills the rest: from x 83, or after Back while it shows (Arc moves it the same way).
         let pillLeft = LittleNavButtons.pillLeft(showsBack: !back.isHidden)
         let pillW = max(0, openButton.frame.minX - LittleMetrics.pillGap - pillLeft)
@@ -419,6 +442,17 @@ final class LittleProfileChip: NSView {
     }
 }
 
+/// A control of the strip: the address's pill, Back and "Open in". The strip lies in the hidden title bar's band, where macOS 27
+/// zooms the window for a double click on a plain view or a label, so a double click on the address zoomed it. The control
+/// takes the clicks for everything in it and keeps them by answering this, as the browser window's buttons do (#1671).
+private final class LittleControlView: NSView {
+    @objc(_opaqueRectForWindowMoveWhenInTitlebar)
+    func titlebarDragExclusion() -> NSRect { bounds }
+    override var mouseDownCanMoveWindow: Bool { false }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
+}
+
 /// Icon in the pill: 26pt hover square, brighter glyph.
 private final class LittleIconView: NSView {
     private let glyph = NSImageView()
@@ -563,11 +597,12 @@ final class LittleSpacesPopup: NSView, NSTextFieldDelegate {
             emoji.alignment = .center
             emoji.frame = NSRect(x: -SidebarText.inset, y: (ts - 15) / 2 + 1, width: ts + 2 * SidebarText.inset, height: 15)
             tile.addSubview(emoji)
-            if let image = SpaceIconImage.glyph(for: s, points: 11) {
+            let icon = LittleMoveMenu.iconColor(onTile: fill)
+            let darkTile = (0.299 * icon.r + 0.587 * icon.g + 0.114 * icon.b) > 0.5
+            if let image = SpaceIconImage.glyph(for: s, points: 11, ink: NSColor(icon), dark: darkTile) {
                 let glyph = NSImageView(frame: NSRect(x: 0, y: 0, width: ts, height: ts))
                 glyph.image = image
                 glyph.imageScaling = .scaleNone
-                let icon = LittleMoveMenu.iconColor(onTile: fill)
                 glyph.contentTintColor = NSColor(icon)
                 iconColors.append(String(format: "%@:%@/#%02X%02X%02X", s.title, fill, Int((icon.r * 255).rounded()),
                                          Int((icon.g * 255).rounded()), Int((icon.b * 255).rounded())))

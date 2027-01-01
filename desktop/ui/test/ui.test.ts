@@ -2762,7 +2762,7 @@ describe("Windows' own buttons, and one address", () => {
     const button = document.querySelector<HTMLElement>("[data-bar-sites]")!;
     button.getBoundingClientRect = () => new DOMRect(900, 13, 32, 26);
     window.innerWidth = 1280; window.dispatchEvent(new Event("resize"));
-    alter({ permission: { n: 1, question: "q?", message: "m", symbol: "camera" } });
+    alter({ permission: { n: 1, question: "q?", message: "m", symbol: "camera", waits: 0.5 } });
     expect(sent).toContainEqual({ do: "sites", at: [[900, 13, 32, 26]] });
     const popover = document.querySelector<HTMLElement>("[role=dialog]")!;
     expect([popover.className.includes("popover"), popover.style.left, popover.style.top]).toEqual([true, "798px", "48px"]);

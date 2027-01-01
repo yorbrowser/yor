@@ -4,7 +4,7 @@ import QuartzCore
 /// The home page's motion: springs on Core Animation (CraCore HomeMotion), none under Reduce Motion.
 @MainActor
 enum HomeAnim {
-    static var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    static var reduceMotion: Bool { ReduceMotion.isOn }
 
     /// `keyPath` of `layer` becomes `to`, on `spring` from what shows now (or from `from`), `delay` seconds after `at`
     /// (CACurrentMediaTime's clock) or after now.
@@ -758,7 +758,7 @@ final class HomeRowView: NSView, HomeRow {
         } else if s.url != nil, s.symbol == nil, case .history = s.kind {
             icon.image = nil
             letter.isHidden = false
-            letter.stringValue = (URL(string: s.url ?? "")?.host?.replacingOccurrences(of: "www.", with: "").first).map { String($0).uppercased() } ?? "•"
+            letter.stringValue = (URL(string: s.url ?? "")?.host.map(WebHost.withoutWWW)?.first).map { String($0).uppercased() } ?? "•"
             letter.textColor = secondary
             letter.layer?.backgroundColor = (dark ? NSColor(white: 0.97, alpha: 0.2) : NSColor(white: 0, alpha: 0.13)).cgColor
         } else {

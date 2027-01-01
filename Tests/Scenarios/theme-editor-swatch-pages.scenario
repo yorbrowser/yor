@@ -4,6 +4,8 @@
 # this checks the arrows' action moves the row a page at a time.
 budget rss=800 stalls50=20
 pace 0.5
+# The same on a light Mac: which fades it takes depends on the appearance it starts in.
+cra://debug?systemAppearance=dark
 cra://debug?windowSize=1280x800
 wait 2
 cra://debug?activate=1

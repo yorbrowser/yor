@@ -155,17 +155,31 @@ public struct MobileDownloads: Codable, Equatable {
 
 /// What the page's certificate warning says, and for which hosts the user chose to go on anyway.
 public struct MobileCertificateExceptions: Equatable {
-    public private(set) var hosts: Set<String> = []
+    /// The certificate the user went on past for each host; nil when it couldn't be read.
+    private var allowed: [String: Data?] = [:]
+    /// The certificate each host showed last, so the warning's Continue Anyway is about that one.
+    private var seen: [String: Data] = [:]
+    public var hosts: Set<String> { Set(allowed.keys) }
 
     public init() {}
 
-    public mutating func allow(_ host: String) {
-        hosts.insert(host.lowercased())
+    public mutating func note(certificate: Data?, host: String) { seen[host.lowercased()] = certificate }
+    public func lastSeen(_ host: String) -> Data? { seen[host.lowercased()] }
+
+    /// The certificate Continue Anyway goes on past: the one the failed connection itself came with, `failed`. Another
+    /// connection to the host, in another tab or on another port, may have shown a different one since, and trusting that
+    /// one would trust a certificate no warning was about. The last one seen only when the failure doesn't carry its own.
+    public func warnedAbout(_ host: String, failed: Data?) -> Data? { failed ?? lastSeen(host) }
+
+    public mutating func allow(_ host: String, certificate: Data? = nil) {
+        allowed.updateValue(certificate, forKey: host.lowercased())
     }
 
-    /// The exception is for that host alone, and lasts until the app quits.
-    public func allows(_ host: String) -> Bool {
-        hosts.contains(host.lowercased())
+    /// The exception is for that host and the certificate the warning was about, and lasts until the app quits: another
+    /// certificate there may be somebody else's, and warns again.
+    public func allows(_ host: String, certificate: Data? = nil) -> Bool {
+        guard let trusted = allowed[host.lowercased()] else { return false }
+        return trusted == certificate
     }
 
     /// Whose list a tab's Continue Anyway goes in and its next load reads (#1210).

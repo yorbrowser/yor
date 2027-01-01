@@ -40,8 +40,9 @@ enum TestGesture {
     /// `modifiers`: keys held through the click (an Option-click on a link, #298). `right`: the
     /// right button (Back's history menu, #416).
     /// `gap`: seconds between a multi-click's presses, still counted as one double-click (#1087: a slower pair).
+    /// `time`: when the click says it was made, on `systemUptime`'s clock; now without one.
     static func click(at point: NSPoint, in window: NSWindow, clicks: Int = 1, modifiers: NSEvent.ModifierFlags = [],
-                      right: Bool = false, gap: TimeInterval = 0) {
+                      right: Bool = false, gap: TimeInterval = 0, time: TimeInterval? = nil) {
         let (window, point) = routed(window, point)
         let target = inputWindow(window)
         // clickAt measures from the top left, even when the front window is a different height.
@@ -50,7 +51,8 @@ enum TestGesture {
         // A double-click is two presses, the second with clickCount 2, as AppKit counts them.
         func press(_ count: Int) {
             for (type, pressure) in [(down, Float(1)), (up, 0)] {
-                guard let e = NSEvent.mouseEvent(with: type, location: location, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime,
+                guard let e = NSEvent.mouseEvent(with: type, location: location, modifierFlags: modifiers,
+                                                 timestamp: time ?? ProcessInfo.processInfo.systemUptime,
                                                  windowNumber: target.windowNumber, context: nil, eventNumber: 0, clickCount: count,
                                                  pressure: pressure) else { return }
                 post(e)
@@ -91,6 +93,33 @@ enum TestGesture {
                                          windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
                                          pressure: type == .leftMouseDown ? 1 : 0) else { return }
         post(e)
+    }
+
+    /// A force click at a point of the window, through the app's event queue: a press, the pressure a Force Touch
+    /// trackpad reports as it deepens to its second stage, and half a second later the finger's
+    /// release.
+    static func forceClick(at point: NSPoint, in window: NSWindow) {
+        button(.leftMouseDown, at: point, in: window)
+        let screenPoint = window.convertPoint(toScreen: point)
+        pressure(.began, stage: 1, at: screenPoint, to: window).map(post)
+        pressure(.changed, stage: 2, at: screenPoint, to: window).map(post)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            pressure(.ended, stage: 0, at: screenPoint, to: window).map(post)
+            button(.leftMouseUp, at: point, in: window)
+        }
+    }
+
+    /// A trackpad's pressure event: a gesture (type 29) of the force kind (IOHIDEventType 32), which AppKit reads as
+    /// `.pressure`, at `point` on screen and addressed to the window as `trackpadMagnify`'s is. AppKit drops one without a
+    /// phase before it reaches the window.
+    private static func pressure(_ phase: TrackpadPhase, stage: Int64, at point: NSPoint, to window: NSWindow) -> NSEvent? {
+        guard let e = CGEvent(source: nil), let gesture = CGEventType(rawValue: 29) else { return nil }
+        e.type = gesture
+        e.setIntegerValueField(CGEventField(rawValue: 110)!, value: 32)                              // the gesture's kind: force
+        e.setIntegerValueField(CGEventField(rawValue: 132)!, value: phase.rawValue)                  // its phase
+        e.setIntegerValueField(CGEventField(rawValue: 143)!, value: stage)                           // its stage
+        e.setIntegerValueField(CGEventField(rawValue: 51)!, value: Int64(window.windowNumber))       // its window
+        return event(e, at: point)
     }
 
     /// A left-button press at a point of the window, moved by `delta` in `steps` drags and released

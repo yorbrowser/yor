@@ -22,6 +22,7 @@
 #include "content/public/browser/download_item_utils.h"
 #include "content/public/browser/download_manager.h"
 #include "cra_desktop/cra_view.h"
+#include "cra_desktop/download_hold.h"
 #include "cra_desktop/shell_library.h"
 #include "net/base/filename_util.h"
 #include "ui/base/clipboard/file_info.h"
@@ -48,7 +49,17 @@ const char* StateOf(const DownloadItem& item) {
     case DownloadItem::INTERRUPTED:
       return "failed";
     default:
-      return item.IsDangerous() ? "dangerous" : item.IsPaused() ? "paused" : "running";
+      break;
+  }
+  switch (cra::HoldOn(&item)) {
+    case cra::DownloadHold::kInsecure:
+      return "insecure";
+    case cra::DownloadHold::kDangerous:
+      return "dangerous";
+    case cra::DownloadHold::kBlocked:
+      return "blocked";
+    case cra::DownloadHold::kNone:
+      return item.IsPaused() ? "paused" : "running";
   }
 }
 
@@ -183,7 +194,7 @@ bool Downloads::Run(const std::string& verb, int n, const std::string* text) {
     }
     return true;
   }
-  if (verb != "pauseDownload" && verb != "resumeDownload" && verb != "cancelDownload" && verb != "keepDownload") {
+  if (verb != "pauseDownload" && verb != "resumeDownload" && verb != "cancelDownload" && verb != "keepDownload" && verb != "discardDownload") {
     return false;
   }
   content::DownloadManager* manager = notifier_.GetManager();
@@ -197,8 +208,10 @@ bool Downloads::Run(const std::string& verb, int n, const std::string* text) {
     item->Resume(/*user_resume=*/true);
   } else if (verb == "cancelDownload") {
     item->Cancel(/*user_cancel=*/true);
-  } else if (item->IsDangerous()) {
-    item->ValidateDangerousDownload();
+  } else if (verb == "keepDownload") {
+    cra::KeepHeld(item);
+  } else {
+    cra::DiscardHeld(item);
   }
   return true;
 }

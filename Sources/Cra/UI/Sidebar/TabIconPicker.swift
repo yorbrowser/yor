@@ -3,7 +3,9 @@ import SwiftUI
 
 /// Change Icon… on a favorite or a tab's row (GitHub #640): Arc's Emoji | Icon picker, the one a space's
 /// icon uses, with Cra's picture choice kept in it. What is picked becomes the tab's custom icon
-/// (TabCustomIcon); Remove goes back to the site's icon. On Open folders on cards a group's Change Icon…
+/// (TabCustomIcon); Remove goes back to the site's icon. A split's Change Icon… (#600), on its row or its favorite tile,
+/// opens the same picker: what is picked becomes the split's icon (SplitData.icon), and Remove shows its panes again.
+/// Each opens on the icon there is (`current`). On Open folders on cards a group's Change Icon…
 /// opens it too, in place of the folder symbols: what is picked becomes the group's icon (GroupIcon), and Remove goes
 /// back to its first tab's logo; under More folder icons its Icon tab has the Apple Intelligence row
 /// (FolderIconSuggestionService). The logo is only the icon a group starts with (#1426): Tab's Logo | Folder under the
@@ -17,8 +19,9 @@ enum TabIconPicker {
     static func show(for id: UUID, store: SidebarStore, favicons: FaviconCache, anchor: NSView, rect: NSRect) {
         let makerIcon: (String) -> Bool = { SpaceListView.makerIcon($0, group: id, store: store) != nil }
         guard let item = store.item(id), let content = anchor.window?.contentView,
-              item.tab != nil || GroupIcon.picksLikeATab(item, item: { store.item($0) }, cards: store.settings.folderCards,
-                                                                      siteIcons: store.settings.siteIconsOnFolders, makerIcon: makerIcon)
+              item.tab != nil || item.isSplit
+                || GroupIcon.picksLikeATab(item, item: { store.item($0) }, cards: store.cards(for: id),
+                                           siteIcons: store.settings.siteIconsOnFolders, makerIcon: makerIcon)
         else { return }
         let popover = NSPopover()
         popover.behavior = .transient
@@ -33,44 +36,35 @@ enum TabIconPicker {
             choose(choice, for: id, store: store, favicons: favicons)
             popover?.performClose(nil)
         } : nil
-        let picker = SpaceIconPicker(current: "", currentSymbol: nil,
+        let icon = current(of: item, favicons: favicons)
+        let picker = SpaceIconPicker(current: icon.emoji, currentSymbol: icon.symbol, currentImage: icon.image,
                                      onPick: { set(.emoji($0)) }, onPickSymbol: { set(.symbol($0)) },
                                      onPickImage: { set(.image($0)) }, onRemove: { set(.none) },
                                      suggested: item.isFolder ? FolderIconSuggestionService.shared.suggestions(for: id, store: store) : nil,
-                                     footer: look.map { AnyView($0) })
+                                     footer: look.map { AnyView($0) }, showsDockStates: false)
         let host = NSHostingController(rootView: picker)
         host.sizingOptions = []
         host.preferredContentSize = picker.size
         popover.contentViewController = host
         popover.contentSize = host.preferredContentSize
         // Arc hangs it under the tile or the icon, its arrow pointing up at it.
-        popover.show(relativeTo: anchor.convert(rect, to: content), of: content, preferredEdge: content.isFlipped ? .maxY : .minY)
+        popover.showClearOfCorners(relativeTo: anchor.convert(rect, to: content), of: content, preferredEdge: content.isFlipped ? .maxY : .minY)
         shown = popover
     }
 
-    /// Change Icon… on a split (#600), under its row's icon or its favorite tile: Arc's Emoji | Icon picker.
-    static func showSplit(_ id: UUID, store: SidebarStore, anchor: NSView, rect: NSRect) {
-        guard let split = store.item(id)?.split, let content = anchor.window?.contentView else { return }
-        let popover = NSPopover()
-        popover.behavior = .transient
-        let set: (SpaceIcon) -> Void = { [weak popover] icon in
-            store.setSplitIcon(id, icon)
-            popover?.performClose(nil)
-        }
-        let picker = SpaceIconPicker(current: split.emoji ?? "", currentSymbol: split.symbol, showsImage: false,
-                                     onPick: { set(.emoji($0)) }, onPickSymbol: { set(.symbol($0)) }, onRemove: { set(.none) })
-        let host = NSHostingController(rootView: picker)
-        host.sizingOptions = []
-        host.preferredContentSize = picker.size
-        popover.contentViewController = host
-        popover.contentSize = host.preferredContentSize
-        popover.show(relativeTo: anchor.convert(rect, to: content), of: content, preferredEdge: content.isFlipped ? .maxY : .minY)
-        shown = popover
+    /// What the picker opens on: the icon `item` has, a split's own or the one picked for a tab or a group. `.none` for
+    /// the site's icon, and for an emoji or a symbol picked before the key said which (TabCustomIcon.pick).
+    static func current(of item: SidebarItem, favicons: FaviconCache) -> SpaceIcon {
+        if let split = item.split { return split.icon }
+        guard let key = item.isFolder ? item.groupIconKey : item.tab?.customIconKey else { return .none }
+        guard TabCustomIcon.isPicture(key: key) else { return TabCustomIcon.pick(of: key) }
+        return favicons.storedImage(key).flatMap { SpaceIconImage.normalized($0) }.map { SpaceIcon.image($0) } ?? SpaceIcon.none
     }
 
-    /// A pick: the tab's custom icon, or the group's, the one it had before thrown away.
+    /// A pick: the split's icon, or the tab's custom icon or the group's, the one it had before thrown away.
     static func apply(_ icon: SpaceIcon, to id: UUID, store: SidebarStore, favicons: FaviconCache) {
         guard let item = store.item(id) else { return }
+        if item.isSplit { return store.setSplitIcon(id, icon) }
         if item.isFolder {
             if case .none = icon { return choose(.logo, for: id, store: store, favicons: favicons) }
             guard let key = favicons.importCustomIcon(icon) else { NSSound.beep(); return }
@@ -120,7 +114,7 @@ extension FaviconCache {
     /// A pick from Change Icon…'s picker (#640) as a custom icon: an emoji or a symbol drawn into a
     /// picture, or the picture itself. nil for Remove, and for what can't be drawn.
     func importCustomIcon(_ icon: SpaceIcon) -> String? {
-        guard let prefix = TabCustomIcon.keyPrefix(for: icon) else { return nil }
+        guard let prefix = TabCustomIcon.keyStart(for: icon) else { return nil }
         let image: NSImage?
         switch icon {
         case .emoji(let e):

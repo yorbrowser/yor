@@ -185,7 +185,7 @@ export function overRow(event: DragEvent, row: Row, list: string, index: number,
 }
 function onto({ row, list, index, live, shown }: Listed, share: number, leading: boolean) {
   const carried: Carried = {
-    what: drag.outside ? "link" : drag.tab && drag.rows.every((r) => !r.folder && !r.split) ? "tabs" : "rows", count: drag.rows.length || 1,
+    what: drag.outside ? "link" : drag.tab && !hand.moves && drag.rows.every((r) => !r.folder && !r.split) ? "tabs" : "rows", count: drag.rows.length || 1,
     at: drag.from === list && !copying ? drag.at : undefined, folder: drag.rows.some((r) => r.folder), tidy: drag.rows.some((r) => r.kind === "tabs"),
   };
   const under = { kind: row.folder ? "folder" as const : row.split ? "split" as const : "tab" as const, index, open: !!row.expanded, panes: row.children.length || 1,

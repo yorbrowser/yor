@@ -138,6 +138,8 @@ extension Shell {
             // Shown at once; the engine says the same as it takes it.
             shared.kept[folder, default: .init(languages: [], checksSpelling: true)].checksSpelling = value == "on"
             shared.order("setSpellCheck", text: value, title: folder, in: window)
+            // Its containers check spelling as it does (#3253).
+            for container in store.tabContainers where container.profileID == profile { shared.order("setSpellCheck", text: value, title: container.directoryName, in: window) }
         case "downloadLocation" where value == "other":
             shared.order("pickFolder", text: L10n.tr("Choose where \(store.profileName(profile)) saves downloaded files."), title: "downloads \(DownloadLocation.key(profileID: profile))", in: window)
         case _ where DesktopProfiles.resetsEngine(id) != nil:

@@ -67,12 +67,21 @@ public enum Scriptlets {
     public static func isTrusted(source address: String) -> Bool {
         if address.isEmpty { return true }  // My filters
         guard let url = URL(string: address), url.scheme == "https", let host = url.host?.lowercased() else { return false }
-        if host == "ublockorigin.github.io" { return url.path.hasPrefix("/uAssets/") || url.path.hasPrefix("/uAssetsCDN/") }
-        if host == "ublockorigin.pages.dev" { return true }
-        if host == "raw.githubusercontent.com" || host == "cdn.jsdelivr.net" {
-            return url.path.lowercased().contains("/ublockorigin/uassets")
+        // The owner and repository are read from their own places in the path: anyone can name a folder "uBlockOrigin/uAssets".
+        let written = url.path(percentEncoded: true).lowercased()
+        let path = written.split(separator: "/", omittingEmptySubsequences: false).dropFirst().map(String.init)
+        guard !written.contains("%2e"), !written.contains("%2f"), !written.contains("%5c"), !written.contains("\\"),
+              !path.contains("."), !path.contains("..") else { return false }
+        let repositories: Set = ["uassets", "uassetscdn"]
+        switch host {
+        case "ublockorigin.github.io": return path.count > 1 && repositories.contains(path[0])
+        case "ublockorigin.pages.dev": return true
+        case "raw.githubusercontent.com": return path.count > 2 && path[0] == "ublockorigin" && repositories.contains(path[1])
+        case "cdn.jsdelivr.net":
+            return path.count > 3 && path[0] == "gh" && path[1] == "ublockorigin"
+                && repositories.contains(String(path[2].prefix { $0 != "@" }))
+        default: return false
         }
-        return false
     }
 
     public struct Rule: Equatable, Sendable {

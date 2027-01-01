@@ -34,6 +34,8 @@ final class PermissionPopover: NSObject, NSPopoverDelegate {
     private var pageRect = NSRect.zero
     private var observers: [NSObjectProtocol] = []
     private(set) var card: PermissionCardView?
+    /// When it came up, on the clock mouse events carry.
+    private var shownAt: TimeInterval = 0
 
     /// How far the card sits in from the page's top left corner.
     static let inset: CGFloat = 12
@@ -74,6 +76,8 @@ final class PermissionPopover: NSObject, NSPopoverDelegate {
         let rect = content.convert(window.convertFromScreen(anchor), from: nil)
         p.show(relativeTo: rect, of: content, preferredEdge: content.isFlipped ? .maxY : .minY)
         Self.showing.append(self)
+        shownAt = ProcessInfo.processInfo.systemUptime
+        view.shown(at: shownAt)
         // The card's line too: what was asked, whichever way (scenarios and web-features read it).
         CraLog.note("permission card: \(title)")
         CraLog.note("permission popover: \(question ?? title)")
@@ -113,6 +117,8 @@ final class PermissionPopover: NSObject, NSPopoverDelegate {
         window.addChildWindow(p, ordered: .above)
         p.orderFront(nil)
         Self.showing.append(self)
+        shownAt = ProcessInfo.processInfo.systemUptime
+        card.shown(at: shownAt)
         // The page moves with the sidebar, a split's divider and the window's own size.
         view.postsFrameChangedNotifications = true
         let center = NotificationCenter.default
@@ -187,9 +193,16 @@ final class PermissionPopover: NSObject, NSPopoverDelegate {
     static var panelsShown: Int { NSApp.windows.filter { $0 is PermissionCardPanel && $0.isVisible && $0.alphaValue > 0 }.count }
 
     /// `cra://debug?permissionCard[=<button>]`: the card up (its question, size and where it sits
-    /// on its page), after pressing the named button when one is given, by a click on the card's when `click`.
-    static func debug(press button: String?, click: Bool = false) -> String {
+    /// on its page), after pressing the named button when one is given, by a click on it when `click`,
+    /// made `after` seconds from when the prompt came up (now without one). Without `click` it answers for the button, whatever the button would take.
+    static func debug(press button: String?, click: Bool = false, after: TimeInterval? = nil) -> String {
         guard let up = showing.first else { return "permission card: none" }
+        func clicked(_ view: NSView, _ title: String) -> String {
+            guard let window = view.window else { return "; \(title) has no window" }
+            TestGesture.click(at: view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil), in: window,
+                              time: after.map { up.shownAt + $0 })
+            return "; clicked \(title)" + (after.map { " \($0) s after it came up" } ?? "")
+        }
         if let popover = up.popover, let prompt = up.prompt {
             // Where it hangs: its arrow's side and how far its middle is from the site controls' middle.
             let frame = prompt.window.map { $0.convertToScreen(prompt.convert(prompt.bounds, to: nil)) } ?? .zero
@@ -198,6 +211,10 @@ final class PermissionPopover: NSObject, NSPopoverDelegate {
                 + "\(side) the site controls, \(Int(abs(frame.midX - up.anchor.midX))) pt off their middle; "
                 + "key window \(NSApp.keyWindow === prompt.window ? "the popover" : "unchanged"); shown \(popover.isShown ? 1 : 0))"
             guard let button else { return line }
+            if click {
+                guard let b = prompt.buttons.first(where: { $0.title == button }) else { return line + "; no button \(button)" }
+                return line + clicked(b, button)
+            }
             guard let i = up.actions.buttons.firstIndex(where: { $0.title == button }) else { return line + "; no button \(button)" }
             up.finish(i)
             return line + "; pressed \(button)"
@@ -210,8 +227,7 @@ final class PermissionPopover: NSObject, NSPopoverDelegate {
         guard let button else { return line }
         if click {
             guard let b = card.buttons.first(where: { $0.title == button }) else { return line + "; no button \(button)" }
-            TestGesture.click(at: b.convert(NSPoint(x: b.bounds.midX, y: b.bounds.midY), to: nil), in: panel)
-            return line + "; clicked \(button)"
+            return line + clicked(b, button)
         }
         guard let i = up.actions.buttons.firstIndex(where: { $0.title == button }) else { return line + "; no button \(button)" }
         up.finish(i)
@@ -288,6 +304,9 @@ final class PermissionCardView: NSView {
 
     required init?(coder: NSCoder) { fatalError() }
 
+    /// The card is on screen from `time`: Allow's wait starts.
+    func shown(at time: TimeInterval) { buttons.forEach { $0.shown(at: time) } }
+
     override var isFlipped: Bool { true }
 
     private struct Layout { var question: NSRect; var hint: NSRect; var buttonsTop: CGFloat; var height: CGFloat }
@@ -335,12 +354,15 @@ final class PermissionCardButton: NSView {
     private let label = NSTextField(labelWithString: "")
     private let prominent: Bool
     private let palette: DialogPalette
+    /// Allow's wait; nil for Not Now, which answers at once.
+    private var acceptDelay: PromptAcceptDelay?
     private var hovering = false { didSet { refresh() } }
     private var pressed = false { didSet { refresh() } }
 
     init(title: String, prominent: Bool, palette: DialogPalette = .dark) {
         self.prominent = prominent
         self.palette = palette
+        acceptDelay = prominent ? PromptAcceptDelay() : nil
         super.init(frame: .zero)
         wantsLayer = true
         for v in [lip, face] {
@@ -365,6 +387,8 @@ final class PermissionCardButton: NSView {
     override var isFlipped: Bool { true }
     var title: String { label.stringValue }
 
+    func shown(at time: TimeInterval) { acceptDelay?.shown(at: time) }
+
     private func refresh() {
         let lipColor = prominent ? palette.shade(red: 35, green: 36, blue: 65)
                                  : palette.shade(red: 42, green: 43, blue: 71)
@@ -385,7 +409,12 @@ final class PermissionCardButton: NSView {
     }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override func accessibilityPerformPress() -> Bool { action(); return true }
+    override func accessibilityPerformPress() -> Bool {
+        acceptDelay?.pressBegan(at: ProcessInfo.processInfo.systemUptime)
+        guard acceptDelay?.pressEnded() ?? true else { return false }
+        action()
+        return true
+    }
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         for t in trackingAreas where t.owner === self { removeTrackingArea(t) }
@@ -393,10 +422,11 @@ final class PermissionCardButton: NSView {
     }
     override func mouseEntered(with event: NSEvent) { hovering = true }
     override func mouseExited(with event: NSEvent) { hovering = false }
-    override func mouseDown(with event: NSEvent) { pressed = true }
+    override func mouseDown(with event: NSEvent) { pressed = acceptDelay?.pressBegan(at: event.timestamp) ?? true }
     override func mouseUp(with event: NSEvent) {
         pressed = false
-        if bounds.contains(convert(event.locationInWindow, from: nil)) { action() }
+        let counts = acceptDelay?.pressEnded() ?? true
+        if counts, bounds.contains(convert(event.locationInWindow, from: nil)) { action() }
     }
 }
 

@@ -266,6 +266,36 @@ test('a function a scriptlet wraps prints as the page’s own', () => {
     assert.throws(() => vm.runInContext('Function.prototype.toString.call({})', g));
 });
 
+// YouTube asks for a small answer of its own (a data: address) through a Request that says it is the player's, and
+// refuses signed-in accounts' videos when the ads in it are gone (#2667). A rule goes by what the browser will fetch.
+test('a fetch rule goes by the address a Request really has, not one the page put on it', async () => {
+    const player = 'https://www.youtube.com/youtubei/v1/player?prettyPrint=false';
+    const text = '{"adPlacements":true,"playerAds":true,"videoDetails":{}}';
+    const bait = 'data:application/json;base64,' + btoa(text);
+    const g = page('www.youtube.com', {
+        'www.youtube.com': [['json-prune-fetch-response', 'adPlacements playerAds', '', 'propsToMatch', '/\\/player(\\?|$)/'],
+            ['trusted-replace-fetch-response', '"adPlacements"', '"no_ads"', 'player?']],
+    }, { before: c => {
+        c.Request = Request;
+        // The browser fetches a Request's own address, whatever the object says.
+        const real = Object.getOwnPropertyDescriptor(Request.prototype, 'url').get;
+        c.fetch = async input => {
+            const url = typeof input === 'string' ? input : input instanceof Request ? real.call(input) : String(input);
+            assert.ok(url === bait || url === player, url);
+            return new Response(text);
+        };
+    } });
+    const read = script => vm.runInContext(`(async () => (await fetch(${script})).text())()`, g);
+    const fake = `Object.defineProperty(new Request(${JSON.stringify(bait)}), 'url', { get: () => ${JSON.stringify(player)} })`;
+    assert.equal(await read(fake), text);
+    assert.equal(await read(`Object.defineProperty(new URL(${JSON.stringify(bait)}), 'href', { get: () => ${JSON.stringify(player)} })`), text);
+    assert.equal(await read(`{ url: ${JSON.stringify(player)}, toString: () => ${JSON.stringify(bait)} }`), text);
+    // The player's own requests still lose their ads, asked for either way.
+    for (const real of [JSON.stringify(player), `new Request(${JSON.stringify(player)}, { method: 'POST', body: '{}' })`, `new URL(${JSON.stringify(player)})`]) {
+        assert.doesNotMatch(await read(real), /adPlacements/);
+    }
+});
+
 test('a fetch rule reads the address as the page wrote it too, as uBlock Origin', async () => {
     const calls = { 'www.youtube.com': [['trusted-replace-fetch-response', '"adSlots"', '"no_ads"', '/^\\W+$/']] };
     const responses = { '?': '{"adSlots":1}', '/player': '{"adSlots":1}' };

@@ -12,6 +12,20 @@
   let { permission, sidebar, width, at, cover, send }: {
     permission: PermissionState; sidebar: boolean; width: number; /** The pane bar's site controls. */ at?: number[]; cover: (...moves: unknown[]) => Attachment<HTMLElement>; send: (c: Command) => void;
   } = $props();
+  /** [PromptAcceptDelay] A page can get someone clicking and raise its question under the pointer: Allow takes a press only once the question has
+      been up a moment with no press on it. Not Now answers at once. */
+  let from = 0, counts = false;
+  $effect(() => { void permission.n; from = performance.now(); counts = false; });
+  function press(at: number) {
+    counts = at - from >= permission.waits * 1000;
+    if (!counts) from = Math.max(from, at);
+  }
+  function allow(event: MouseEvent) {
+    // By the keyboard, or an assistive tool: no press came before it.
+    if (!event.detail) press(event.timeStamp);
+    if (counts) answer(true);
+    counts = false;
+  }
   const answer = (on: boolean) => send({ do: "permission", n: permission.n, on });
   let wide = $state(1280);
   // The site controls' middle, and the popover centred under it while the window has the room.
@@ -26,14 +40,14 @@
     <Arrow at={middle - left} />
     <span class="badge"><PermissionGlyph name={permission.symbol} /></span>
     <p>{permission.question}</p>
-    <div class="buttons"><button onclick={() => answer(false)}>{t("Not Now")}</button><button class="allow" onclick={() => answer(true)}>{t("Allow")}</button></div>
+    <div class="buttons"><button onclick={() => answer(false)}>{t("Not Now")}</button><button class="allow" onpointerdown={(e) => press(e.timeStamp)} onclick={allow}>{t("Allow")}</button></div>
   </div>
 {:else}
   <div class="card" role="dialog" aria-label={permission.message} style={shades()} {@attach cover()}>
     <span class="info" aria-hidden="true">i</span>
     <p>{permission.message}</p>
     <small>{halves("Click the %@ to change this any time")[0]}<svg width="8" height="10" viewBox="0 0 8 10" fill="currentColor" role="img" aria-label={t("lock")}><path d="M1 4V3a3 3 0 0 1 6 0v1a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Zm1.200 0h3.600V3a1.800 1.800 0 0 0-3.600 0Z" /></svg>{halves("Click the %@ to change this any time")[1]}</small>
-    <div class="buttons"><button onclick={() => answer(false)}>{t("Not Now")}</button><button class="allow" onclick={() => answer(true)}>{t("Allow")}</button></div>
+    <div class="buttons"><button onclick={() => answer(false)}>{t("Not Now")}</button><button class="allow" onpointerdown={(e) => press(e.timeStamp)} onclick={allow}>{t("Allow")}</button></div>
   </div>
 {/if}
 

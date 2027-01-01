@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -35,6 +36,7 @@
 #include "cra_desktop/page_icons.h"
 #include "cra_desktop/shell_library.h"
 #include "net/cookies/canonical_cookie.h"
+#include "net/cookies/cookie_partition_key.h"
 #include "net/cookies/cookie_options.h"
 #include "net/cookies/cookie_util.h"
 #include "services/network/public/mojom/cookie_manager.mojom.h"
@@ -120,11 +122,21 @@ std::unique_ptr<net::CanonicalCookie> ReadCookie(const base::DictValue& row) {
       same_site = net::CookieSameSite::STRICT_MODE;
       break;
   }
+  // A cookie a site set inside another one's page stays under that one (CHIPS): without its key it would take the site's own one's place.
+  std::optional<net::CookiePartitionKey> partition;
+  if (const std::string* under = row.FindString("partition")) {
+    base::expected<std::optional<net::CookiePartitionKey>, std::string> key =
+        net::CookiePartitionKey::FromStorage(*under, row.FindBool("partitionCrossSite").value_or(true));
+    if (!key.has_value() || !key.value()) {
+      return nullptr;
+    }
+    partition = std::move(key.value());
+  }
   // Made now: Chromium ends a cookie 400 days after its making, and one a site has kept renewing is older than that.
   const base::Time now = base::Time::Now();
   return net::CanonicalCookie::CreateSanitizedCookie(url, TextFrom(row, "name"), TextFrom(row, "value"), domain ? host : std::string(),
                                                      path.empty() ? "/" : path, now, TimeFrom(row, "expires"), now, secure, row.FindBool("httpOnly").value_or(false), same_site, net::COOKIE_PRIORITY_DEFAULT,
-                                                     /*partition_key=*/std::nullopt, /*status=*/nullptr);
+                                                     partition, /*status=*/nullptr);
 }
 
 void TakeCredentials(Profile* profile, const std::string& id, const base::DictValue& told) {

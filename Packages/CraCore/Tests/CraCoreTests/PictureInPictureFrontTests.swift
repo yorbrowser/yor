@@ -238,4 +238,55 @@ struct PictureInPictureFrontTests {
     private func onScreen(_ number: Int, app: Int32 = 7, at x: CGFloat = 0, width: CGFloat = 500) -> StackedWindow {
         StackedWindow(number: number, pid: app, bounds: CGRect(x: x, y: 0, width: width, height: 500))
     }
+
+    /// The window goes with Cra in front for it only: the app the user was in comes back, once. Left to AppKit, the
+    /// browser window came up over it.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3031"))
+    func theAppTheUserWasInComesBackAsTheWindowGoes() {
+        var front = PictureInPictureFront()
+        _ = front.pressed(craActive: false, from: 42)
+        front.landed()
+        #expect(front.windowGoes() == 42)
+        // Chromium orders the window out and closes it: said twice, answered once.
+        #expect(front.windowGoes() == nil)
+        // A browser window AppKit gives the keyboard meanwhile still isn't the user in it.
+        #expect(!front.browserKeyIsUse)
+    }
+
+    /// A click straight on Minimize or Close: the window goes while Cra still comes forward, and the app comes back only
+    /// once Cra is in front, or Cra would land over it.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3031"))
+    func theAppComesBackOnceCraHasComeForward() {
+        var front = PictureInPictureFront()
+        _ = front.pressed(craActive: false, from: 42)
+        #expect(front.windowGoes() == nil)
+        #expect(front.returnsNow(craActive: false) == nil)
+        #expect(front.returnsNow(craActive: true) == 42)
+        #expect(front.returnsNow(craActive: true) == nil)
+    }
+
+    /// Nothing comes back with Cra in use, gone behind, in front all along, or left behind by the press; nor while the
+    /// window is still there.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3031"))
+    func noAppComesBackWithCraInUse() {
+        var used = PictureInPictureFront()
+        _ = used.pressed(craActive: false, from: 42)
+        #expect(used.returnsNow(craActive: true) == nil)
+        used.craUsed()
+        #expect(used.windowGoes() == nil)
+        #expect(used.returnsNow(craActive: true) == nil)
+
+        var left = PictureInPictureFront()
+        _ = left.pressed(craActive: false, from: 42)
+        left.craLeft()
+        #expect(left.windowGoes() == nil)
+
+        var inFront = PictureInPictureFront()
+        _ = inFront.pressed(craActive: true, from: 42)
+        #expect(inFront.windowGoes() == nil)
+
+        var elsewhere = PictureInPictureFront()
+        _ = elsewhere.pressed(craActive: false, browserWindowElsewhere: true, from: 42)
+        #expect(elsewhere.windowGoes() == nil)
+    }
 }

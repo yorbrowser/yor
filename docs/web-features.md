@@ -82,7 +82,8 @@ fixed port or compare a snapshot, as `scenario.sh all` does.
 - `cra://debug?pageDialogs=<label>[&press=<button>][&fill=a,b]`: every window Chrome shows for a page
   (dialogs, bubbles, popups, the colour panel, the share popover), where it sits against the page (CraCore
   `PageDialogPlacement`: `page`, `window`, `sliver`, `off`), its text and buttons; presses and fills.
-- `cra://debug?permissionCard=<button>`: Cra's permission card and its answer.
+- `cra://debug?permissionCard=<button>`: Cra's permission card and its answer. With `&click=1` a click on the button itself, which
+  Allow ignores in the prompt's first half second; `&after=<s>` makes that click `s` seconds after the prompt came up.
 - `cra://debug?windowState=<label>`: sheets (`sheet=1`: the file pickers) and full screen.
 - `cra://debug?chromeWindows=<label>`: Chrome's own windows, the host strip among them.
 - `cra://debug?appWindows=<label>`: every window of Cra's on screen, for a feature no other readout knows.

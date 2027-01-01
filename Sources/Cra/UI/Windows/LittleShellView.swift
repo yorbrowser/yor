@@ -114,9 +114,10 @@ final class LittleShellView: NSView {
         }
     }
     /// ⌥⌘N's card (#337): no page, Little Arc's own background where the bar doesn't reach.
-    func showCard(dark: Bool) {
-        cardBackground.colors = dark ? [LittlePalette.cardTopLeft.cgColor, LittlePalette.cardBottomRight.cgColor]
-            : [NSColor(LittleChromeTones.lightStripLeft).cgColor, NSColor(LittleChromeTones.lightStripRight).cgColor]
+    func showCard(dark: Bool, tint: RGB?) {
+        let fixed = LittleFixedTones.arc.tinted(by: tint)
+        let light = LittleChromeTones(openedDark: false, target: SpaceTheme(colors: [], intensity: 1, noise: 0, appearance: "light")).tinted(by: tint)
+        cardBackground.colors = (dark ? [fixed.cardTopLeft, fixed.cardBottomRight] : [light.left, light.right]).map { NSColor($0).cgColor }
         isCard = true
     }
 
@@ -358,6 +359,8 @@ extension StackedWindow {
 struct BrowserWindowsBehind {
     static let none = BrowserWindowsBehind(pairs: [])
     private let pairs: [(window: NSWindow, anchor: Int)]
+    /// The Little Windows in front of each browser window then, by its number: it stays behind them too (#1771).
+    private var littlesInFront: [Int: [Int]] = [:]
 
     private init(pairs: [(window: NSWindow, anchor: Int)]) { self.pairs = pairs }
 
@@ -369,6 +372,10 @@ struct BrowserWindowsBehind {
         pairs = windows.compactMap { w in
             guard w.isVisible, !inStrip.contains(w.windowNumber), let anchor = LittleWindowRaise.anchor(for: w.windowNumber, in: stack, pid: pid) else { return nil }
             return (w, anchor)
+        }
+        let littles = Set(NSApp.windows.filter { ($0.windowController as? LittleWindowController)?.isPeek == false }.map(\.windowNumber))
+        for (w, _) in pairs {
+            littlesInFront[w.windowNumber] = stack.prefix { $0.number != w.windowNumber }.map(\.number).filter(littles.contains)
         }
     }
 
@@ -404,12 +411,15 @@ struct BrowserWindowsBehind {
 
     /// Each goes back behind its window. `clickedIfKey`: the Little Window has had the keys, so a browser window that has
     /// them now was clicked meanwhile and stays in front (LittleWindowRaise.goesBack).
-    func putBack(clickedIfKey: Bool) {
+    /// `littleWindow`: the one coming up, which none of them goes in front of (LittleWindowRaise.goesBehind, #500).
+    func putBack(clickedIfKey: Bool, littleWindow: NSWindow? = nil) {
         guard !pairs.isEmpty else { return }
         let stack = StackedWindow.onScreen()
         for (w, anchor) in pairs where w.isVisible
             && LittleWindowRaise.goesBack(w.windowNumber, behind: anchor, in: stack, isKey: w.isKeyWindow, clickedIfKey: clickedIfKey) {
-            w.order(.below, relativeTo: anchor)
+            guard let front = LittleWindowRaise.goesBehind(w.windowNumber, anchor: anchor, littleWindow: littleWindow?.windowNumber,
+                                                           olderInFront: littlesInFront[w.windowNumber] ?? [], in: stack) else { continue }
+            w.order(.below, relativeTo: front)
         }
     }
 }
@@ -470,11 +480,35 @@ final class LittleWindow: NSPanel {
     override var screen: NSScreen? { host == nil ? super.screen : browserWindow?.screen }
     override var backingScaleFactor: CGFloat { host == nil ? super.backingScaleFactor : browserWindow?.backingScaleFactor ?? 2 }
     override var occlusionState: NSWindow.OcclusionState { host == nil ? super.occlusionState : browserWindow?.occlusionState ?? [] }
-    override var isKeyWindow: Bool { host == nil ? super.isKeyWindow : browserWindow?.isKeyWindow == true && holdsFirstResponder }
+    override var isKeyWindow: Bool { host == nil ? !hidesKey && super.isKeyWindow : browserWindow?.isKeyWindow == true && holdsFirstResponder }
     override var firstResponder: NSResponder? { host == nil ? super.firstResponder : holdsFirstResponder ? browserWindow?.firstResponder : nil }
+    /// Key news that came before Cra was in front, which the page didn't believe (EarlyKeyNews, #3060).
+    private var earlyKeyNews = EarlyKeyNews()
+    /// For cra://debug?littleKeyNews=once: AppKit's second telling, which doesn't always come, never reaches the page.
+    static var dropsSecondKeyNews = false
+    private var hidesKey = false
+
+    /// Cra is in front, or a key or click goes on to the window: tells it again that it is key if it was told too early.
+    func tellKeyAgainIfEarly() {
+        guard host == nil, earlyKeyNews.tellsAgain(appActive: NSApp.isActive, saysItIsKey: isKeyWindow) else { return }
+        CraLog.note("little window: told it is key once more, now that Cra is in front")
+        becomeKey()
+    }
+
+    override func resignKey() {
+        earlyKeyNews.lostKey()
+        super.resignKey()
+    }
     override func becomeKey() {
         if host == nil {
+            if Self.dropsSecondKeyNews, earlyKeyNews.waits {
+                hidesKey = true
+                super.becomeKey()
+                hidesKey = false
+                return
+            }
             HiddenPageFocusMemory.shared.duringBecomeKey(in: self) { super.becomeKey() }
+            earlyKeyNews.told(saysItIsKey: isKeyWindow)
         } else {
             super.becomeKey()
         }
@@ -551,10 +585,20 @@ final class LittleWindow: NSPanel {
         nextResponder?.tryToPerform(#selector(cancelOperation(_:)), with: sender)
     }
 
+    private var stripPress = TitleStripPress()
+
+    /// The same empty part that moves the window, using the location of this press.
+    private func emptyStrip(at point: NSPoint) -> Bool {
+        guard let frameView = contentView?.superview,
+              let bar = frameView.hitTest(frameView.convert(point, from: nil)) as? LittleToolbarView else { return false }
+        return bar.isOverControl?(bar.convert(point, from: nil)) == false
+    }
+
     /// A non-activating panel takes clicks without bringing Cra forward; a window brings it. Also once it is an ordinary
     /// panel on a desktop (#581): a click comes the same way as before then (#641).
     override func sendEvent(_ event: NSEvent) {
         tellKeyIfMismatched(before: event)
+        if [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type) { tellKeyAgainIfEarly() }
         if host == nil, [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type) {
             HiddenPageFocusMemory.shared.noteFocusMutation(in: self)
         }
@@ -577,6 +621,16 @@ final class LittleWindow: NSPanel {
         if [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type), !isKeyWindow, canBecomeKey,
            NSApp.isActive, NSApp.keyWindow?.parent === self {
             makeKey()
+        }
+        // AppKit starts a background drag before the empty strip sees mouseDown (#3170).
+        // Take only the second press and its release, as the browser window does.
+        switch event.type {
+        case .leftMouseDown:
+            let takes = event.clickCount == 2 && emptyStrip(at: event.locationInWindow)
+            if stripPress.keeps(.press(takenByStrip: takes)) { performTitleDoubleClickAction(); return }
+        case .leftMouseDragged: if stripPress.keeps(.drag) { return }
+        case .leftMouseUp: if stripPress.keeps(.release) { return }
+        default: break
         }
         (windowController as? LittleWindowController)?.activatePageForContextMenu(event)
         super.sendEvent(event)
@@ -661,7 +715,11 @@ final class LittleTooltipPanel: NSPanel {
 
 /// Arc's hover tip: 28pt navy pill, 14pt semibold text, 20pt key caps.
 final class LittleTooltipView: NSView {
-    init(text: String, caps: [String]) {
+    /// The pill's colour, for scenarios.
+    let debugFill: String
+
+    init(text: String, caps: [String], tones: LittleFixedTones) {
+        debugFill = Color(tones.tip).hexString
         super.init(frame: .zero)
         let font = NSFont.systemFont(ofSize: 14, weight: .semibold)
         let textW = ceil((text as NSString).size(withAttributes: [.font: font]).width)
@@ -671,27 +729,27 @@ final class LittleTooltipView: NSView {
         setFrameSize(NSSize(width: pillW + 4, height: 32))
         let pill = NSView(frame: NSRect(x: 2, y: 2, width: pillW, height: 28))
         pill.wantsLayer = true
-        pill.layer?.backgroundColor = NSColor(LittlePalette.tooltip).cgColor
+        pill.layer?.backgroundColor = NSColor(tones.tip).cgColor
         pill.layer?.cornerRadius = 10
         pill.layer?.cornerCurve = .continuous
         pill.layer?.borderWidth = 1
-        pill.layer?.borderColor = NSColor(LittlePalette.tooltipBorder).cgColor
+        pill.layer?.borderColor = NSColor(tones.tipBorder).cgColor
         addSubview(pill)
         let label = NSTextField.sidebarLabel(size: 14, weight: .semibold)
         label.stringValue = text
-        label.textColor = NSColor(LittlePalette.tooltipText)
+        label.textColor = NSColor(tones.tipText)
         label.frame = NSRect(x: 10 - SidebarText.inset, y: (28 - 17) / 2, width: textW + 2 * SidebarText.inset, height: 17)
         pill.addSubview(label)
         var x = 10 + textW + 6 + 2
         for c in caps {
             let cap = NSView(frame: NSRect(x: x, y: 4, width: 20, height: 20))
             cap.wantsLayer = true
-            cap.layer?.backgroundColor = NSColor(LittlePalette.tooltipCap).cgColor
+            cap.layer?.backgroundColor = NSColor(tones.tipCap).cgColor
             cap.layer?.cornerRadius = 5
             cap.layer?.cornerCurve = .continuous
             let glyph = NSTextField.sidebarLabel(size: 12, weight: .semibold)
             glyph.stringValue = c
-            glyph.textColor = NSColor(LittlePalette.tooltipCapGlyph)
+            glyph.textColor = NSColor(tones.tipCapGlyph)
             glyph.alignment = .center
             glyph.frame = NSRect(x: -SidebarText.inset, y: (20 - 15) / 2, width: 20 + 2 * SidebarText.inset, height: 15)
             cap.addSubview(glyph)

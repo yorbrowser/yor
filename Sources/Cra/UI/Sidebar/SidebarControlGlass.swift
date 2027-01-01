@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 /// The glass and its hit targets scale together, even when two controls share a capsule.
 @MainActor
@@ -40,6 +41,8 @@ final class SidebarControlGlass {
     }
 
     private(set) var background: NSView?
+    /// The address field's fill under a Tinted button's glass on a dark theme (#3056), so both read as one material.
+    private(set) var fill: NSView?
 
     /// `regular`: macOS' blurred glass for behind text (the command bar, #2433), instead of the controls' clear one.
     func show(in host: NSView, opacity: CGFloat, dark: Bool, tint: NSColor? = nil, cornerRadius: CGFloat? = nil, regular: Bool = false) {
@@ -64,8 +67,7 @@ final class SidebarControlGlass {
             }
             let style: NSGlassEffectView.Style = regular ? .regular : .clear
             if glass.style != style { glass.style = style }
-            let radius = cornerRadius ?? host.layer?.cornerRadius ?? 0
-            if glass.cornerRadius != radius { glass.cornerRadius = radius }
+            setCorner(cornerRadius ?? host.layer?.cornerRadius ?? 0)
             if glass.alphaValue != opacity { glass.alphaValue = opacity }
             let appearance: NSAppearance.Name = dark ? .darkAqua : .aqua
             if glass.appearance?.name != appearance { glass.appearance = NSAppearance(named: appearance) }
@@ -82,6 +84,14 @@ final class SidebarControlGlass {
         return "none"
     }
 
+    /// The glass's corner as drawn, nil without glass (cra://debug?favoriteLayers).
+    var cornerRadius: CGFloat? {
+        #if compiler(>=6.2)
+        if #available(macOS 26, *) { return (background as? GlassBackground)?.cornerRadius }
+        #endif
+        return nil
+    }
+
     private weak var primary: (any SidebarGlassButton)?
     private weak var secondary: (any SidebarGlassButton)?
 
@@ -96,10 +106,23 @@ final class SidebarControlGlass {
 
     /// The Spaces rail is a backdrop only. The dock continues to own the cells and their gestures.
     func placeNavigation(in host: NSView, behind frame: NSRect, material: SidebarHeaderLayout.Glass, dark: Bool) {
-        show(in: host, opacity: CGFloat(material.opacity), dark: dark, cornerRadius: frame.height / 2, regular: material.style == .tinted)
+        show(in: host, opacity: CGFloat(material.opacity), dark: dark, cornerRadius: frame.height / 2, regular: material.usesMacOSGlass(dark: dark))
+        showFill(in: host, radius: frame.height / 2, color: material.usesFieldFill(dark: dark) ? NSColor(Color(SidebarTones.pill(dark: dark))) : nil)
         // The header places these controls. Stretching the glass with the sidebar also triggers the history animation.
         background?.autoresizingMask = []
         fit(to: frame)
+    }
+
+    private func showFill(in host: NSView, radius: CGFloat, color: NSColor?) {
+        guard let color, let background else { fill?.removeFromSuperview(); fill = nil; return }
+        let view = fill ?? SidebarGlassFill()
+        view.wantsLayer = true
+        if view.superview !== host { host.addSubview(view, positioned: .below, relativeTo: background) }
+        view.layer?.zPosition = -0.6
+        view.layer?.cornerRadius = radius
+        view.layer?.cornerCurve = .continuous
+        view.layer?.backgroundColor = color.cgColor
+        fill = view
     }
 
     func bind(_ button: any SidebarGlassButton, pairedWith other: (any SidebarGlassButton)?) {
@@ -116,7 +139,7 @@ final class SidebarControlGlass {
         guard let glass = background, glass.frame.width > 0 else { return }
         let scale = pressed ? 1 + 2.5 / glass.frame.width : 1
         let spring = pressed ? CASpringAnimation(perceptualDuration: 0.21, bounce: 0.35) : nil
-        let views: [NSView?] = [glass, primary, secondary]
+        let views: [NSView?] = [glass, fill, primary, secondary]
         for case let view? in views {
             guard let layer = view.layer else { continue }
             SidebarPressFill.scaleButton(layer, to: scale, animated: animated,
@@ -135,14 +158,23 @@ final class SidebarControlGlass {
 
     var navigationReadout: String {
         guard let frame = background?.frame else { return "none" }
-        return "\(Int(frame.width))x\(Int(frame.height))@\(styleReadout)"
+        let filled = fill.map { $0.frame == frame ? "+filled" : "+misplaced" } ?? ""
+        return "\(Int(frame.width))x\(Int(frame.height))@\(styleReadout)\(filled)"
     }
 
-    func fit(to frame: CGRect) {
-        guard let background, background.frame != frame else { return }
+    private func setCorner(_ radius: CGFloat) {
+        #if compiler(>=6.2)
+        if #available(macOS 26, *), let glass = background as? GlassBackground, glass.cornerRadius != radius { glass.cornerRadius = radius }
+        #endif
+    }
+
+    func fit(to frame: CGRect, cornerRadius: CGFloat? = nil) {
+        if let cornerRadius { setCorner(cornerRadius) }
+        guard let background, background.frame != frame || (fill.map { $0.frame != frame } ?? false) else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         background.frame = frame
+        fill?.frame = frame
         CATransaction.commit()
     }
 
@@ -150,7 +182,14 @@ final class SidebarControlGlass {
         unbind()
         background?.removeFromSuperview()
         background = nil
+        fill?.removeFromSuperview()
+        fill = nil
     }
+}
+
+/// Drawn only: the button above it takes the clicks.
+private final class SidebarGlassFill: NSView {
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
 #if compiler(>=6.2)

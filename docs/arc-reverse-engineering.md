@@ -190,6 +190,18 @@ Legend: [O] observed in shipped artifact or data file, [I] inference, [U] unknow
   `arcTypeTravelTriggers`, a semicolon-separated list of words the command bar finds it by besides its title ("clear
   tabs" for Clear Today, "mood board" for New Easel). Cra: ActionAliases.arc holds the lists for
   the commands Cra has, without "extension" for New Boost and "unload" for Close Tab, which name other things in Cra.
+- [O] A command that can't act isn't in the bar (31 Dec, the reporter's recording of Arc's whole Actions list in GitHub
+  #3208, a pinned tab in no split; #3207): Add Split View and Add Left/Right/Bottom Split are listed, and `MainMenu.nib`'s
+  Close this Split Pane, Separate Page from Split View and Expand Current Split aren't. Clear Today, Clear Archive and Reset
+  all tabs in this Space are. In the binary `TypeTravelMainMenuIndex` keeps `itemsByTypeTravelId` and a `MenuItemSnapshot`
+  of each item, with `AlwaysEnabledTypeTravelIDs` beside them [I: it lists the items the menu has enabled, and those;
+  the list's contents weren't read]. Cra: CommandNeed, for the menu bar and the command bar alike.
+- [O] Every action has its own SF Symbol (31 Dec, Arc 1.178.2, `arcTypeTravelIcon` in `MainMenu.nib`, and the reporter's
+  recording of the whole Actions list in GitHub #3208): scissors for Separate Page from Split View, scope for Inspect
+  Elements, heart for Set as Default Browser. The recording gives the ones that aren't menu items: New Folder
+  `plus.circle`, Favorite Tab `star.fill`, Duplicate Current Tab `plus.square.on.square`, Manage Passwords `key.fill`,
+  New Google Doc `doc`, Add Bottom Split `square.split.1x2`. Manage Extensions is `puzzlepiece` in the nib and
+  `puzzlepiece.extension` on screen. Cra: ActionSymbols.
 - [O] Entering and leaving a scope (3 Nov, Arc 1.171, disassembly of `CommandBar.CommandBarContainer` + a 120 fps
   recording of Little Arc, "youtube" Tab): the container's layer gets `arc_commandBarBounce`, a CASpringAnimation on
   `transform` toward scale 0.95 about the centre (damping ratio 0.9, response 0.7: stiffness ≈ 80.57, damping ≈ 16.16,
@@ -1278,8 +1290,8 @@ Duplicate pressed over AX, StorableSidebar.json read after each.
   shows a trash button.
 - [O live] Share Split View… shows the share warning sheet: "Send this Split View to anyone, on any browser.",
   "Anyone with this link can view your Split View. …", Cancel / Copy Link to Split View (offline, no link made).
-- Cra (#600): SidebarMenus.split follows these rows; SplitData.emoji/symbol hold the icon (SpaceIconPicker without
-  its Image tab); the share link is FolderShareLink's, toast "Copied Folder URL".
+- Cra (#600): SidebarMenus.split follows these rows; SplitData.emoji/symbol hold the icon, or
+  iconImage a picture (Cra's own; the picker is a tab's, TabIconPicker); the share link is FolderShareLink's, toast "Copied Folder URL".
 
 ### Clear cookies / cache (Arc 1.171, 30 Oct)
 - [O] Command bar: "clear" lists Clear Cache and Refresh (selected, above the typed row), then "clear", then
@@ -1829,10 +1841,10 @@ so test pages must not use it). Live HID clicks and hovers at 1x, plus a static 
   | Today split, background | one ✕ at the row's end | Archive this item | the whole split is archived |
 
 - [O reporter, 2x screenshots, GitHub #243] With the button shown, a long name's ink ends 20.5 pt before the ✕'s
-  ink (✕ centred 18 pt from the fill's end), so its box ends ~13.5 pt before the button. At rest the rows look the
-  same as Cra's 21 pt tail (not measured). Cra (`TabRowTrailing`): the name's box 15 pt before the first trailing
-  control (13 pt from the label's widened box), 21 pt before the row's end with none; it was 26 pt, kept from the
-  old trailing ↩ button.
+  ink (✕ centred 18 pt from the fill's end), so its box ends ~13.5 pt before the button. At rest the name's box ends
+  about 10 pt before the row's end (9.6 to 11.6, from where two cut names end in 2x pictures of Arc, #3116). Cra
+  (`TabRowTrailing`): the name's box 15 pt before the first trailing control (13 pt from the label's widened box; it
+  was 26 pt, kept from the old trailing ↩ button), 10 pt before the row's end with none (21 until #3116).
 - [O live] ⌘W on several picked tabs closes them all; [O static] a Today tab among them archives every one,
   otherwise they all deselect. The ⌘W keycaps only show on the open row's tooltip.
 - [O live] Split cells: 4 pt inside the fill, 4 pt apart, each favicon 6 pt into its cell. An open split draws
@@ -2056,8 +2068,8 @@ opened from Dia ▸ Import from Another Browser… (stopped before "Begin Import
 - [O] Extensions in Arc and Dia: `User Data/<profile>/Secure Preferences` → extensions.settings;
   location 1 (Web Store) manifests keep `key`, so a copy loaded with --load-extension keeps its ID.
   Cra copies the version folder to `<data dir>/Extensions/<id>` (location 8 in Cra's prefs);
-  verified: 21 of Arc's extensions load with Arc's IDs. [U] Extension storage (Local Extension
-  Settings) is not copied, so sign-ins inside extensions start fresh.
+  verified: 21 of Arc's extensions load with Arc's IDs. Their data comes along too
+  (`ExtensionDataImport`, below).
 - [O] Since GitHub #203 a copy of a Web Store extension (the store's `update_url`, folder named
   after the ID its `key` gives) becomes the store's own install in each profile it loads in, as
   Dia's `ExtensionsController` installs from the store: the first page a profile loads sends
@@ -2157,6 +2169,12 @@ browsers on this Mac read read-only. Dia's onboarding itself was not re-run past
   A login's `scheme` says which kind of sign-in it's for (0 a page's form, 1 Basic, 2 Digest), and Chromium only offers one
   of the same kind; the import keeps it, and a Firefox export's `httpRealm` gives it (#2492). Until 23 Dec every one was
   saved as 0; `repairImportedLogins` sets the ones with a sign-in box's realm (`https://host/<realm>`) to 1, once a profile.
+  Partitioned cookies (`top_frame_site_key`) keep their site and `has_cross_site_ancestor`.
+- [O] Extension data (`ExtensionDataImport`). Chromium keeps an extension's chrome.storage in `Local Extension Settings/<id>`
+  and `Sync Extension Settings/<id>`, and its IndexedDB in `IndexedDB/chrome-extension_<id>_0.*`: folders of its own, so the
+  import copies them whole to `pending-extension-data/<Cra profile>/<id>` and `main.swift` moves them in before Chromium
+  starts. An extension that already has data in the Cra profile keeps all of it. Not copied: its localStorage (one LevelDB
+  for every site), its cookies, service worker caches and the switches in `Secure Preferences` (site access, shortcuts).
 - [O] Cra's own Safe Storage (reported by Rainatsu, 27 Oct 2026). Until then Cra ran Chromium with
   `--use-mock-keychain`, so its profile's v10 values used the public secret "mock_password", and imports
   moved Keychain-protected data under it. Now Chromium reads "Cra Safe Storage" (account "Chromium"):
@@ -2642,6 +2660,8 @@ the arm64 slice. [O] = observed, [I] = inferred.
   "Contains" x.com also takes 500px.com, and "Is equal to" only the front page. It compares the hosts alone (no case,
   port or leading `www.`; a subdomain is another host). Saved as `"match": "contains", "host": true`, which older Cra
   reads as "Contains" instead of failing and losing every route. Scenario external-route-host-equals.
+  In Cra, a route can have several addresses (#2648). As the first one scrolls out of view, + stays at the top
+  until the last one leaves. Clicking it brings the new field into view (#3112, scenario `air-traffic-scroll-add-address`).
 - [O, Arc 1.173.1, reporter of #421 via AppleScript] A URL typed in ⌘T goes through the routes too: a `meet.google.com`
   or `youtube.com` route to Personal, typed from Homelab, switched the window to Personal with the tab there. A typed
   URL that matches nothing stays in the space in use (the Little Arc default does not apply). Not checked: ⌘L on an
@@ -2826,7 +2846,8 @@ Arc's popup this time, so geometry is not measured.
     tested in order with UTType.conforms: Image, Disk Image, PDF, Movie, Audio, Zip Archive, Archive; with no match
     it is the file's extension as it is (`URL.pathExtension`, "Open txt"). Cra: CraCore `DownloadMenu`, the tray and
     Library ▸ Downloads share it (DownloadRowMenu); "Hide from Cra". Which items each state gets was not read; Cra
-    gives finished files the first and third groups, running ones Show in Finder and Cancel Download.
+    gives finished files the first and third groups, running ones Show in Finder and Cancel Download, and one without its
+    file yet Copy Download Link, Cra's own (#3133).
   - Paused rows read "Paused" ("Subtitle copy for a paused download"); no item pauses one. Cra adds Pause Download /
     Resume Download beside Cancel Download (CEF's CefDownloadItemCallback, kept per id in CraCEF.mm).
   - Quitting while downloads run (`applicationShouldTerminate`): "Downloads in progress", "There are downloads in
@@ -3360,8 +3381,10 @@ Request from a Cra user (DM, 31 Oct): "the split tabs being pinned, I also need 
   opens the split; the open split's tile is ONE selected tile with no cut (uniform 240/239/232 on a light theme).
 - Cra: favorites hold splits (`SidebarStore.addToFavorites` lifts a pane to its split, `removeFromFavorites` too),
   `FavoriteTileModel.cells` + `FavoriteTileMetrics.cut` (an even-odd mask, dropped while the split is open), a
-  click opens the split on the pressed pane, the tooltip names the hovered pane, the menu is the split row's with
-  "Remove from Favorites" first. Not seen in Arc: the open split's icons (offline Arc had no favicons).
+  click opens the split on the pressed pane, the tooltip names the hovered pane, the menu has the split row's
+  rows, with Change Icon…, Reset Name and Icon and Rename… after Share Split View… and "Remove from Favorites" last,
+  where a page's favorite has them (Cra's own order; Arc's menu on a split's tile not seen).
+  Not seen in Arc: the open split's icons (offline Arc had no favicons).
   A split with an icon of its own (Change Icon…) is one uncut tile with that icon, as its row; not compared with Arc.
 
 ### Folder previews (Arc 1.171, 31 Oct 2026, Swift metadata + offline Arc, 120 fps recordings)

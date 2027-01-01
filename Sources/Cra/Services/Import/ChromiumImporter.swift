@@ -1,6 +1,6 @@
 import AppKit
 
-// Chrome, Brave, Edge, Vivaldi, Opera, Chromium and Helium (and Arc's and Dia's own
+// Chrome, Brave, Edge, Vivaldi, Opera, Chromium, Helium and Aside (and Arc's and Dia's own
 // Chromium profiles for passwords and cookies). Dia's import lists the same
 // browsers; each profile becomes a space with its bookmarks bar pinned and its
 // last session's tabs in Today.
@@ -297,8 +297,12 @@ enum ChromiumImporter {
     private static func readCookies(_ db: SQLiteSnapshot, key: Data) -> [ImportedCookie] {
         let version = Int(db.scalar("SELECT value FROM meta WHERE key = 'version'") as? String ?? "") ?? 0
         let now = ChromiumTime.now
-        let partitioned = db.columns(of: "cookies").contains("top_frame_site_key") ? "AND top_frame_site_key = ''" : ""
-        return db.rows("SELECT host_key, name, value, encrypted_value, path, expires_utc, creation_utc, last_access_utc, is_secure, is_httponly, samesite FROM cookies WHERE (expires_utc = 0 OR expires_utc > \(now)) \(partitioned)").compactMap { r in
+        // Partitioned cookies need both columns to be told apart; a database from before the second one brings the rest.
+        let columns = db.columns(of: "cookies"), partitions = columns.isSuperset(of: ["top_frame_site_key", "has_cross_site_ancestor"])
+        let extra = partitions ? ", top_frame_site_key, has_cross_site_ancestor" : ""
+        let only = !partitions && columns.contains("top_frame_site_key") ? "AND top_frame_site_key = ''" : ""
+        return db.rows("SELECT host_key, name, value, encrypted_value, path, expires_utc, creation_utc, last_access_utc, is_secure, is_httponly, samesite\(extra) FROM cookies WHERE (expires_utc = 0 OR expires_utc > \(now)) \(only)").compactMap { r in
+            let partition = (r["top_frame_site_key"] as? String).flatMap { $0.isEmpty ? nil : $0 }
             guard let host = r["host_key"] as? String, let name = r["name"] as? String else { return nil }
             var value = r["value"] as? String ?? ""
             if value.isEmpty, let blob = r["encrypted_value"] as? Data, !blob.isEmpty {
@@ -314,7 +318,8 @@ enum ChromiumImporter {
             return ImportedCookie(host: host, name: name, value: value, path: r["path"] as? String ?? "/",
                                   expires: r["expires_utc"] as? Int64 ?? 0, created: r["creation_utc"] as? Int64 ?? now,
                                   lastAccess: r["last_access_utc"] as? Int64 ?? now, secure: (r["is_secure"] as? Int64 ?? 0) != 0,
-                                  httpOnly: (r["is_httponly"] as? Int64 ?? 0) != 0, sameSite: Int(r["samesite"] as? Int64 ?? -1))
+                                  httpOnly: (r["is_httponly"] as? Int64 ?? 0) != 0, sameSite: Int(r["samesite"] as? Int64 ?? -1),
+                                  partition: partition, partitionCrossSite: partition.map { _ in (r["has_cross_site_ancestor"] as? Int64 ?? 0) != 0 })
         }
     }
 

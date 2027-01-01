@@ -268,63 +268,88 @@ public enum MCPAgentPresence {
     public static let targetLimit = 32
 
     /// The toast's text for a call. `target` is the accessible name of the element it acts on,
-    /// when the agent named one by ref; `site` is the tab's host.
-    public static func activity(agent: String, tool: String, arguments: [String: Any], target: String?, site: String?) -> String {
+    /// when the agent named one by ref; `site` is the tab's host;
+    /// `replaying`, whether a replay runs there now (page_recording's stop ends that). Each sentence is one text for translators.
+    public static func activity(agent: String, tool: String, arguments: [String: Any], target: String?, site: String?, replaying: Bool = false) -> String {
         let quoted = target.flatMap(quote)
-        let what: String
         switch tool {
         case "page_click":
-            what = quoted.map { L10n.tr("\(agent) is clicking \($0)") } ?? (site.map { L10n.tr("\(agent) is clicking on \($0)") } ?? L10n.tr("\(agent) is clicking"))
+            if let quoted { return L10n.tr("\(agent) is clicking \(quoted)") }
+            return site.map { L10n.tr("\(agent) is clicking on \($0)") } ?? L10n.tr("\(agent) is clicking")
         case "page_hover":
-            what = quoted.map { L10n.tr("\(agent) is pointing at \($0)") } ?? (site.map { L10n.tr("\(agent) is moving the pointer on \($0)") } ?? L10n.tr("\(agent) is moving the pointer"))
+            if let quoted { return L10n.tr("\(agent) is pointing at \(quoted)") }
+            return site.map { L10n.tr("\(agent) is moving the pointer on \($0)") } ?? L10n.tr("\(agent) is moving the pointer")
         case "page_type", "page_fill":
-            what = quoted.map { L10n.tr("\(agent) is typing in \($0)") } ?? (site.map { L10n.tr("\(agent) is typing on \($0)") } ?? L10n.tr("\(agent) is typing"))
+            if let quoted { return L10n.tr("\(agent) is typing in \(quoted)") }
+            return site.map { L10n.tr("\(agent) is typing on \($0)") } ?? L10n.tr("\(agent) is typing")
         case "page_press":
-            what = (arguments["key"] as? String).flatMap { keys($0, modifiers: arguments["modifiers"] as? String) }.map { L10n.tr("\(agent) is pressing \($0)") }
-                ?? L10n.tr("\(agent) is pressing a key")
+            let pressed = (arguments["key"] as? String).flatMap { keys($0, modifiers: arguments["modifiers"] as? String) }
+            return pressed.map { L10n.tr("\(agent) is pressing \($0)") } ?? L10n.tr("\(agent) is pressing a key")
         case "page_select":
-            what = quoted.map { L10n.tr("\(agent) is choosing in \($0)") } ?? (site.map { L10n.tr("\(agent) is choosing an option on \($0)") } ?? L10n.tr("\(agent) is choosing an option"))
+            if let quoted { return L10n.tr("\(agent) is choosing in \(quoted)") }
+            return site.map { L10n.tr("\(agent) is choosing an option on \($0)") } ?? L10n.tr("\(agent) is choosing an option")
         case "page_scroll":
-            what = site.map { L10n.tr("\(agent) is scrolling \($0)") } ?? L10n.tr("\(agent) is scrolling")
+            return site.map { L10n.tr("\(agent) is scrolling \($0)") } ?? L10n.tr("\(agent) is scrolling")
         case "page_drag":
-            what = quoted.map { L10n.tr("\(agent) is dragging \($0)") } ?? (site.map { L10n.tr("\(agent) is dragging on \($0)") } ?? L10n.tr("\(agent) is dragging"))
+            if let quoted { return L10n.tr("\(agent) is dragging \(quoted)") }
+            return site.map { L10n.tr("\(agent) is dragging on \($0)") } ?? L10n.tr("\(agent) is dragging")
         case "page_upload":
-            what = site.map { L10n.tr("\(agent) is uploading a file to \($0)") } ?? L10n.tr("\(agent) is uploading a file")
+            return site.map { L10n.tr("\(agent) is uploading a file to \($0)") } ?? L10n.tr("\(agent) is uploading a file")
         case "page_navigate", "tab_open":
             let host = (arguments["url"] as? String).flatMap(Self.site)
-            what = host.map { L10n.tr("\(agent) is opening \($0)") } ?? L10n.tr("\(agent) is opening a page")
+            return host.map { L10n.tr("\(agent) is opening \($0)") } ?? L10n.tr("\(agent) is opening a page")
         case "page_history":
             switch arguments["action"] as? String {
-            case "back": what = L10n.tr("\(agent) is going back")
-            case "forward": what = L10n.tr("\(agent) is going forward")
-            default: what = site.map { L10n.tr("\(agent) is reloading \($0)") } ?? L10n.tr("\(agent) is reloading the page")
+            case "back": return L10n.tr("\(agent) is going back")
+            case "forward": return L10n.tr("\(agent) is going forward")
+            default: return site.map { L10n.tr("\(agent) is reloading \($0)") } ?? L10n.tr("\(agent) is reloading the page")
             }
-        case "tab_close": what = L10n.tr("\(agent) is closing a tab")
+        case "tab_close": return L10n.tr("\(agent) is closing a tab")
         case "page_viewport":
-            what = arguments["reset"] as? Bool == true ? (site.map { L10n.tr("\(agent) is resetting the viewport on \($0)") } ?? L10n.tr("\(agent) is resetting the viewport")) : (site.map { L10n.tr("\(agent) is adjusting the viewport on \($0)") } ?? L10n.tr("\(agent) is adjusting the viewport"))
-        case "page_evaluate": what = site.map { L10n.tr("\(agent) is running a script on \($0)") } ?? L10n.tr("\(agent) is running a script")
+            if arguments["reset"] as? Bool == true {
+                return site.map { L10n.tr("\(agent) is resetting the viewport on \($0)") } ?? L10n.tr("\(agent) is resetting the viewport")
+            }
+            return site.map { L10n.tr("\(agent) is adjusting the viewport on \($0)") } ?? L10n.tr("\(agent) is adjusting the viewport")
+        case "page_evaluate":
+            return site.map { L10n.tr("\(agent) is running a script on \($0)") } ?? L10n.tr("\(agent) is running a script")
         case "page_mock":
             switch arguments["action"] as? String {
-            case "list": what = (site.map { L10n.tr("\(agent) is checking mocks on \($0)") } ?? L10n.tr("\(agent) is checking mocks"))
-            case "clear": what = (site.map { L10n.tr("\(agent) is clearing mocks on \($0)") } ?? L10n.tr("\(agent) is clearing mocks"))
-            default: what = (site.map { L10n.tr("\(agent) is mocking requests on \($0)") } ?? L10n.tr("\(agent) is mocking requests"))
+            case "list": return site.map { L10n.tr("\(agent) is checking mocks on \($0)") } ?? L10n.tr("\(agent) is checking mocks")
+            case "clear": return site.map { L10n.tr("\(agent) is clearing mocks on \($0)") } ?? L10n.tr("\(agent) is clearing mocks")
+            default: return site.map { L10n.tr("\(agent) is mocking requests on \($0)") } ?? L10n.tr("\(agent) is mocking requests")
+            }
+        case "page_init_script":
+            switch arguments["action"] as? String {
+            case "list": return site.map { L10n.tr("\(agent) is checking start scripts on \($0)") } ?? L10n.tr("\(agent) is checking start scripts")
+            case "remove": return site.map { L10n.tr("\(agent) is removing a start script on \($0)") } ?? L10n.tr("\(agent) is removing a start script")
+            default: return site.map { L10n.tr("\(agent) is adding a start script on \($0)") } ?? L10n.tr("\(agent) is adding a start script")
+            }
+        case "page_recording":
+            switch arguments["action"] as? String {
+            case "start": return site.map { L10n.tr("\(agent) is recording requests on \($0)") } ?? L10n.tr("\(agent) is recording requests")
+            case "stop" where replaying: return site.map { L10n.tr("\(agent) is ending a replay on \($0)") } ?? L10n.tr("\(agent) is ending a replay")
+            case "stop": return site.map { L10n.tr("\(agent) is ending a recording on \($0)") } ?? L10n.tr("\(agent) is ending a recording")
+            case "replay": return site.map { L10n.tr("\(agent) is replaying a recording on \($0)") } ?? L10n.tr("\(agent) is replaying a recording")
+            default: return site.map { L10n.tr("\(agent) is checking a recording on \($0)") } ?? L10n.tr("\(agent) is checking a recording")
             }
         case "browser_headers":
             switch arguments["action"] as? String {
-            case "list": what = L10n.tr("\(agent) is checking browser header rules")
-            case "clear": what = L10n.tr("\(agent) is clearing browser header rules")
-            default: what = L10n.tr("\(agent) is modifying browser HTTP headers")
+            case "list": return L10n.tr("\(agent) is checking browser header rules")
+            case "clear": return L10n.tr("\(agent) is clearing browser header rules")
+            default: return L10n.tr("\(agent) is modifying browser HTTP headers")
             }
-        case "page_download": what = site.map { L10n.tr("\(agent) is downloading from \($0)") } ?? L10n.tr("\(agent) is downloading a file")
+        case "page_download":
+            return site.map { L10n.tr("\(agent) is downloading from \($0)") } ?? L10n.tr("\(agent) is downloading a file")
         case "site_notes":
-            what = arguments["action"] as? String == "delete"
-                ? site.map { L10n.tr("\(agent) is clearing notes for \($0)") } ?? L10n.tr("\(agent) is clearing notes")
-                : site.map { L10n.tr("\(agent) is saving notes for \($0)") } ?? L10n.tr("\(agent) is saving notes")
-        case "download_cancel": what = L10n.tr("\(agent) is cancelling a download")
-        case "page_pdf": what = site.map { L10n.tr("\(agent) is saving \($0) as a PDF") } ?? L10n.tr("\(agent) is saving a PDF")
-        default: what = L10n.tr("\(agent) is using Cra")
+            if arguments["action"] as? String == "delete" {
+                return site.map { L10n.tr("\(agent) is clearing notes for \($0)") } ?? L10n.tr("\(agent) is clearing notes")
+            }
+            return site.map { L10n.tr("\(agent) is saving notes for \($0)") } ?? L10n.tr("\(agent) is saving notes")
+        case "download_cancel": return L10n.tr("\(agent) is cancelling a download")
+        case "page_pdf":
+            return site.map { L10n.tr("\(agent) is saving \($0) as a PDF") } ?? L10n.tr("\(agent) is saving a PDF")
+        default: return L10n.tr("\(agent) is using Cra")
         }
-        return what
     }
 
     /// Whether keys are written as the Mac does.

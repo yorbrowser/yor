@@ -22,5 +22,5 @@ public enum AppMenu {
     ]
     /// The section Services ▸ ends.
     public static let servicesAfterSection = 1
-    public static let servicesTitle = "Services"
+    public static var servicesTitle: String { L10n.tr("Services") }
 }

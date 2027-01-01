@@ -6,6 +6,11 @@ public enum PictureInPictureRequest {
     /// The engine the page runs in. They treat a video's `disablePictureInPicture` differently.
     public enum Engine: Equatable, Sendable { case chromium, webKit }
 
+    /// WebKit can still name a video after the player released its source (#2210). Checking
+    /// inline alone would lower the sidebar while a loaded video is still moving back to the
+    /// page (#1844). Both scripts call the video in Picture in Picture `pip`.
+    public static let webKitReleasedVideo = "pip.readyState === 0 && pip.webkitPresentationMode === 'inline'"
+
     // A video its page made with `disablePictureInPicture` is taken like any other, for the user's ask (View ▸ Picture
     // in Picture, the sidebar player's button) and as its tab is left; the Site Control Center still turns leaving the
     // tab off for a site. Arc floats such a video too (#2320). Netflix's player makes its video that way
@@ -27,6 +32,25 @@ public enum PictureInPictureRequest {
     /// A WebKit that does refuse an opted-out video is asked again through WebKit's own
     /// presentation mode, the call Safari's menu ends in.
     public static func script(engine: Engine, automatic: Bool, request: Bool) -> String {
+        script(engine: engine, automatic: automatic, request: request, unheard: false)
+    }
+
+    /// The same for a page on `host`, whose player may not hear of a window Cra opened (`isUnheard`).
+    public static func script(engine: Engine, automatic: Bool, request: Bool, host: String?) -> String {
+        script(engine: engine, automatic: automatic, request: request, unheard: engine == .chromium && isUnheard(host: host))
+    }
+
+    /// Whether the page isn't told that Cra's ask took its video out and brought it home (#3245). Douyin opens a video over
+    /// its home page and takes any end of Picture in Picture but its own Back to Tab for its small window being closed:
+    /// it then closes the video too, so coming back to the tab showed the home page. Its videos say
+    /// `disablePictureInPicture`, so it never expects a window but its own, which it opens and hears of as before.
+    public static func isUnheard(host: String?) -> Bool {
+        guard let host = host?.lowercased() else { return false }
+        return host == "douyin.com" || host.hasSuffix(".douyin.com")
+    }
+
+    private static func script(engine: Engine, automatic: Bool, request: Bool, unheard: Bool) -> String {
+        let active = engine == .webKit ? "pip && !(\(webKitReleasedVideo))" : "pip"
         let refused = engine == .webKit
             ? """
             e => {
@@ -38,8 +62,26 @@ public enum PictureInPictureRequest {
               }
             """
             : "e => e.name + ': ' + e.message"
+        // Caught on the document: before the video's own listeners, and after the window's, where Cra's subtitles listen.
         let ask = engine == .webKit
             ? "v.requestPictureInPicture()"
+            : unheard ? """
+            (() => {
+                const optedOut = v.disablePictureInPicture, events = ['enterpictureinpicture', 'leavepictureinpicture'];
+                const home = () => {
+                  for (const name of events) document.removeEventListener(name, hush, true);
+                  if (optedOut) v.disablePictureInPicture = true;
+                };
+                const hush = e => {
+                  if (e.target !== v) return;
+                  e.stopImmediatePropagation();
+                  if (e.type === 'leavepictureinpicture') home();
+                };
+                for (const name of events) document.addEventListener(name, hush, true);
+                v.disablePictureInPicture = false;
+                return v.requestPictureInPicture().catch(e => { home(); throw e; });
+              })()
+            """
             : """
             (() => {
                 if (!v.disablePictureInPicture) return v.requestPictureInPicture();
@@ -51,7 +93,8 @@ public enum PictureInPictureRequest {
             """
         return """
         ((auto, request) => {
-          if (document.pictureInPictureElement) return 'ok';
+          const pip = document.pictureInPictureElement;
+          if (\(active)) return 'ok';
           const area = v => { const r = v.getBoundingClientRect(); return r.width * r.height; };
           const v = [...document.querySelectorAll('video')].filter(v => v.readyState >= 1)
             .filter(v => !auto || (!v.paused && !v.ended && !v.muted && v.volume > 0 && v.videoWidth > 0 && area(v) >= 20000))

@@ -35,13 +35,16 @@ struct FolderIconLookTests {
 
     /// Tabs of one width need three times "Изображение", 327 pt, in a picker of 303.
     @Test func eachTabIsAsWideAsItsWordNeedsAndTogetherTheyFillTheirRoom() {
-        for (labels, standard) in [([34.6, 26.8, 38.7], 160.0), ([51.2, 48, 92], 160), ([51.2, 48], 108)] {
-            let total = IconPickerWidth.tabs(labels: labels, standard: standard)
-            let segments = IconPickerWidth.segments(labels: labels, total: total)
-            #expect(abs(segments.reduce(0, +) + Double(labels.count - 1) - total) < 0.001, "with the lines between them")
-            for (segment, label) in zip(segments, labels) { #expect(segment >= label + 16, "room on both sides of the word") }
-        }
-        #expect(IconPickerWidth.segments(labels: [], total: 160).isEmpty)
+        func fill(_ widths: [Double], gap: Double) -> Double { widths.reduce(0, +) + gap * Double(widths.count - 1) }
+        let english = IconPickerWidth.segments(ideals: [48, 40, 52], total: 208, gap: 2)
+        #expect(english == [68, 68, 68], "one width while every word has room")
+        let russian: [Double] = [61, 58, 99]
+        let widths = IconPickerWidth.segments(ideals: russian, total: 233, gap: 2)
+        #expect(abs(fill(widths, gap: 2) - 233) < 0.001)
+        for (width, word) in zip(widths, russian) { #expect(width >= word, "no word is cut") }
+        let tight = IconPickerWidth.segments(ideals: russian, total: 160, gap: 2)
+        #expect(abs(fill(tight, gap: 2) - 160) < 0.001, "never past the picker's edge")
+        #expect(IconPickerWidth.segments(ideals: [], total: 160, gap: 2).isEmpty)
     }
 
     @Test func theSwitchIsOffUntilTurnedOn() throws {

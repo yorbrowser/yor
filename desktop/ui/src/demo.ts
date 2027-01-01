@@ -335,7 +335,7 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
       state.bar = search("");
     } else if (id === "newTab") { if (state.bar) delete state.bar; else state.bar = ask(""); }
     else if (id === "editURL") { delete state.bar; state.bar = { ...ask(url ?? "", false), rows: [], places: 0 }; }
-    else if (id === "askPermission") state.permission = { n: 1, question: "Allow meet.example.com to access your camera, microphone?", message: "https://meet.example.com/ wants to use your camera and microphone", symbol: "camera.fill" };
+    else if (id === "askPermission") state.permission = { n: 1, question: "Allow meet.example.com to access your camera, microphone?", message: "https://meet.example.com/ wants to use your camera and microphone", symbol: "camera.fill", waits: 0.5 };
     else if (id === "checkForUpdates") {
       state.updateCard = { title: "An update is ready!", subtitle: "Click to restart" };
       state.update = { version: "0.1.0-alpha.2", status: "You have v0.1.0-alpha.2. Would you like to install v0.1.0-alpha.3 now?", button: { title: "Install and Relaunch", action: "restart" }, plain: { title: "Remind me Later", action: "later" },

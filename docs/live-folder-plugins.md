@@ -160,7 +160,8 @@ imports, filesystem access and browser globals are not exposed. Promise results 
 | `pageChanged(input)` | `url`, `previousURL`, `settings`, `state` | `{state, refreshAfter, checkSignIn}` |
 
 `pageChanged` runs only when a tab in the folder’s profile moves to or from one of the folder’s
-session origins; other addresses never start the helper. `checkSignIn` refreshes a folder that waits
+session origins; other addresses never start the helper. When only one of the two is on those origins, the
+other comes as an empty string. `checkSignIn` refreshes a folder that waits
 for a sign-in 2 s after such pages stop loading (at most once per 10 s).
 
 `describe()` returns `folderTitle`, `menuTitle`, `icon`, `filters` and `statusMessages`. Each filter

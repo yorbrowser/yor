@@ -344,7 +344,7 @@ public enum DesktopSettings {
                         (L10n.tr("Player"), ["sidebarPlayer", "nowPlayingTint", "nowPlayingStyle", "nowPlayingArtworkGradient"])]
         case .commandBar: [(nil, ["commandBarSiteColor", "siteSearchHistory", "dialogsInSpaceColor", "commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"]), (nil, ["excludedSites", "quickActions"])]
         case .previews: [(nil, ["folderPreviews", "calendarHoverPreview", "favoritePreviews", "outlookCalendarPreviews", "outlookMailPreviews", "recentPagesPreviews", "notionCalendarPreviews", "pullRequestPreviews"])]
-        case .behavior: [(nil, ["reuseExistingTabs", "tidyTabs", "manualTabHeaders", "sharedFavorites", "favoritesInDraggedOutWindows", "openPinnedTabsInToday", "autoArchiveToast", "followSidebarOrderOnClose", "sidebarCloseDirection", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
+        case .behavior: [(nil, ["reuseExistingTabs", "tidyTabs", "manualTabHeaders", "sharedFavorites", "favoritesInDraggedOutWindows", "openPinnedTabsInToday", "autoArchiveToast", "followSidebarOrderOnClose", "sidebarCloseDirection", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection", "sidebarDragMakesSplits",
                                 "recentTabsInCurrentSpace", "tabSwitcherRingsAcrossSpaces", "fadeUnloadedTabs", "resetPinnedTabsOnLaunch", "loadPinnedTabsOnLaunch", "renamedPinnedTabsShowPage", "libraryClickBesideCloses"]),
                          (L10n.tr("Links"), ["routes", "linkHandlers", "installedApps", "appLinks"]),
                          (L10n.tr("Videos"), ["pictureInPictureTucksAway", "autoPictureInPicture", "autoPictureInPictureOnSpaceSwitch", "autoPictureInPictureOnMinimize"])]
@@ -619,6 +619,7 @@ public enum DesktopSettings {
         case "pullRequestPreviews": .toggle(L10n.tr("GitHub Pull Requests"), "", \.pullRequestPreviews)
         case "tabSwitcherRingsAcrossSpaces":
             .toggle(L10n.tr("Ring tabs the tab switcher brings from another Space"), L10n.tr("A tab Ctrl+Tab brings from another Space gets a ring."), \.tabSwitcherRingsAcrossSpaces)
+        case "sidebarDragMakesSplits": .toggle(L10n.tr("Drag a tab onto another to split them"), L10n.tr("Off, dragging in the sidebar only moves tabs."), \.sidebarDragMakesSplits)
         case "recentTabsInCurrentSpace":
             .toggle(L10n.tr("Ctrl+Tab stays in the current Space"), L10n.tr("Ctrl+Tab lists recent tabs from this Space only."), \.recentTabsInCurrentSpace)
         case "resetPinnedTabsOnLaunch":

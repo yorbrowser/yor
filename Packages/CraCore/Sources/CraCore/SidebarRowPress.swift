@@ -57,4 +57,16 @@ public enum SidebarRowPress {
         case .other: return false
         }
     }
+
+    /// macOS counts `NSEvent.clickCount` across views and windows, so a second click after an ignored
+    /// activation click, a dismissed popover or another row closing under the pointer still arrives
+    /// with `clickCount >= 2`. Only a click preceded by an accepted click on this row within
+    /// `doubleClickInterval` keeps a multi-click count (normalized to `2` so a real pair after a
+    /// downgraded orphan click still triggers rename); otherwise it starts a fresh single click.
+    public static func effectiveClickCount(_ clickCount: Int, priorClickAt: TimeInterval?,
+                                           now: TimeInterval, doubleClickInterval: TimeInterval) -> Int {
+        guard clickCount >= 2 else { return clickCount }
+        guard let prior = priorClickAt, now >= prior, now - prior <= doubleClickInterval else { return 1 }
+        return 2
+    }
 }

@@ -85,7 +85,9 @@ extension TidyDownloadsService {
     typealias MoveFile = @Sendable (String, String, TidyDownloadFiles.Identity?, @escaping @MainActor @Sendable () -> Bool) async -> TidyDownloadFiles.Move?
 
     /// Called only for a running download. Terminal notifications must not recapture a source.
-    func noteSource(_ id: UInt32, window: UUID, tabID: UUID, tab: TabData, referrer: TabData?) {
+    /// An incognito download is never renamed, so its page isn't kept either.
+    func noteSource(_ id: UInt32, window: UUID, tabID: UUID, tab: TabData, referrer: TabData?, incognito: Bool = false) {
+        guard !incognito else { return }
         let key = Key(download: id, window: window)
         if sources[key] == nil, requests[key] == nil {
             sources[key] = Source(tab: tabID, snapshot: TidyDownloads.Source(tab: tab, referrer: referrer))
@@ -149,11 +151,12 @@ extension TidyDownloadsService {
     /// The service also rejects duplicate finishes while inference is pending, without retaining
     /// a process-lifetime set of completed Chromium identifiers.
     @discardableResult
-    func finished(_ id: UInt32, path: String, downloadURL: String, window: UUID, store: SidebarStore,
+    func finished(_ id: UInt32, path: String, downloadURL: String, window: UUID, store: SidebarStore, incognito: Bool = false,
                   ownerEligible: @escaping () -> Bool, moved: @escaping (String) -> Void) -> Task<Void, Never>? {
         let key = Key(download: id, window: window)
         let source = sources.removeValue(forKey: key)?.snapshot
-        guard requests[key] == nil, store.settings.tidyDownloads, modelAvailable(), ownerEligible(),
+        // An incognito download keeps the name it came with: its page and address aren't read for a better one.
+        guard !incognito, requests[key] == nil, store.settings.tidyDownloads, modelAvailable(), ownerEligible(),
               store.prefs.windows.contains(where: { $0.id == window }), !path.isEmpty else { return nil }
         let original = (path as NSString).lastPathComponent
         let language = Locale.preferredLanguages.first.flatMap {

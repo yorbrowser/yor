@@ -107,6 +107,9 @@ final class SidebarPressFill {
         CATransaction.commit()
     }
 
+    /// Scenarios (cra://debug?boxCorners=<label>, #3076): the fill's corner over its shorter side, "<r>/<side>".
+    var debugCorner: String { String(format: "%.0f/%.0f", layer.cornerRadius, min(layer.bounds.width, layer.bounds.height)) }
+
     /// Scenarios (#1750): the effective fill scale, whether the fill or the whole button shrinks.
     var debugScale: String {
         String(format: "%.2f", Double(layer.transform.m11 * (layer.superlayer?.transform.m11 ?? 1)))

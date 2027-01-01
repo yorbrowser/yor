@@ -2296,7 +2296,8 @@ extension SettingsSyncService {
         store.waitForSecondaryLoad()
         let now = clock.now
         var open: [ArchivedItem] = []
-        var gone = ArchiveSync.gone(seen: cloud.archiveLocal.seen, after: store.archive, known: cloud.archiveLocal.goneByID, now: now)
+        var gone = ArchiveSync.gone(seen: cloud.archiveLocal.seen, after: store.archive, limit: ArchiveLimit.kept,
+                                    known: cloud.archiveLocal.goneByID, now: now)
         if let data = cloud.remoteArchive(), let remote = ArchiveSync.decode(data) {
             let here = Set(remote.entries.map(\.id).filter { store.items[$0] != nil })
             let merged = ArchiveSync.merge(local: store.archive, gone: gone, remote: remote, inSidebar: here, now: now)

@@ -197,7 +197,7 @@
   .title.header { font-size: 13px; font-weight: 600; color: var(--sectionTitle); }
   .tabs { display: none; flex: none; margin-right: 8px; font-size: 11px; font-weight: 500; color: var(--tertiary); }
   .row:hover .tabs { display: block; }
-  .open { display: flex; align-items: center; gap: var(--tabTitleGap); flex: 1; min-width: 0; height: 100%; padding: 0 21px 0 var(--rowLeading); }
+  .open { display: flex; align-items: center; gap: var(--tabTitleGap); flex: 1; min-width: 0; height: 100%; padding: 0 10px 0 var(--rowLeading); }
   /* [TabRowTrailing] 21 to the row's end, or 15 to its first button, dot or face. */
   .row:hover > .open, .trails > .open, .row:has(> .close:focus-visible) > .open { padding-right: 15px; }
   .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -246,7 +246,7 @@
   /* [SidebarDragStill] The pointer that carries a row lights none: Chromium leaves it on the one it was taken from. */
   .dragged:not(.selected, .picked, .tinted, .coloured):hover { background-color: transparent; }
   .dragged.tinted:not(.selected, .picked):hover { background-color: color-mix(in srgb, var(--tint) 20%, transparent); }
-  .dragged:hover > .open { padding-right: 21px; }
+  .dragged:hover > .open { padding-right: 10px; }
   .dragged.folder:hover > .open:not(:last-child) { padding-right: 19px; }
   .dragged:not(.selected):hover > .close, .dragged:hover .region, .dragged:hover .tabs { display: none; }
   .dragged:hover > .dot, .dragged:hover > .agent { display: grid; }

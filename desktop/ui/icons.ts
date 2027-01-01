@@ -50,6 +50,10 @@ const words: Record<string, string> = { ellipsis: "dots-three", cursorarrow: "cu
   arrow: "arrow-right", arrowshape: "arrow-fat-right", arrowtriangle: "caret-right", chevron: "caret-right", dollarsign: "currency-dollar", eurosign: "currency-eur", bitcoinsign: "currency-btc", moonphase: "moon", earbuds: "headphones",
   hifispeaker: "speaker-hifi", poweroutlet: "plug", shoe: "sneaker", slider: "sliders-horizontal", capsule: "pill", wave: "waves", mug: "coffee", rosette: "medal", internaldrive: "hard-drive", display: "monitor", server: "hard-drives", "square-grid-2x2": "squares-four", archivebox: "archive" };
 
+// The command bar's that neither set has by that name (CraCore's ActionSymbols).
+const commands: Record<string, string> = { "macwindow.on.rectangle": "browsers", "macwindow.badge.plus": "app-window", paintbrush: "paint-brush", "quote.bubble": "chat-circle-text", "rectangle.topthird.inset.filled": "browser",
+  curlybraces: "brackets-curly", scope: "crosshair", pin: "push-pin", "bubbles.and.sparkles": "chats-circle", "pip.enter": "picture-in-picture", "rotate.right": "arrow-clockwise", video: "video-camera" };
+
 /** What else can be drawn, by its name alone; for what only comes close, `near`: a space of the Mac's may have any of them. */
 export function more(): More {
   const taken = picker().symbols, data = swift("Packages/CraCore/Sources/CraCore/SFSymbolCatalog+Data.swift");
@@ -75,6 +79,7 @@ export function more(): More {
         out.rows.push([name, categories.split(",").filter(Boolean), keywords.toLowerCase().split(/[, ]/).filter(Boolean)]);
     }
   }
+  for (const [name, drawn] of Object.entries(commands)) if (!taken[name]) out.symbols[name] = weigh(name, drawn);
   for (const id of new Set([...Object.values(out.symbols), ...Object.values(out.near)])) out.glyphs[id] = glyph(id);
   return out;
 }

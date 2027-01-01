@@ -10,3 +10,6 @@ xcuserdata/
 .swiftpm/
 __pycache__/
 /.local/
+
+# What a build that counts its lines leaves when it is started by hand (scripts/behaviour-trace.py)
+*.profraw

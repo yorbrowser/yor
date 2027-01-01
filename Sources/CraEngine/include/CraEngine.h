@@ -40,6 +40,19 @@ typedef NS_ENUM(NSInteger, CraDownloadState) {
     /// Chrome dropped it from its own list (an extension's chrome.downloads.erase, chrome://downloads' Remove), after
     /// its last update: Cra's rows go too (GitHub #1382).
     CraDownloadStateRemoved = 4,
+    /// Chromium has all its bytes and holds it for an answer, Keep or Discard; `hold` says why (GitHub #3051). An engine
+    /// built before this reports it in progress.
+    CraDownloadStateHeld = 5,
+};
+
+/// Why Chromium holds a download (GitHub #3051).
+typedef NS_ENUM(NSInteger, CraDownloadHold) {
+    CraDownloadHoldNone = 0,
+    /// Its page or its address isn't secure (http).
+    CraDownloadHoldInsecure = 1,
+    CraDownloadHoldDangerous = 2,
+    /// An enterprise policy blocks it: Chromium offers no Keep.
+    CraDownloadHoldBlocked = 3,
 };
 
 /// What a download's menu asks of it (GitHub #272).
@@ -47,6 +60,10 @@ typedef NS_ENUM(NSInteger, CraDownloadControl) {
     CraDownloadControlPause = 0,
     CraDownloadControlResume = 1,
     CraDownloadControlCancel = 2,
+    /// Only for a held download (GitHub #3051): an engine built before it takes these for a cancel.
+    CraDownloadControlKeep = 3,
+    /// Removes the file and drops the download from Chrome's list.
+    CraDownloadControlDiscard = 4,
 };
 
 /// Where a page's context menu opens a link that isn't for a tab.
@@ -78,6 +95,8 @@ typedef NS_ENUM(NSInteger, CraMediaSessionState) {
 };
 
 CRA_EXPORT @interface CraDownloadInfo : NSObject
+/// Unique across profiles while Cra runs and never used again, on every report of one download. Not Chromium's own
+/// number, which is per profile and what chrome.downloads shows extensions (GitHub #3052).
 @property (nonatomic) uint32_t identifier;
 @property (nonatomic, copy) NSString *url;
 @property (nonatomic, copy) NSString *fullPath;
@@ -91,6 +110,8 @@ CRA_EXPORT @interface CraDownloadInfo : NSObject
 /// The page's menu asked a place for it (Save Image As…, Save Link As…, an extension's saveAs: true): Chromium's
 /// TARGET_DISPOSITION_PROMPT. It asks where to save whatever the profile's Download location says (#2321).
 @property (nonatomic) BOOL saveAs;
+/// Why `state` is held, none otherwise. A file held twice says the other reason once the first is kept (GitHub #3051).
+@property (nonatomic) CraDownloadHold hold;
 @end
 
 /// The connection of the page on screen (Chromium's SSL status of the visible navigation entry).
@@ -773,7 +794,8 @@ CRA_EXPORT @interface CraEngineRuntime : NSObject
 + (void)setAppLinkHandler:(BOOL (^)(CraBrowser *browser, NSString *url, BOOL userGesture))handler;
 /// While the app-link handler runs (GitHub #785): the origin that started the address it is asked about, serialized
 /// ("https://zoom.us", "chrome-extension://<id>"; an extension's chrome.tabs.update is the extension's own), nil when
-/// there is none. Chrome's dialog names it and remembers "Always allow" for it.
+/// there is none. A sandboxed frame's is the site it came from, never rememberable. Chrome's dialog names it and
+/// remembers "Always allow" for it.
 + (nullable NSString *)appLinkInitiatingOrigin;
 /// Whether Chrome may remember "Always allow" for that origin (a potentially trustworthy one).
 + (BOOL)appLinkOriginIsRememberable;
@@ -799,7 +821,8 @@ CRA_EXPORT @interface CraEngineRuntime : NSObject
 + (void)setSaveAsDownloadDestinationHandler:(void (^)(NSString * _Nullable profilePath, NSString *suggestedName, BOOL saveAs,
                                                       void (^completion)(NSString * _Nullable path)))handler;
 /// Pauses, resumes or cancels a download still in progress, from its row's menu (GitHub #272); NO
-/// when Chromium has no download in progress by that id. Its next update reports the change.
+/// when Chromium has no download in progress by that id. Its next update reports the change. Keep and
+/// Discard answer a held one, and are NO for any other (GitHub #3051).
 + (BOOL)controlDownload:(uint32_t)identifier action:(CraDownloadControl)action;
 /// Renderer trouble and failed loads, for Cra's performance recorder (GitHub #91): `kind` is
 /// terminated, unresponsive, responsive or loadError; `detail` how it ended or the net error

@@ -84,10 +84,10 @@ extension AppDelegate {
         }
         // l10nMenus=<label>: the menu bar's titles, two levels down, that aren't in the pseudo-language
         // (CRA_PSEUDO_L10N=1, scenario l10n-pseudo, #240), and how many items do nothing (dead: an item made for an
-        // action id Cra doesn't have). AppKit's own (Services, the window list) are left out.
+        // action id Cra doesn't have). AppKit's own (what's in Services, the window list) are left out.
         if let label = dict["l10nMenus"] {
             // AppKit's own rows, in the Mac's language whatever Cra's is, and the engine's name and number.
-            let notOurs: Set<String> = ["Services", "Writing Tools", "AutoFill", "Start Dictation…", "Emoji & Symbols",
+            let notOurs: Set<String> = ["Writing Tools", "AutoFill", "Start Dictation…", "Emoji & Symbols",
                                         EngineVersion.label(chromium: CraEngineRuntime.chromiumVersion())]
             var titles: [String] = [], dead: [String] = []
             func walk(_ menu: NSMenu, depth: Int) {
@@ -244,8 +244,12 @@ extension AppDelegate {
             return true
         }
         if let id = dict["extensionAction"] { main.runExtensionAction(id); return true }
-        // extensionsMenuPick=<id>: the extension's row in the menu bar's Extensions menu, picked (#2434).
+        // extensionsMenuPick=<id>: the extension's row in the menu bar's Extensions menu, picked (#2434). With `menuTitle=1`
+        // the menu's title is on screen, as it is for a person's pick: 80 pt wide, 400 pt into the first screen's menu bar.
         if let id = dict["extensionsMenuPick"] {
+            ExtensionsMenu.scenarioTitle = dict["menuTitle"] == "1" ? NSScreen.screens.first.map {
+                NSRect(x: $0.frame.minX + 400, y: $0.visibleFrame.maxY, width: 80, height: $0.frame.maxY - $0.visibleFrame.maxY)
+            } : nil
             let menu = NSApp.mainMenu?.items.compactMap(\.submenu).first { $0.delegate is ExtensionsMenu }
             menu.map { $0.delegate?.menuNeedsUpdate?($0) }
             let row = menu?.items.firstIndex { $0.representedObject as? String == id }
@@ -291,16 +295,17 @@ extension AppDelegate {
             return true
         }
         // floatingSidebarPiP=<label> (#1844): for 3 s, every 50 ms, whether another app's window at the system Picture in
-        // Picture window's level is over the floating sidebar's panel where they meet. "floating sidebar pip <label>:
-        // samples=<n> seen=<with that window up> covered=<with it over the sidebar> level=<the panel's, highest>".
+        // Picture window's level is over the floating sidebar where they meet: its panel, or the window it is drawn in
+        // (FloatingSidebarController.drawnIn). "floating sidebar pip <label>: samples=<n> seen=<with that window up>
+        // covered=<with it over the sidebar> level=<that window's, highest>".
         if let label = dict["floatingSidebarPiP"] {
             let pid = Int(ProcessInfo.processInfo.processIdentifier)
             var samples = 0, seen = 0, covered = 0, level = Int.min
             func sample() {
-                guard let panel = main.floatingSidebar?.panelWindow, panel.windowNumber > 0 else { return }
+                guard let (drawn, frame) = main.floatingSidebar?.drawnIn, drawn.windowNumber > 0 else { return }
                 samples += 1
-                level = max(level, panel.level.rawValue)
-                let n = CGWindowID(panel.windowNumber)
+                level = max(level, drawn.level.rawValue)
+                let n = CGWindowID(drawn.windowNumber)
                 func bounds(_ w: [String: Any]) -> CGRect? {
                     (w[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0 as CFDictionary) }
                 }
@@ -309,7 +314,8 @@ extension AppDelegate {
                 }
                 let all = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []
                 if all.contains(where: isSystemPiP) { seen += 1 }
-                let own = (CGWindowListCopyWindowInfo(.optionIncludingWindow, n) as? [[String: Any]])?.first.flatMap(bounds) ?? .zero
+                // The window server counts from the top of the first screen.
+                let own = CGRect(x: frame.minX, y: (NSScreen.screens.first?.frame.maxY ?? 0) - frame.maxY, width: frame.width, height: frame.height)
                 let above = CGWindowListCopyWindowInfo(.optionOnScreenAboveWindow, n) as? [[String: Any]] ?? []
                 if above.contains(where: { isSystemPiP($0) && (bounds($0)?.intersects(own) ?? false) }) { covered += 1 }
             }
@@ -622,8 +628,13 @@ extension AppDelegate {
         // the page's process, written by Cra itself (crash-hung-page-dump-rosetta). `dumps`: the reports there are.
         if dict["dumpHungPage"] != nil {
             main.currentBrowser?.dumpHungPage { found in
-                let files = FileManager.default.enumerator(at: AppPaths.supportDir, includingPropertiesForKeys: nil)
-                let dumps = files?.compactMap { $0 as? URL }.filter { $0.pathExtension == "dmp" }.count ?? 0
+                // Chrome keeps the report in the home folder. A scenario's own is beside its data folder, behind a link
+                // there, and an enumerator doesn't follow links.
+                let folders = [AppPaths.supportDir, AppPaths.supportDir.appendingPathComponent("home").resolvingSymlinksInPath()]
+                let dumps = folders.reduce(0) { count, folder in
+                    let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)
+                    return count + (files?.compactMap { $0 as? URL }.filter { $0.pathExtension == "dmp" }.count ?? 0)
+                }
                 CraLog.note("Cra hung page dump: process=\(found ? "found" : "none") dumps=\(dumps)")
             }
             return true
@@ -1032,6 +1043,8 @@ extension AppDelegate {
         // the Library page its sidebar shows (#590) and the profile its pages load in (#954).
         if let label = dict["browserWindows"] {
             CraLog.note("browser windows \(label): count=\(mainWindows.filter { $0.window?.isVisible == true }.count)")
+            CraLog.note("browser window sizes \(label): " + mainWindows.compactMap(\.window).filter(\.isVisible)
+                .map { "\(Int($0.frame.width))x\(Int($0.frame.height))" }.joined(separator: " "))
             for m in mainWindows {
                 let space = m.focusedSpace
                 let tabs = (store.tabs(under: space.pinnedContainerID) + store.tabs(under: space.todayContainerID)).compactMap { $0.tab?.url }
@@ -1159,9 +1172,11 @@ extension AppDelegate {
         }
         // permissionCard[=<button>]: the permission card up, where it sits on its page and
         // whether it took the window's key, then presses that button (#371), with click=1 by a click on it through the event
-        // queue (a card, #2494). label=<label>: then how many cards are on screen.
+        // queue (#2494), made `after` seconds from when the prompt came up when that is given.
+        // label=<label>: then how many cards are on screen.
         if let button = dict["permissionCard"] {
-            CraLog.note(PermissionPopover.debug(press: button.isEmpty || button == "1" ? nil : button, click: dict["click"] == "1"))
+            CraLog.note(PermissionPopover.debug(press: button.isEmpty || button == "1" ? nil : button, click: dict["click"] == "1",
+                                                after: dict["after"].flatMap(TimeInterval.init)))
             if let label = dict["label"] { CraLog.note("permission card panels \(label): \(PermissionPopover.panelsShown)") }
             return true
         }
@@ -1183,6 +1198,13 @@ extension AppDelegate {
         if let label = dict["dialogField"] {
             guard let dialog = AppDialog.presented, dialog.isShowing else { CraLog.note("dialog field \(label): no dialog"); return true }
             CraLog.note("dialog field \(label): \(dialog.debugField)")
+            return true
+        }
+        // dialogMessage=<label>: the open dialog's message and its checkbox's words: who asks to open an app, and for whom
+        // "Always allow" is offered.
+        if let label = dict["dialogMessage"] {
+            guard let dialog = AppDialog.presented, dialog.isShowing else { CraLog.note("dialog message \(label): no dialog"); return true }
+            CraLog.note("dialog message \(label): \(dialog.message) box=\(dialog.suppressionTitle ?? "none")")
             return true
         }
         // dialogMark=<text>: an input method's text not yet confirmed (marked, underlined) in the open dialog's field, as
@@ -1297,6 +1319,13 @@ extension AppDelegate {
             CraLog.note("tab mute \(label): \(rows.isEmpty ? "none" : rows.joined(separator: ", "))")
             return true
         }
+        // screenRefresh=<seconds>|off: every display says that is its shortest refresh interval, as a display with a broken
+        // description might, and Chromium reads its displays again: "screen refresh: <seconds>" (#3048).
+        if let value = dict["screenRefresh"] {
+            DebugScreenRefresh.set(Double(value))
+            CraLog.note("screen refresh: \(NSScreen.main?.minimumRefreshInterval ?? 0)")
+            return true
+        }
         // pickedCopy=<c2,s3…>[&label=]: rows ⌘/⇧-clicked, then ⇧⌘C typed; see testPickedCopy (#322).
         if let clicks = dict["pickedCopy"] {
             main.testPickedCopy(clicks: clicks, label: dict["label"] ?? clicks)
@@ -1363,9 +1392,10 @@ extension AppDelegate {
         }
         // dropLink=<url>[&name=<link text>][&before=<text>|&onto=<text>]: a link let go on the focused
         // space's list, below the last row, or on the top or the middle of the row whose tab's URL
-        // holds the text (#419).
+        // holds the text (#419). With reference=1 a file:// address goes as the Finder's file reference (#3247).
         if let url = dict["dropLink"] {
-            main.testDropLink(url, name: dict["name"], row: dict["before"] ?? dict["onto"], onto: dict["onto"] != nil)
+            main.testDropLink(url, name: dict["name"], row: dict["before"] ?? dict["onto"], onto: dict["onto"] != nil,
+                              reference: dict["reference"] == "1")
             return true
         }
         // dropText=<text>: that text let go on the tab list as a page's selection drags it, plain text only (#926).
@@ -1668,6 +1698,27 @@ private enum UnusedKeyCount {
             MainActor.assumeIsolated { count += 1 }
         }
         method_setImplementation(method, imp_implementationWithBlock(block))
+    }
+}
+
+/// The shortest refresh interval macOS gives for a display, replaced for cra://debug?screenRefresh= (#3048).
+@MainActor
+enum DebugScreenRefresh {
+    private typealias IntervalIMP = @convention(c) (AnyObject, Selector) -> TimeInterval
+    nonisolated(unsafe) private static var interval: TimeInterval?
+    private static var replaced = false
+
+    /// nil gives the displays their own interval back.
+    static func set(_ seconds: TimeInterval?) {
+        interval = seconds
+        let sel = #selector(getter: NSScreen.minimumRefreshInterval)
+        if !replaced, let method = class_getInstanceMethod(NSScreen.self, sel) {
+            replaced = true
+            let original = unsafeBitCast(method_getImplementation(method), to: IntervalIMP.self)
+            let block: @convention(block) (AnyObject) -> TimeInterval = { interval ?? original($0, sel) }
+            method_setImplementation(method, imp_implementationWithBlock(block))
+        }
+        NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
     }
 }
 

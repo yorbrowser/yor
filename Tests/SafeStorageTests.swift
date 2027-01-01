@@ -1,5 +1,6 @@
 import CraCore
 import Foundation
+import Security
 import SQLite3
 
 /// Minimal stand-in for `AppPaths` so the harness compiles `SafeStorage.swift`
@@ -58,8 +59,12 @@ struct SafeStorageTests {
     private static var passed = 0
 
     static func main() {
+        run("automaticRelaunchNeedsTheExistingItem", automaticRelaunchNeedsTheExistingItem)
+        run("automaticRelaunchStartsWithoutAnItem", automaticRelaunchStartsWithoutAnItem)
+        run("onlyAnAbsentItemIsMissing", onlyAnAbsentItemIsMissing)
         run("markerWriteFailureStillSetsUsesKeychain", markerWriteFailureStillSetsUsesKeychain)
         run("prepareWithAndWithoutMarkerWhenProfileBusy", prepareWithAndWithoutMarkerWhenProfileBusy)
+        run("prepareWithoutTheKeychainKeyNeverTouchesIt", prepareWithoutTheKeychainKeyNeverTouchesIt)
         run("prepareSkipsWhenNotEligibleOrNoSecret", prepareSkipsWhenNotEligibleOrNoSecret)
         run("prepareWithMissingRootSucceedsAndWritesMarker", prepareWithMissingRootSucceedsAndWritesMarker)
         run("migrateNormalDBAndSkipsAlreadyMigrated", migrateNormalDBAndSkipsAlreadyMigrated)
@@ -165,6 +170,82 @@ struct SafeStorageTests {
         let encrypted = ChromiumCrypto.encrypt(Data(plaintext.utf8), key: mockKey)
         expect(insertBlob(db, sql: "INSERT INTO cookies (name, encrypted_value) VALUES ('sid', ?)", blob: encrypted), "insert cookie")
         return url
+    }
+
+    private static func automaticRelaunchNeedsTheExistingItem() throws {
+        try withTempDir { root in
+            let db = try createCookiesDB(at: root.appendingPathComponent("Default"), plaintext: "session")
+            SafeStorage.prepare(profileIsFree: true, root: root, canMigrate: { true }, readSecret: { testSecret })
+            let saved = try Data(contentsOf: db)
+            var reads = 0
+            func open(_ available: SafeStorage.StoredSecret, automatic: Bool = true, allowed: Bool = true) -> Bool {
+                SafeStorage.prepare(profileIsFree: true, mayUseKeychainKey: allowed, root: root,
+                                    canMigrate: { false }, readSecret: { fatalError("unexpected migration") })
+                return SafeStorage.canStartChromium(automaticUpdate: automatic) {
+                    reads += 1
+                    return available
+                }
+            }
+            expect(open(.refused, automatic: false), "a normal launch keeps the lazy lookup")
+            expect(open(.refused, allowed: false), "a test launch stays on its mock key")
+            expect(reads == 0, "neither launch probes the Keychain")
+            expect(!open(.refused), "a denied Keychain read stops Chromium before it loads the cookies")
+            expect(!open(.found("")), "an empty item cannot open the profile")
+            let preserved = try Data(contentsOf: db)
+            expect(saved == preserved, "failed attempts left the cookie database untouched")
+            expect(open(.found(testSecret)), "the same profile opens on the next launch after unlock")
+            expect(reads == 3, "each automatic launch checks the item once")
+        }
+    }
+
+    // A reset login Keychain, or a data folder brought from another Mac: the profile's marker is there and the item is not.
+    // Stopping would leave Cra closed for good, since nothing can be unlocked.
+    private static func automaticRelaunchStartsWithoutAnItem() throws {
+        try withTempDir { root in
+            SafeStorage.prepare(profileIsFree: true, root: root, canMigrate: { true }, readSecret: { testSecret })
+            SafeStorage.prepare(profileIsFree: true, root: root, canMigrate: { false }, readSecret: { fatalError("unexpected migration") })
+            expect(SafeStorage.usesKeychain, "the profile is the Keychain's")
+            expect(SafeStorage.canStartChromium(automaticUpdate: true) { .missing }, "a missing item doesn't keep Cra closed")
+            expect(!SafeStorage.canStartChromium(automaticUpdate: true) { .refused }, "one that is there and refused does")
+        }
+    }
+
+    // What macOS answers for the item, as Cra tells it apart: a refusal read as "none" would start Chromium without the key.
+    private static func onlyAnAbsentItemIsMissing() throws {
+        func answer(_ status: OSStatus, _ item: AnyObject? = nil) -> String {
+            switch SafeStorage.storedSecret(status: status, item: item) {
+            case .found(let secret): return "found \(secret)"
+            case .missing: return "missing"
+            case .refused: return "refused"
+            }
+        }
+        expect(answer(errSecSuccess, Data("key".utf8) as NSData) == "found key", "the item's own secret")
+        expect(answer(errSecItemNotFound) == "missing", "no item")
+        let errSecInDarkWake: OSStatus = -25320
+        for status in [errSecInteractionNotAllowed, errSecAuthFailed, errSecUserCanceled, errSecInDarkWake, errSecNoSuchKeychain] {
+            expect(answer(status) == "refused", "status \(status) is no missing item")
+        }
+        expect(answer(errSecSuccess, Data([0xff, 0xfe]) as NSData) == "refused", "an item that isn't text can't be used")
+    }
+
+    // A Cra something outside drives (LaunchControl): the mock key, whether the folder has the marker or could be migrated.
+    private static func prepareWithoutTheKeychainKeyNeverTouchesIt() throws {
+        for marked in [true, false] {
+            try withTempDir { root in
+                let cookies = try createCookiesDB(at: root.appendingPathComponent("Default"), plaintext: "secret-cookie")
+                let marker = root.appendingPathComponent(SafeStorage.markerName)
+                if marked { expect(FileManager.default.createFile(atPath: marker.path, contents: Data()), "create marker") }
+                var asked = false
+                SafeStorage.prepare(profileIsFree: true, mayUseKeychainKey: false, root: root, canMigrate: { asked = true; return true },
+                                    readSecret: { asked = true; return testSecret })
+                expect(!asked, "the Keychain must not be asked (marker \(marked))")
+                expect(!SafeStorage.usesKeychain, "Chromium must get the mock keychain (marker \(marked))")
+                expect(SafeStorage.key == mockKey, "the importer must get the mock key (marker \(marked))")
+                expect(FileManager.default.fileExists(atPath: marker.path) == marked, "the marker stays as it was (\(marked))")
+                let stored = readBlob(cookies, sql: "SELECT encrypted_value FROM cookies WHERE name = 'sid'")
+                expect(stored.flatMap { ChromiumCrypto.decrypt($0, key: mockKey) } == Data("secret-cookie".utf8), "nothing is re-encrypted")
+            }
+        }
     }
 
     // Bug 1: After migrate(to:) commits all DBs under the Keychain key, a real OS marker

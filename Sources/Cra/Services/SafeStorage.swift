@@ -48,18 +48,36 @@ enum SafeStorage {
     private static let databases = ["Cookies", "Extension Cookies", "Safe Browsing Cookies", "Login Data",
                                     "Login Data For Account", "Web Data", "Account Web Data"]
 
+    /// What the Keychain says about Cra's item.
+    enum StoredSecret {
+        case found(String), missing, refused
+    }
+
+    /// After an unattended restart, check the actual item before Chromium can discard cookies
+    /// it cannot decrypt. The default Keychain being unlocked doesn't guarantee access to this
+    /// item. Never create a replacement here. A normal launch keeps its lazy lookup.
+    /// No item at all (a reset Keychain, a data folder from another Mac) starts as ever: no unlocking brings it back.
+    static func canStartChromium(automaticUpdate: Bool, readExisting: () -> StoredSecret = { storedSecret() }) -> Bool {
+        guard automaticUpdate, usesKeychain else { return true }
+        switch readExisting() {
+        case .found(let secret): return !secret.isEmpty
+        case .missing: return true
+        case .refused: return false
+        }
+    }
+
     /// Called from main.swift before Chromium starts. Only migrates when `profileIsFree`
-    /// (no other Cra has the databases open).
-    static func prepare(profileIsFree: Bool) {
-        prepare(profileIsFree: profileIsFree,
+    /// (no other Cra has the databases open). Without `mayUseKeychainKey` the mock key is used whatever the folder says.
+    static func prepare(profileIsFree: Bool, mayUseKeychainKey: Bool = true) {
+        prepare(profileIsFree: profileIsFree, mayUseKeychainKey: mayUseKeychainKey,
                 root: AppPaths.chromiumCache,
                 canMigrate: { isSignedByTeam && frameworkUsesCraItem },
                 readSecret: { keychainSecret() })
     }
 
-    static func prepare(profileIsFree: Bool, root: URL, canMigrate: () -> Bool, readSecret: () -> String?) {
+    static func prepare(profileIsFree: Bool, mayUseKeychainKey: Bool = true, root: URL, canMigrate: () -> Bool, readSecret: () -> String?) {
         let marker = root.appendingPathComponent(markerName)
-        if FileManager.default.fileExists(atPath: marker.path) {
+        if mayUseKeychainKey, FileManager.default.fileExists(atPath: marker.path) {
             // Defer Keychain lookup and PBKDF2 until a credential importer reads `key`.
             keyLock.lock()
             prepared = true
@@ -75,7 +93,7 @@ enum SafeStorage {
         loadedKey = mockKey
         keyLoaded = true
         keyLock.unlock()
-        guard profileIsFree, canMigrate(), let secret = readSecret() else { return }
+        guard mayUseKeychainKey, profileIsFree, canMigrate(), let secret = readSecret() else { return }
         let newKey = ChromiumCrypto.key(fromSecret: secret)
         guard migrate(to: newKey, in: root) else { return }
         keyLock.lock()
@@ -89,19 +107,30 @@ enum SafeStorage {
         }
     }
 
-    /// The item's secret, made the way Chromium makes one (16 random bytes, base64) when
-    /// there is none yet. Cra creates it, so macOS lets Cra read it without asking.
-    private static func keychainSecret() -> String? {
+    /// The item as it is, never made here.
+    private static func storedSecret() -> StoredSecret {
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                     kSecAttrAccount as String: account, kSecReturnData as String: true,
                                     kSecMatchLimit as String: kSecMatchLimitOne]
         var result: AnyObject?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
-        if status == errSecSuccess, let data = result as? Data { return String(data: data, encoding: .utf8) }
-        guard status == errSecItemNotFound else {
-            NSLog("Cra: reading the \(service) Keychain item failed (\(status))")
-            return nil
-        }
+        return storedSecret(status: status, item: result)
+    }
+
+    /// Only errSecItemNotFound says there is none: locked, denied, no way to ask or unreadable all mean one Cra can't use now.
+    static func storedSecret(status: OSStatus, item: AnyObject?) -> StoredSecret {
+        if status == errSecItemNotFound { return .missing }
+        if status == errSecSuccess, let data = item as? Data, let secret = String(data: data, encoding: .utf8) { return .found(secret) }
+        NSLog("Cra: reading the \(service) Keychain item failed (\(status))")
+        return .refused
+    }
+
+    /// The item's secret, made the way Chromium makes one (16 random bytes, base64) when
+    /// there is none yet. Cra creates it, so macOS lets Cra read it without asking.
+    private static func keychainSecret() -> String? {
+        let stored = storedSecret()
+        if case .found(let secret) = stored { return secret }
+        guard case .missing = stored else { return nil }
         var bytes = [UInt8](repeating: 0, count: 16)
         guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else { return nil }
         let secret = Data(bytes).base64EncodedString()

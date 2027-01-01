@@ -15,10 +15,11 @@ public struct QuickActionInvocation: Equatable, Sendable {
 
     #if os(macOS)
     /// The existing plugin host bounds execution and gives the snippet no page, file or network access.
-    public func resolve(executable: URL, timeout: TimeInterval = 0.25) -> String? {
+    /// `timeout` is the script's own. The host's start has `starting`: its first one after an update takes longer than a script may.
+    public func resolve(executable: URL, timeout: TimeInterval = 0.25, starting: TimeInterval = 10) -> String? {
         // No session origins are granted.
         resolve { script, input in
-            try LiveFolderPluginProcess.invokeQuickAction(executable: executable, script: script, input: input, timeout: timeout)
+            try LiveFolderPluginProcess.invokeQuickAction(executable: executable, script: script, input: input, timeout: timeout, starting: starting)
         }
     }
     #endif

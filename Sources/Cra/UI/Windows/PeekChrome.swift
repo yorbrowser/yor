@@ -538,7 +538,6 @@ final class PeekTransition {
     private let source: NSRect
     var pagePicture: CGImage?
     var swipeRequest: UUID?
-    static let easeOutCubic = CAMediaTimingFunction(controlPoints: 0.215, 0.61, 0.355, 1)
 
     /// `card`, `column` and `source` (the link, or the whole area) in `window`'s coordinates; the
     /// pictures at the window's scale.

@@ -19,14 +19,17 @@ struct ArtLittleWindow: View {
     var width: CGFloat = 34
     var height: CGFloat = 26
     var toolbar = true
+    var toolbarFill: Color?
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if toolbar {
                 HStack(spacing: 2) {
                     ArtLights().scaleEffect(0.8)
-                    Capsule().fill(tint.theme.opacity(0.8)).frame(width: width * 0.4, height: 2.6)
+                    Capsule().fill(toolbarFill == nil ? tint.theme.opacity(0.8) : .white.opacity(0.55)).frame(width: width * 0.4, height: 2.6)
+                    if toolbarFill != nil { Spacer(minLength: 0) }
                 }
                 .padding(.horizontal, 2.5).frame(height: 6)
+                .background(toolbarFill)
                 Rectangle().fill(Color.black.opacity(0.1)).frame(height: 0.5)
             }
             ArtLines(count: 3, width: width - 10, height: 1.6, spacing: 2).padding(.leading, 3).padding(.top, 3)
@@ -152,6 +155,18 @@ extension SettingsArt {
         }
     }
 
+    /// A Little Window whose toolbar has the colour of the space's sidebar behind it (Discussion #1806).
+    static var littleWindowInSpaceColor: some View {
+        let t = ArtTint.mauve
+        return ArtCanvas(tint: t) {
+            ArtWindow(tint: t, rows: 3) {
+                ArtLines(count: 5, width: 36).padding(.leading, 4).padding(.top, 4)
+            }
+            .at(5, 4)
+            ArtLittleWindow(tint: t, width: 44, height: 30, toolbarFill: t.theme.blendedToward(.black, 0.45)).at(40, 18)
+        }
+    }
+
     /// ⇧-click a link and it opens in a Peek over the page.
     static var peekOnShiftClick: some View {
         let t = ArtTint.lavender
@@ -161,6 +176,18 @@ extension SettingsArt {
                 .at(9, 5)
             ArtPeek(tint: t).at(35, 13)
             ArtKeys(text: "⇧").at(12, 40)
+        }
+    }
+
+    /// A deeper press on a link opens it in a Peek over the page.
+    static var peekOnForceClick: some View {
+        let t = ArtTint.lavender
+        return ArtCanvas(tint: t) {
+            ArtWindow(tint: t) { ArtLinkPage(tint: t, width: 36) }
+                .overlay(Color.black.opacity(0.22).clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous)))
+                .at(9, 5)
+            ArtPeek(tint: t).at(35, 13)
+            ArtSymbol(name: "hand.tap.fill", size: 13, color: t.ink).at(12, 36)
         }
     }
 

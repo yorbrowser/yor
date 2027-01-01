@@ -357,6 +357,8 @@ export interface ShellState {
   hidesDock?: boolean;
   /** Panes a split holds, when that isn't Arc's four. */
   splitMost?: number;
+  /** Dragging in the sidebar only moves tabs. */
+  dragMoves?: boolean;
   /** A Today tab's "New Header with 1 Item". */ newHeader?: string;
   /** Folders are cards, and called groups. */
   cards?: boolean;
@@ -511,7 +513,7 @@ export interface DownloadFlight { n: number; x: number; y: number }
 export interface DownloadStanding { n: number; name: string; running: boolean; row?: string }
 export interface DownloadRenamed { n: number; old: string; new: string }
 /** `stamp`: its picture is its file's. */
-export interface Download { id: string; name: string; line: string; picture: "file" | "badge" | "none"; progress?: number; path?: string; cloud?: boolean; stamp?: number; menu: { action: string; title: string }[][] }
+export interface Download { id: string; name: string; line: string; picture: "file" | "badge" | "typeIcon" | "none"; progress?: number; /** A held one's buttons, why it is held, and whether its menu has more than they do. */ answers?: { action: string; title: string }[]; hold?: number; more?: boolean; path?: string; cloud?: boolean; stamp?: number; menu: { action: string; title: string }[][] }
 /** A sheet over the window (CraCore's DesktopDialog.Look); `spacing`: over the content, the message or box, the field, the buttons; `outset`: how far the buttons reach past the text. */
 export interface DialogState {
   title: string; message: string; heading?: string; lines: { line: string; details: string[] }[]; icon: "mark" | "application" | "extensionInstall" | "envelope" | "passwordKey" | "archive" | "site" | "none"; picture?: string;
@@ -524,7 +526,7 @@ export interface DialogState {
   buttons: { n: number; title: string; key: string; style: "accent" | "destructive" | "secondary"; leading: boolean }[];
 }
 /** A page's request: `question` in the popover, `message` in the card; `symbol` is PermissionPrompt.symbol's. */
-export interface PermissionState { n: number; question: string; message: string; symbol: string }
+export interface PermissionState { n: number; question: string; message: string; symbol: string; /** Seconds before Allow takes a press. */ waits: number }
 
 /** Over the pages (Shell+Page.swift). `page`: the tab's or the Peek's id. */
 export interface PageExtras {
@@ -667,7 +669,7 @@ export type Command =
   | { do: "sidePanel"; title: "shut" | "width"; url?: string; x?: number }
   /** To the engine: where the side panel's page is, and the round of its corners; nothing while there is none. */
   | { do: "sidePanelPlace"; at: number[][]; corners: number[] }
-  | { do: "downloadAct"; title: string; url: string }
+  | { do: "downloadAct"; title: string; url: string; /** Why it was held, as its button was drawn. */ n?: number }
   /** The card of a file just renamed: "undo", "open" or "close". */
   | { do: "downloadRenamed"; title: "undo" | "open" | "close"; n: number }
   | { do: "switcherHover" | "switcherPick"; n: number }

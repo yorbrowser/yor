@@ -643,6 +643,7 @@ def plan(src: pathlib.Path) -> dict[pathlib.Path, bytes]:
     # The Mac bridge's own matching.
     files[src / "cra_desktop/content_blocker.h"] = (HERE.parents[1] / "Sources/CraEngine/CraContentBlocker.h").read_bytes()
     files[src / "cra_desktop/adaptive_dark_policy.h"] = (HERE / "cra/adaptive_dark_policy.h").read_bytes()
+    files[src / "cra_desktop/download_hold.h"] = (HERE / "cra/download_hold.h").read_bytes()
     # When Safe Browsing's lists are asked for after a launch (safe-browsing-launch-update.patch).
     files[src / "cra/CraSafeBrowsingUpdate.h"] = (HERE.parents[1] / "Sources/CraEngine/CraSafeBrowsingUpdate.h").read_bytes()
     files[src / safe_browsing_edits.HEADER] = safe_browsing_edits.header(safe_browsing_edits.key()).encode()

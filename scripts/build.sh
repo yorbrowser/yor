@@ -71,6 +71,12 @@ if [ "$CONFIG" = debug ]; then source scripts/slim-app-module.sh; slim_app_modul
 # touched: 52 s -> 11 s here). Adding or removing it compiles everything once, as any change of flags does.
 [ "$CONFIG" = debug ] && SWIFT_ARGS+=(-Xswiftc -enable-incremental-file-hashing)
 
+# CRA_COVERAGE=1: Cra counts which of its functions run, into the file LLVM_PROFILE_FILE names (scripts/behaviour-trace.py).
+if [ "${CRA_COVERAGE:-}" = 1 ]; then
+  [ "${CRA_RELEASE:-}" != 1 ] || { echo "CRA_COVERAGE is for test builds, never a release" >&2; exit 1; }
+  SWIFT_ARGS+=(-Xswiftc -profile-generate -Xswiftc -profile-coverage-mapping)
+fi
+
 swift build "${SWIFT_ARGS[@]}"
 # Asked, never guessed: with --arch, SwiftPM's products are in <scratch>/out/Products/<Config>, and an older
 # <arch>-apple-macosx folder from an earlier toolchain still holds an old Cra (scripts/lint.py swiftpm-bin-guess).

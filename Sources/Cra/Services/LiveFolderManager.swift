@@ -485,6 +485,7 @@ extension LiveFolderManager {
         let page = URL(string: url), before = previous.flatMap { URL(string: $0) }
         struct Change: Decodable { var state: [String: String]; var refreshAfter: [Double]; var checkSignIn: Bool }
         struct PageChangeKey: Hashable {
+            var origins: [LiveFolderSessionOrigin]
             var pluginID: String
             var settings: [String: String]
             var state: [String: String]
@@ -497,20 +498,22 @@ extension LiveFolderManager {
                   origins.contains(where: { page.map($0.permits) == true || before.map($0.permits) == true }),
                   let context = store.liveRequestContext(folder.id),
                   store.profilePath(item: tab) == store.profilePath(item: folder.id) else { continue }
-            let key = PageChangeKey(pluginID: configuration.id, settings: configuration.settings, state: configuration.state)
+            let key = PageChangeKey(origins: origins, pluginID: configuration.id, settings: configuration.settings, state: configuration.state)
             if grouped[key] == nil {
                 grouped[key] = (entry, configuration, [(folder.id, context)])
             } else {
                 grouped[key]?.targets.append((folder.id, context))
             }
         }
-        for group in grouped.values {
+        for (key, group) in grouped {
             let entry = group.entry
+            // The page before or after is another site's when a tab comes from one or leaves for it: not the plugin's to know.
+            let seen = LiveFolderSessionOrigin.visible(url, to: key.origins), seenBefore = LiveFolderSessionOrigin.visible(previous, to: key.origins)
             var configuration = group.config
             let targets = group.targets
             Task {
                 do {
-                    let input: [String: Any] = ["url": url, "previousURL": previous ?? "", "state": configuration.state, "settings": configuration.settings]
+                    let input: [String: Any] = ["url": seen, "previousURL": seenBefore, "state": configuration.state, "settings": configuration.settings]
                     let data = try await LiveFolderPluginStore.shared.invoke(entry.package, method: "pageChanged",
                         input: JSONSerialization.data(withJSONObject: input), origins: [], profile: nil)
                     let change = try JSONDecoder().decode(Change.self, from: data)

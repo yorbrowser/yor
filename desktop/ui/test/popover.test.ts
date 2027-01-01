@@ -43,7 +43,7 @@ const box = () => document.querySelector<HTMLElement>(".popover")!, arrow = () =
 const often = [{ id: "hourly", title: "Every Hour" }, { id: "daily", title: "Every Day" }];
 const ask = { page: "Shoes", lookFor: "", interval: "daily", often, watched: false };
 const translate = { page: "p", prompt: "Translate?", options: [], button: "Translate" };
-const permission = { n: 1, question: "Camera?", message: "Camera", symbol: "camera" };
+const permission = { n: 1, question: "Camera?", message: "Camera", symbol: "camera", waits: 0.5 };
 const controls = { tiles: [], boosts: [], settings: [], host: "a.test" };
 
 describe("the popovers are the Mac's [NSPopover]", () => {

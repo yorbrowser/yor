@@ -192,6 +192,21 @@ enum IPAddressParse {
         }
         return all.flatMap { [UInt8($0 >> 8), UInt8($0 & 0xff)] }
     }
+
+    /// inet_ntop(AF_INET6): no leading zeros, "::" for the first longest run of two zeros or more, an IPv4 tail after ::ffff.
+    static func text(ipv6 bytes: [UInt8]) -> String {
+        let groups = stride(from: 0, to: 16, by: 2).map { UInt16(bytes[$0]) << 8 | UInt16(bytes[$0 + 1]) }
+        if groups[..<5].allSatisfy({ $0 == 0 }), groups[5] == 0xffff { return "::ffff:" + bytes[12...].map(String.init).joined(separator: ".") }
+        var run = 0..<0, i = 0
+        while i < 8 {
+            guard groups[i] == 0 else { i += 1; continue }
+            let end = groups[i...].firstIndex { $0 != 0 } ?? 8
+            if end - i > max(run.count, 1) { run = i..<end }
+            i = end
+        }
+        func hex(_ part: ArraySlice<UInt16>) -> String { part.map { String($0, radix: 16) }.joined(separator: ":") }
+        return run.isEmpty ? hex(groups[...]) : hex(groups[..<run.lowerBound]) + "::" + hex(groups[run.upperBound...])
+    }
 }
 
 #if !canImport(Darwin)

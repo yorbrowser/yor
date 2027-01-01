@@ -121,6 +121,25 @@ import Testing
         #expect(low.cardCorner(level: 0) == low.tabFillCorner + TabSize.fillInset + SidebarFolderCards.pad, "the card runs parallel to them")
     }
 
+    /// A closed group's box is a card one row tall, 4 pt shorter than its row: with its open card's corner it came out
+    /// pointed (18 pt on 24 at 28 pt tabs and 200 %). As tall as a card it keeps the card's.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3076")) func aGroupsBoxIsNeverPointed() {
+        for h in Self.heights {
+            for p in Self.percents {
+                let s = TabSize(height: h, roundness: CornerRoundness(percent: p))
+                let box = s.rowHeight - 2 * TabSize.fillInset
+                for level in 0...3 {
+                    #expect(s.boxCorner(level: level, height: box) <= box / 2, "\(p) % at \(h), \(level) deep")
+                    #expect(s.boxCorner(level: level, height: 200) == s.cardCorner(level: level))
+                    if p == 100 { #expect(s.boxCorner(level: level, height: box) == s.cardCorner(level: level), "Arc's at \(h)") }
+                }
+            }
+        }
+        let low = TabSize(height: 28, roundness: CornerRoundness(percent: 200))
+        #expect(low.boxCorner(level: 0, height: 24) == low.tabFillCorner, "a capsule, as the tabs around it")
+        #expect(low.boxCorner(level: 0, height: 0) == 0)
+    }
+
     /// At Arc's roundness the limits change nothing: every shape has room for Arc's corner.
     @Test(.bug("https://github.com/crabrowser/cra/issues/2923")) func arcFitsEverywhere() {
         for h in Self.heights {

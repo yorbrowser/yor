@@ -26,6 +26,7 @@ import Foundation
         await requestNamesTodaysGroupsFromMacOS27()
         await newGroupsAreNamedFromTheirOwnTabs()
         await aCancelledRunAsksForNoMoreNames()
+        await theModelReadsTheTitlesTheSidebarShows()
         print("Tidy Tabs lifecycle: \(checks) checks passed")
     }
 
@@ -532,6 +533,25 @@ import Foundation
         expect(f.names.asked == [Array(titles[0...1]), Array(titles[2...3])],
                "only the new groups of two or more tabs are asked about, each with its own tabs: \(f.names.asked)")
         expect(!f.store.tidyingSpaces.contains(f.sid), "the run ends once the names are in")
+    }
+
+    /// #2974: every video's title ends in " - YouTube", and the model put seven videos about other things in one group,
+    /// "YouTube". It reads the titles as the sidebar shows them, without the site's name; a name you gave stays whole.
+    // promise: #2974
+    private static func theModelReadsTheTitlesTheSidebarShows() async {
+        let f = Fixture(count: 4)
+        let video = f.store.createTab(url: "https://www.youtube.com/watch?v=a", title: "(3) How to True a Wheel - YouTube", in: f.sid, select: false)
+        let named = f.store.createTab(url: "https://www.youtube.com/watch?v=b", title: "Kyoto in 3 Days - YouTube",
+                                      customTitle: "Japan - YouTube", in: f.sid, select: false)
+        let article = f.store.createTab(url: "https://en.wikipedia.org/wiki/Mars", title: "Mars - Wikipedia", in: f.sid, select: false)
+        let task = f.service.tidy(f.sid, store: f.store)
+        await f.generator.waitFor(1)
+        let titles = Dictionary(uniqueKeysWithValues: f.generator.requests[0].tabs.map { ($0.id, $0.title) })
+        expect(titles[video.id] == "How to True a Wheel" && titles[article.id] == "Mars", "the site's name is left out: \(titles)")
+        expect(titles[named.id] == "Japan - YouTube", "a tab you named keeps its name")
+        f.generator.success(1)
+        await task?.value
+        f.clock.advance(by: TidyTabs.minimumRun)
     }
 
     /// Turning Tidy Tabs off while the groups are being named ends it: no further question, nothing moves.

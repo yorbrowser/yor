@@ -1,23 +1,30 @@
 #!/usr/bin/env python3
 """Release asset download failures (scripts/download-release.py, which scripts/fetch-engine.sh runs) and fallback integrity, without network or Chromium."""
+import hashlib
+import importlib.util
 import os
 from pathlib import Path
+import re
+import shutil
 import subprocess
 import tempfile
 import unittest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts/download-release.py"
+spec = importlib.util.spec_from_file_location("pin_engine", SCRIPT.parent / "pin-engine.py")
+pin = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(pin)
 URL = "https://github.com/crabrowser/cra/releases/download/engine-test/cra_framework_arm64.tar.xz"
 # Before the repo moved to the crabrowser org (ENGINE_URL, an older checkout's fetch-engine.sh).
 OLD_URL = "https://github.com/VictorKildahl/cra/releases/download/engine-test/cra_framework_arm64.tar.xz"
 PAYLOAD = b"Engine archive fixture"
 
 class DownloadTests(unittest.TestCase):
-    def run_download(self, mode, url=URL):
+    def run_download(self, mode, url=URL, expected=()):
         folder = Path(self.temp.name)
         env = dict(os.environ, PATH=str(folder) + os.pathsep + os.environ['PATH'],
                    DOWNLOAD_MODE=mode, DOWNLOAD_LOG=str(folder / 'calls'))
-        result = subprocess.run(['python3', str(SCRIPT), url, str(folder / 'archive')],
+        result = subprocess.run(['python3', str(SCRIPT), url, str(folder / 'archive'), *expected],
                                 env=env, capture_output=True, text=True)
         calls = (folder / 'calls').read_text().splitlines()
         return result, calls, (folder / 'archive').read_bytes()
@@ -82,5 +89,77 @@ Path(args[args.index('--output')+1]).write_bytes(data)
         result,calls,data=self.run_download('fallback',url)
         self.assertNotEqual(result.returncode,0)
         self.assertEqual(calls,[url]); self.assertEqual(data,b'existing archive')
+
+    def test_a_file_replaced_on_github_is_refused(self):
+        named = hashlib.sha256(PAYLOAD).hexdigest()
+        result, _, data = self.run_download('direct', expected=[named])
+        self.assertEqual(result.returncode, 0, result.stderr); self.assertEqual(data, PAYLOAD)
+        # Its digest at GitHub is the new file's own, so only the one this checkout names tells.
+        for mode in ['direct', 'fallback']:
+            with self.subTest(mode=mode):
+                (Path(self.temp.name) / 'archive').write_bytes(b'existing archive')
+                result, _, data = self.run_download(mode, expected=['0' * 64])
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(data, b'existing archive')
+
+
+class PinnedEngineTests(unittest.TestCase):
+    TEXT = 'PINNED_RELEASE="engine-1"\nSHA256_arm64="a"\nSHA256_x64="b"\n'
+
+    def test_a_new_release_empties_the_other_cpus_fingerprint(self):
+        first = pin.pinned(self.TEXT, 'engine-2', 'arm64', 'c')
+        self.assertEqual(first, 'PINNED_RELEASE="engine-2"\nSHA256_arm64="c"\nSHA256_x64=""\n')
+        self.assertEqual(pin.pinned(first, 'engine-2', 'x64', 'd'), 'PINNED_RELEASE="engine-2"\nSHA256_arm64="c"\nSHA256_x64="d"\n')
+
+    def test_the_pinned_release_is_the_one_the_build_downloads(self):
+        text = (SCRIPT.parent / 'fetch-engine.sh').read_text()
+        value = lambda name: re.search(rf'^{name}="(.*)"$', text, re.M).group(1)
+        version = re.search(r'^ENGINE_VERSION="\$\{ENGINE_VERSION:-([\d.]+)\}"', text, re.M).group(1)
+        suffix = re.search(r'^ENGINE_RELEASE="\$\{ENGINE_RELEASE:-engine-\$\{ENGINE_VERSION\}(-\d+)?\}"', text, re.M).group(1) or ''
+        self.assertEqual(value('PINNED_RELEASE'), f'engine-{version}{suffix}')
+        for cpu in ['arm64', 'x64']:
+            self.assertRegex(value('SHA256_' + cpu), r'^[0-9a-f]{64}$')
+
+    def test_an_engine_without_a_fingerprint_is_not_downloaded(self):
+        with tempfile.TemporaryDirectory() as folder:
+            scripts = Path(folder) / 'scripts'; scripts.mkdir()
+            text = (SCRIPT.parent / 'fetch-engine.sh').read_text()
+            # Another release's fingerprints: this one has none.
+            (scripts / 'fetch-engine.sh').write_text(pin.pinned(text, 'engine-other', 'arm64', 'c'))
+            env = {k: v for k, v in os.environ.items() if not k.startswith('ENGINE_')}
+            result = subprocess.run(['bash', str(scripts / 'fetch-engine.sh')], env=dict(env, ENGINE_CPU='x64'), capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0); self.assertIn('no SHA-256', result.stderr)
+
+    def test_an_archive_from_elsewhere_is_checked_by_the_hash_given_with_it(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp); scripts = folder / 'scripts'; scripts.mkdir()
+            for name in ['fetch-engine.sh', 'download-release.py']: shutil.copy(SCRIPT.parent / name, scripts)
+            (folder / 'Cra Framework.framework').mkdir(); archive = folder / 'served.tar.xz'
+            def serve(text):
+                (folder / 'Cra Framework.framework/engine').write_text(text)
+                subprocess.run(['tar', '-cJf', str(archive), '-C', str(folder), 'Cra Framework.framework'], check=True)
+                return hashlib.sha256(archive.read_bytes()).hexdigest()
+            curl = folder / 'curl'
+            curl.write_text('#!/bin/bash\nwhile [ "$1" != --output ]; do shift; done\ncp "$SERVED" "$2"\n'); curl.chmod(0o755)
+            env = {k: v for k, v in os.environ.items() if not k.startswith('ENGINE_')}
+            env.update(PATH=f"{folder}:{env['PATH']}", SERVED=str(archive), ENGINE_CPU='x64', ENGINE_URL='https://example.com/engine.tar.xz')
+            def run(**more):
+                return subprocess.run(['bash', str(scripts / 'fetch-engine.sh')], env=dict(env, **more), capture_output=True, text=True)
+            installed = folder / 'vendor/engine/Cra Framework.framework/engine'
+
+            first = serve('first'); wrong = '0' * 64
+            result = run(ENGINE_SHA256=wrong)
+            self.assertNotEqual(result.returncode, 0); self.assertFalse(installed.exists())
+            # Which archive is wrong shows without another run: both hashes and the CPU.
+            for part in [first, wrong, 'x64']: self.assertIn(part, result.stderr)
+
+            result = run(ENGINE_SHA256=first.upper())
+            self.assertEqual(result.returncode, 0, result.stderr); self.assertEqual(installed.read_text(), 'first')
+            # Another archive at the same address, with its own hash, takes the first one's place.
+            result = run(ENGINE_SHA256=serve('second'))
+            self.assertEqual(result.returncode, 0, result.stderr); self.assertEqual(installed.read_text(), 'second')
+            # An address given without a hash still works, as before.
+            serve('third'); result = run()
+            self.assertEqual(result.returncode, 0, result.stderr); self.assertEqual(installed.read_text(), 'third')
 
 if __name__ == '__main__': unittest.main()

@@ -23,10 +23,13 @@ enum DownloadRowMenu {
                     case (.open, _): NSWorkspace.shared.open(url)
                     case (.copy, _):
                         FileCopy.put(url, on: AppDelegate.pasteboard)
+                    case (.copyLink, .live(let l)): CopyURL.put(l.url, on: AppDelegate.pasteboard)
                     case (.showInFinder, _): NSWorkspace.shared.activateFileViewerSelecting([url])
                     case (.pause, .live(let l)): history.control(l.id, .pause)
                     case (.resume, .live(let l)): history.control(l.id, .resume)
                     case (.cancel, .live(let l)): history.control(l.id, .cancel)
+                    case (.keep, .live(let l)): history.answer(l, .keep)
+                    case (.discard, .live(let l)): history.answer(l, .discard)
                     case (.hide, _): history.hide(row)
                     case (.moveToTrash, .finished(let e)): history.moveToTrash(e)
                     default: break

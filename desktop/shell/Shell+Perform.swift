@@ -13,7 +13,7 @@ extension Shell {
     private static let own: Set<String> = [
         "newGroupWithTab", "closeGroup",
         "newTab", "editURL", "newFolder", "closeTab", "reopenClosedTab", "copyURL", "copyURLMarkdown", "goBack", "toggleSidebar",
-        "collapsePinned", "collapseAllFolders", "expandAllFolders", "clearArchive", "pinTab", "favoriteTab", "duplicateTab", "resetTab",
+        "collapsePinned", "collapseAllFolders", "expandAllFolders", "clearArchive", "pinTab", "favoriteTab", "duplicateTab", "resetTab", TabReorder.up, TabReorder.down,
         "unloadTab", "clearToday", "nextTab", "previousTab", "nextSpace", "previousSpace", "newSpace", "renameTab", "releaseNotes",
         "languageSettings", "clearBrowsingData", "manageExtensions", HistoryPage.action, "viewDownloads", "openPasswords",
         "appearanceAutomatic", "appearanceLight", "appearanceDark", "toggleDarkWebsites", "toggleDarkWebsiteForSite", "recentTab", "recentTabBackward", "recentTabAllSpaces", "recentTabAllSpacesBackward", "newTabInGroup",
@@ -33,6 +33,23 @@ extension Shell {
 
     static func offers(_ id: String, store: SidebarStore) -> Bool { has(id) && TabGroupEdits.offers(action: id, cards: store.settings.folderCards) }
     func offers(_ id: String) -> Bool { Self.offers(id, store: store) && (id != "stayOnTop" || shared.windowsFloat) && (id != "setDefaultBrowser" || !shared.isDefaultBrowser) }
+
+    /// Whether this window has what a command needs (AppDelegate.meets): the command bar leaves out one without it.
+    func meets(_ need: CommandNeed) -> Bool {
+        switch need {
+        case .split: little == nil && store.selectedTabID.flatMap { store.splitContaining($0) } != nil
+        case .tab: little == nil && store.selectedTabID != nil
+        case .page: little == nil ? store.selectedTabID != nil : littlePage != nil
+        case .group: little == nil && store.selectedTabID.flatMap { store.groupToClose(with: $0) } != nil
+        case .loadedTabBehind: false
+        case .archive: !store.archive.isEmpty
+        case .littleWindow: !shared.littles.isEmpty
+        case .meeting: LiveCalendarClient.shared.nextCall()?.meetingURL != nil
+        case .spaces: !store.isStandalone(window: window)
+        case .pinnedSection: !store.isBlank(window: window)
+        case .notIncognito: !incognito
+        }
+    }
 
     /// The command's keys on this keyboard.
     /// What the sidebar's help shows keys for: a space of the dock, the Library, Close on the open tab, and the buttons at its top.
@@ -141,7 +158,10 @@ extension Shell {
         switch id {
         case "newTab":
             if CommandBarShortcut.newTabClosesBar(openMode: commandBar.isOpen ? commandBar.mode : nil, overPage: !home.searches) { commandBar.close() } else { openBar(.newTab) }
-        case "editURL": openBar(.editURL)
+        case "editURL":
+            // A second Ctrl+L closes its own bar (#3242; openBar's mode).
+            let opens: CommandBarMode = shownPeek == nil && (store.selectedTab == nil || store.selectedTab?.isEmptyTab == true) ? .newTab : .editURL
+            if CommandBarShortcut.editURLClosesBar(openMode: commandBar.isOpen ? commandBar.mode : nil, opens: opens, overPage: !home.searches && barOver != .sidebar) { commandBar.close() } else { openBar(.editURL) }
         case "readerMode": toggleReader()
         case "toggleDeveloperMode": if !shownURL.isEmpty { store.settings.toggleDeveloperMode(url: shownURL) }
         case "installApp": installApp()
@@ -211,6 +231,7 @@ extension Shell {
             }
         case "favoriteTab": if let current { store.isFavorite(current) ? store.removeFromFavorites(current) : store.addToFavorites(current) }
         case "renameTab": if let current { rename(tab: current) }
+        case TabReorder.up, TabReorder.down: if let current { store.moveRow(of: current, down: id == TabReorder.down) }
         case "duplicateTab": if let current { store.duplicateTab(current) }
         case "resetTab": if let current { reset(current) }
         case ReplacePinCommand.id: if let current { store.setPinnedHomeToCurrent(current) }

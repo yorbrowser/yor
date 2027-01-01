@@ -33,8 +33,9 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
         openDialog = nil
     }
 
-    private var pageName: String {
-        webView.url?.host.map(MobileSettings.siteKey) ?? L10n.tr("This page")
+    /// The frame's own site: the web view's address is the page around it, or already the next page's (`MobilePageDialog`).
+    private func name(of frame: WKFrameInfo) -> String {
+        MobilePageDialog.title(frameHost: frame.securityOrigin.host, isMainFrame: frame.isMainFrame)
     }
 
     // MARK: JavaScript dialogs
@@ -43,7 +44,7 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
                  completionHandler: @escaping () -> Void) {
         guard let presenter else { return completionHandler() }
         let answer = MobilePageAnswer<Void>(cancelled: ()) { completionHandler() }
-        let alert = UIAlertController(title: pageName, message: message, preferredStyle: .alert)
+        let alert = UIAlertController(title: name(of: frame), message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: L10n.tr("OK"), style: .default) { _ in answer.give(()) })
         present(alert, from: presenter, answer: answer)
     }
@@ -52,7 +53,7 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
                  completionHandler: @escaping (Bool) -> Void) {
         guard let presenter else { return completionHandler(false) }
         let answer = MobilePageAnswer(cancelled: false) { completionHandler($0) }
-        let alert = UIAlertController(title: pageName, message: message, preferredStyle: .alert)
+        let alert = UIAlertController(title: name(of: frame), message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: L10n.tr("Cancel"), style: .cancel) { _ in answer.cancel() })
         alert.addAction(UIAlertAction(title: L10n.tr("OK"), style: .default) { _ in answer.give(true) })
         present(alert, from: presenter, answer: answer)
@@ -62,7 +63,7 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (String?) -> Void) {
         guard let presenter else { return completionHandler(nil) }
         let answer = MobilePageAnswer<String?>(cancelled: nil) { completionHandler($0) }
-        let alert = UIAlertController(title: pageName, message: prompt, preferredStyle: .alert)
+        let alert = UIAlertController(title: name(of: frame), message: prompt, preferredStyle: .alert)
         alert.addTextField { $0.text = defaultText }
         alert.addAction(UIAlertAction(title: L10n.tr("Cancel"), style: .cancel) { _ in answer.cancel() })
         alert.addAction(UIAlertAction(title: L10n.tr("OK"), style: .default) { [weak alert] _ in answer.give(alert?.textFields?.first?.text ?? "") })
@@ -76,8 +77,11 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
         let space = challenge.protectionSpace
         switch space.authenticationMethod {
         case NSURLAuthenticationMethodServerTrust:
-            // A host the user chose to go on to keeps working until the app quits, or in a private tab until it closes.
-            if certificateExceptions.allows(space.host), let trust = space.serverTrust {
+            // A host the user chose to go on to keeps working until the app quits, or in a private tab until it closes,
+            // with the certificate the warning was about.
+            let certificate = space.serverTrust.flatMap(Self.certificate)
+            certificateExceptions.note(certificate: certificate, host: space.host)
+            if certificateExceptions.allows(space.host, certificate: certificate), let trust = space.serverTrust {
                 return completionHandler(.useCredential, URLCredential(trust: trust))
             }
             completionHandler(.performDefaultHandling, nil)
@@ -153,15 +157,27 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
         present(alert, from: presenter) {}
     }
 
+    /// The site's own certificate, as it was sent.
+    private static func certificate(_ trust: SecTrust) -> Data? {
+        (SecTrustCopyCertificateChain(trust) as? [SecCertificate])?.first.map { SecCertificateCopyData($0) as Data }
+    }
+
+    /// The certificate of the connection that failed, which the failure carries.
+    private static func certificate(of failure: NSError) -> Data? {
+        guard let trust = failure.userInfo[NSURLErrorFailingURLPeerTrustErrorKey], CFGetTypeID(trust as CFTypeRef) == SecTrustGetTypeID() else { return nil }
+        return certificate(trust as! SecTrust)
+    }
+
     /// A page whose certificate can't be verified: say so, and let the user go on if they insist
     /// (Arc Search 1.12's bypass). Returns whether the warning showed.
     private func offerCertificateBypass(for failure: NSError) -> Bool {
         guard let url = failure.userInfo[NSURLErrorFailingURLErrorKey] as? URL, let host = url.host, let presenter else { return false }
+        let certificate = certificateExceptions.warnedAbout(host, failed: Self.certificate(of: failure))
         let alert = UIAlertController(title: MobileCertificateExceptions.warningTitle(host: host),
                                       message: MobileCertificateExceptions.warningMessage(host: host), preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: L10n.tr("Go Back"), style: .cancel))
         alert.addAction(UIAlertAction(title: L10n.tr("Continue Anyway"), style: .destructive) { [weak self] _ in
-            self?.certificateExceptions.allow(host)
+            self?.certificateExceptions.allow(host, certificate: certificate)
             self?.webView.load(URLRequest(url: url))
         })
         present(alert, from: presenter) {}
@@ -174,7 +190,35 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
                  decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
         let disposition = (navigationResponse.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition") ?? ""
         let attachment = disposition.lowercased().hasPrefix("attachment")
-        decisionHandler(!navigationResponse.canShowMIMEType || attachment ? .download : .allow)
+        guard !navigationResponse.canShowMIMEType || attachment else { return decisionHandler(.allow) }
+        decideDownload(fromFrame: !navigationResponse.isForMainFrame) { decisionHandler($0 ? .download : .cancel) }
+    }
+
+    /// Whether a file the page sends is saved: at once, not at all, or as the user answers (`MobileDownloadConsent`). One
+    /// question for all that come while it's up. A page that isn't on screen can't ask, so its file isn't saved.
+    func decideDownload(fromFrame: Bool, _ save: @escaping (Bool) -> Void) {
+        // The page on screen's: `url` is already the next page's while that loads.
+        let site = webView.backForwardList.currentItem?.url.host
+        switch downloadConsent.decide(site: site, fromFrame: fromFrame, lastTouch: lastTouch, now: ProcessInfo.processInfo.systemUptime) {
+        case .save: return save(true)
+        case .refuse: return save(false)
+        case .ask: break
+        }
+        guard let presenter else { return save(false) }
+        waitingDownloads.append(MobilePageAnswer(cancelled: false, save))
+        guard waitingDownloads.count == 1 else { return }
+        // Put away without an answer, the files waiting aren't saved, and the next one asks again.
+        let answer = MobilePageAnswer<Bool?>(cancelled: nil) { [weak self] allow in
+            guard let self else { return }
+            if let allow { self.downloadConsent.answered(allow: allow, site: site) }
+            let waiting = self.waitingDownloads
+            self.waitingDownloads = []
+            waiting.forEach { $0.give(allow ?? false) }
+        }
+        let alert = UIAlertController(title: MobileDownloadConsent.question(site: site), message: nil, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: L10n.tr("Don’t Allow"), style: .cancel) { _ in answer.give(false) })
+        alert.addAction(UIAlertAction(title: L10n.tr("Allow"), style: .default) { _ in answer.give(true) })
+        present(alert, from: presenter, answer: answer)
     }
 
     func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
@@ -195,12 +239,29 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         linkPressPoint = touch.location(in: webView)
-        // Observe the initial touch without competing with WebKit's own recognizers.
-        return false
+        lastTouch = ProcessInfo.processInfo.systemUptime
+        return true
     }
 
     func webView(_ webView: WKWebView, contextMenuConfigurationFor elementInfo: WKContextMenuElementInfo) async -> UIContextMenuConfiguration? {
         guard let url = elementInfo.linkURL else { return nil }
+        // WebKit asks 0.16 s into the press; the menu opens when iOS's own would (#3256). WebKit has its answer at once,
+        // so a finger that lifts early does what it does with iOS's menu: up to about 0.3 s it follows the link.
+        let press = touchWatch.press, wait = MobileLinkMenu.wait(heldFor: touchWatch.heldFor)
+        Task { [weak self] in
+            if wait > 0 {
+                try? await Task.sleep(for: .seconds(wait))
+                guard let self, MobileLinkMenu.opens(samePress: self.touchWatch.press == press, held: self.touchWatch.heldFor != nil,
+                                                     moved: self.touchWatch.moved) else { return }
+            }
+            await self?.showLinkMenu(for: url)
+        }
+        // nil is no answer: WebKit then shows its own menu for an http(s) link. A configuration with
+        // nothing in it and no preview is one UIKit doesn't put up.
+        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in UIMenu(children: []) }
+    }
+
+    private func showLinkMenu(for url: URL) async {
         var sourceRect: CGRect?
         if let point = linkPressPoint {
             // DOM viewport coordinates exclude the web view's safe-area content inset.
@@ -220,15 +281,12 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
             }
         }
         // Arc Search's own glass menu over the sharp page, not WebKit's over a blurred one (#2269).
-        guard let window = webView.window else { return nil }
+        guard let window = webView.window else { return }
         let pressed = linkPressPoint.map { CGRect(origin: $0, size: .zero).insetBy(dx: -1, dy: -1) }
         let link = webView.convert(sourceRect ?? pressed ?? CGRect(x: webView.bounds.midX, y: webView.bounds.midY, width: 0, height: 0), to: window)
         LinkMenuView.show(in: window, url: url, items: MobileLinkMenu.items(incognito: isIncognito, downloads: MobileLinkMenu.downloads(url)), link: link) { [weak self] item in
             self?.linkMenu(picked: item, url: url, from: sourceRect)
         }
-        // nil is no answer: WebKit then shows its own menu for an http(s) link. A configuration with
-        // nothing in it and no preview is one UIKit doesn't put up.
-        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in UIMenu(children: []) }
     }
 
     private func linkMenu(picked item: MobileLinkMenu.Item, url: URL, from sourceRect: CGRect?) {

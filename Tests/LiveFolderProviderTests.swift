@@ -275,6 +275,10 @@ enum LiveFolderProviderTests {
               as? [Double] == [], "moving between pull requests doesn't")
         check(try pageChanged("https://github.com/enterprises/jysk-emu/sso", from: "")["state"] as? [String: String] == ["enterprise": "jysk-emu"],
               "the enterprise's SSO page is learned")
+        // Leaving for another site, a plugin gets an empty address, not where the tab went (LiveFolderSessionOrigin.visible).
+        let left = try pageChanged("", from: "https://github.com/team/app/pull/4")
+        check(left["refreshAfter"] as? [Double] == [] && left["checkSignIn"] as? Bool == false && left["state"] as? [String: String] == [:],
+              "a page on another site is nothing to the folder")
 
         // Folders saved by the Swift client become plugin folders with the same filters and enterprise.
         var legacy = LiveFolderData()

@@ -63,6 +63,19 @@ enum AppPaths {
             .appendingPathComponent(folder, isDirectory: true)
         #endif
     }
+    /// Whether a test may drive this Cra from outside (`TestHooks`): never on the installed app's folder nor a dev build's.
+    static let allowsTestHooks: Bool = {
+        everydayFolders.allSatisfy { TestHooks.areAllowed(dataFolder: supportDir, chromiumFolder: chromiumCache, everydayFolder: $0) }
+    }()
+    /// The installed app's data folder and a dev build's.
+    static var everydayFolders: [URL] {
+        #if !canImport(Darwin)
+        return [DataFolders.support]
+        #else
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return ["Cra", "CraDev"].map { support.appendingPathComponent($0, isDirectory: true) }
+        #endif
+    }
     static let supportDir: URL = {
         let base = configuredSupportDir
         try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)

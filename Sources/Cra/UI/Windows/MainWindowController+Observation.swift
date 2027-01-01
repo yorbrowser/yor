@@ -141,6 +141,7 @@ extension MainWindowController {
             SpaceHeaderView.densityChanged()
             SidebarGlyphButton.densityChanged()
             SpaceDockView.densityChanged()
+            SidebarButtonCorner.densityChanged()
             NowPlayingIslandCardView.densityChanged()
             SidebarURLPill.densityChanged()
         }
@@ -369,8 +370,8 @@ extension MainWindowController {
     private var isActiveWindow: Bool { store.activeWindowID == windowID }
 
     /// `cra://debug?tabIcon=` (#640): "picker" opens Change Icon…'s picker over the selected tab's row, as the
-    /// menu row does; "emoji:<e>", "symbol:<name>" or "none" picks that, as the picker does. Then logs the tab's
-    /// custom icon ("tab icon <step>: key=custom-emoji- dark=-" or "key=none"). `tab`, a tab's id or text in its
+    /// menu row does; "emoji:<e>", "symbol:<name>" or "none" picks that, as the picker does; "now" changes
+    /// nothing. Then logs the tab's custom icon ("tab icon <step>: key=custom-emoji- dark=-" or "key=none"). `tab`, a tab's id or text in its
     /// address, does it on that tab and leaves the selection, as that row's menu does, so its page is not opened.
     func testTabIcon(_ step: String, tab: String? = nil) {
         let named = tab.flatMap { v in
@@ -392,7 +393,7 @@ extension MainWindowController {
         let parts = step.split(separator: ":", maxSplits: 1).map(String.init)
         let icon: SpaceIcon = parts.first == "emoji" && parts.count == 2 ? .emoji(parts[1])
             : parts.first == "symbol" && parts.count == 2 ? .symbol(parts[1]) : .none
-        TabIconPicker.apply(icon, to: id, store: store, favicons: app.favicons)
+        if step != "now" { TabIconPicker.apply(icon, to: id, store: store, favicons: app.favicons) }
         let key = store.item(id)?.tab?.customIconKey
         let prefix = key.map { k in ["custom-emoji-", "custom-symbol-", "custom-"].first { k.hasPrefix($0) } ?? k } ?? "none"
         let dark = app.favicons.glyphIsDark(forKey: key).map { $0 ? "1" : "0" } ?? "-"
@@ -533,7 +534,7 @@ extension MainWindowController {
     /// `cra://debug?dropLink`: a link from a page or another app let go on the focused space's list
     /// (#419), from a pasteboard holding what Mail or a page's link drag holds: its address and,
     /// with `name`, its text; a file:// address as the downloads tray writes a file. It goes through the drop's own pasteboard read, placement and tab.
-    func testDropLink(_ url: String, name: String?, row text: String?, onto: Bool, asText: Bool = false) {
+    func testDropLink(_ address: String, name: String?, row text: String?, onto: Bool, asText: Bool = false, reference: Bool = false) {
         func list(in v: NSView) -> SpaceListView? {
             if let l = v as? SpaceListView, l.spaceID == focusedSpaceID { return l }
             return v.subviews.lazy.compactMap { list(in: $0) }.first
@@ -543,6 +544,9 @@ extension MainWindowController {
         defer { pb.releaseGlobally() }
         pb.clearContents()
         let item = NSPasteboardItem()
+        // `reference`: the file named by its reference (`file:///.file/id=…`), as the Finder can write it (#3247).
+        let named = reference ? URL(string: address).flatMap { CFURLCreateFileReferenceURL(nil, $0 as CFURL, nil)?.takeRetainedValue() } : nil
+        let url = named.map { CFURLGetString($0) as String } ?? address
         // A file:// address goes as the downloads tray's drag writes it: `public.file-url`; text dragged out of a
         // page's selection as plain text only (#926).
         item.setString(url, forType: asText ? .string : url.hasPrefix("file:") ? .fileURL : .URL)

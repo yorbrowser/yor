@@ -4,6 +4,7 @@
 <script lang="ts">
   import { t } from "./l10n";
   import Badge from "./DownloadBadge.svelte";
+  import Answers from "./HoldAnswers.svelte";
   import type { Command, Download } from "./host";
   import { takesFile } from "./fileDrag";
   import { tray, trayEase } from "./flight";
@@ -15,6 +16,8 @@
   const bare = $state<Record<string, boolean>>({});
   /** Pictures that couldn't be drawn: their file's icon. */
   const plain = $state<Record<string, boolean>>({});
+  /** How wide the buttons of a held one are. */
+  const widths = $state<Record<string, number>>({});
   const act = (row: Download, title: string) => send({ do: "downloadAct", title, url: row.id });
   function menu(event: MouseEvent, row: Download) {
     event.preventDefault();
@@ -27,16 +30,18 @@
     {const up = $derived(rows.length - 1 - i)}
     {const button = $derived(from?.row === row.id && (shown || row.picture === "badge") ? from : undefined)}
     <li class={{ button }} style:transition-delay="{shown ? 0 : up * tray.apart}ms" style:--x="{button?.x ?? 0}px" style:--from="{button ? button.y + up * 56 : tray.from + up * tray.each}px" style:--small={row.picture === "badge" ? 20 / 24 : 32 / 40}>
-      <button class={["row", { file: row.path }]} draggable={!!row.path} ondragstart={(e) => takesFile(e, null, 10, send, row.path ? { do: "downloadAct", title: "drag", url: row.id } : undefined)} oncontextmenu={(e) => menu(e, row)} onclick={() => row.path && act(row, "open")}>
+      <button class={["row", { file: row.path }]} style:padding-right={row.answers && `${(widths[row.id] ?? 0) + 13}px`} draggable={!!row.path} ondragstart={(e) => takesFile(e, null, 10, send, row.path ? { do: "downloadAct", title: "drag", url: row.id } : undefined)} oncontextmenu={(e) => menu(e, row)} onclick={() => row.path && act(row, "open")}>
         <span class="picture">
           {#if row.picture === "badge"}<Badge progress={row.progress ?? 0} size={24} />
+          {:else if row.picture === "typeIcon"}<img src={icon({ path: row.name, cloud: true })} draggable="false" alt="" />
           {:else if row.path && row.stamp !== undefined && !plain[row.path]}<img class="shot" onerror={() => (plain[row.path!] = true)} src={thumbnail({ path: row.path, stamp: row.stamp }, 40)} draggable="false" alt="" />
           {:else if row.path && bare[row.path]}<i></i>
           {:else if row.path}<img onerror={() => (bare[row.path!] = true)} src={icon(row)} draggable="false" alt="" />{/if}
         </span>
         <span class="name">{row.name}</span><span class="line">{row.line}</span>
       </button>
-      {#if row.picture === "badge"}<button class="cancel" aria-label={t("Cancel Download")} onclick={() => act(row, "cancel")}><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m1.500 1.500 7 7M8.500 1.500l-7 7" /></svg></button>{/if}
+      {#if row.picture === "badge"}<button class="cancel" aria-label={t("Cancel Download")} onclick={() => act(row, "cancel")}><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m1.500 1.500 7 7M8.500 1.500l-7 7" /></svg></button>
+      {:else if row.answers}<Answers {row} {send} bind:width={widths[row.id]} />{/if}
     </li>
   {/each}
 </ul>

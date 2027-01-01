@@ -24,6 +24,22 @@ struct TabGroupEditsTests {
         }
     }
 
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3251"))
+    func theCopiedToastIsAWholeSentence() {
+        #expect(TabGroupEdits.copiedToast(cards: true) == "Copied Group URL")
+        #expect(TabGroupEdits.copiedToast(cards: false) == "Copied Folder URL")
+        let old = ["Copied %@ URL": "Adresse copiée (%@)", "Folder": "Dossier", "Group": "Groupe"]
+        L10n.using(L10nCatalog(language: "fr", strings: old)) {
+            #expect(TabGroupEdits.copiedToast(cards: true) == "Adresse copiée (Groupe)")
+            #expect(TabGroupEdits.copiedToast(cards: false) == "Adresse copiée (Dossier)")
+        }
+        let whole = old.merging(["Copied Group URL": "Adresse du groupe copiée", "Copied Folder URL": "Adresse du dossier copiée"]) { $1 }
+        L10n.using(L10nCatalog(language: "fr", strings: whole)) {
+            #expect(TabGroupEdits.copiedToast(cards: true) == "Adresse du groupe copiée")
+            #expect(TabGroupEdits.copiedToast(cards: false) == "Adresse du dossier copiée")
+        }
+    }
+
     let space = UUID()
 
     func lookup(_ all: [SidebarItem]) -> (UUID) -> SidebarItem? {
@@ -54,6 +70,7 @@ struct TabGroupEditsTests {
         #expect(TabGroupEdits.shareRow(cards: false) == "Share Folder…")
         #expect(TabGroupEdits.containerName(cards: true) == "Group")
         #expect(TabGroupEdits.containerName(cards: false) == "Folder")
+        #expect(TabGroupEdits.shareKind(cards: true) == .group && TabGroupEdits.shareKind(cards: false) == .folder)
     }
 
     /// New Group with Tab: on cards Settings ▸ Shortcuts and the command bar list it, and its key runs it; with cards off
@@ -791,6 +808,25 @@ struct TabGroupEditsTests {
         #expect(symbol.hasPrefix(TabCustomIcon.symbolPrefix) && symbol != "custom-symbol-1", "a symbol's too")
         #expect(picture.hasPrefix(TabCustomIcon.imagePrefix) && picture != "custom-1"
                 && ![TabCustomIcon.emojiPrefix, TabCustomIcon.symbolPrefix].contains { picture.hasPrefix($0) }, "and a picture's")
+    }
+
+    /// A split's picture goes with the copy of the group around it, as its emoji and its symbol do.
+    @Test func duplicateKeepsTheIconOfASplitInTheGroup() throws {
+        for icon in [SpaceIcon.image(Data([0x89, 0x50, 0x4E, 0x47])), .emoji("😀"), .symbol("star.fill")] {
+            var today = SidebarItem.container(.today(spaceID: space))
+            var trip = SidebarItem.folder("Trip", parent: today.id)
+            var split = SidebarItem.split(parent: trip.id)
+            let left = SidebarItem.tab("https://a.example", parent: split.id), right = SidebarItem.tab("https://b.example", parent: split.id)
+            split.children = [left.id, right.id]
+            var data = try #require(split.split)
+            data.icon = icon
+            split.data = .split(data)
+            trip.children = [split.id]
+            today.children = [trip.id]
+            let copy = try #require(TabGroupEdits.duplicate(trip.id, item: lookup([today, trip, split, left, right]), opener: nil,
+                                                            now: Date(timeIntervalSince1970: 0)))
+            #expect(copy.items.compactMap(\.split).map(\.icon) == [icon])
+        }
     }
 
     /// The copy of a group an extension made, and of one inside it, is the person's: it shows no extension's icon (GroupIcon).

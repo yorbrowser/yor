@@ -119,8 +119,8 @@ extension Shared {
         case "named": page?.wire.title = command.text ?? ""
         case "zoom": agentZoom[id] = command.x
         case "download":
-            let state: CraDownloadInfo.State = switch command.state { case "complete": .complete; case "cancelled": .cancelled; case "interrupted": .interrupted; default: .inProgress }
-            page?.wire.downloaded(.init(state: state, receivedBytes: Int64(command.x ?? 0), totalBytes: Int64(command.y ?? 0), suggestedName: command.text ?? ""), ready: state != .inProgress)
+            let state: CraDownloadInfo.State = switch command.state { case "complete": .complete; case "cancelled": .cancelled; case "interrupted": .interrupted; case "held": .held; default: .inProgress }
+            page?.wire.downloaded(.init(state: state, receivedBytes: Int64(command.x ?? 0), totalBytes: Int64(command.y ?? 0), suggestedName: command.text ?? "", held: command.n.map { DownloadHold(reason: $0) }?.rawValue), ready: state != .inProgress)
         case "tab": agentAnswers.removeValue(forKey: id)?(command.n.map(String.init), nil)
         case "headers": agentAnswers.removeValue(forKey: id)?(command.on == true ? "" : nil, command.text)
         case "picture": AgentPictures.shared.answered(id, command.text)

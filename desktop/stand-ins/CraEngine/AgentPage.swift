@@ -4,11 +4,14 @@ import Foundation
 
 /// How far a download of an agent's has come (CraEngine.h's).
 public struct CraDownloadInfo: Sendable {
-    public enum State: Int, Sendable { case inProgress, complete, cancelled, interrupted }
+    public enum State: Int, Sendable { case inProgress, complete, cancelled, interrupted, held }
     public var state: State
     public var receivedBytes, totalBytes: Int64
     public var suggestedName: String
-    public init(state: State, receivedBytes: Int64, totalBytes: Int64, suggestedName: String) {
+    /// Why Chrome holds it (CraDownloadHold), for the state `held`.
+    public var hold: Int
+    public init(state: State, receivedBytes: Int64, totalBytes: Int64, suggestedName: String, held: Int? = nil) {
+        hold = held ?? 0
         (self.state, self.receivedBytes, self.totalBytes, self.suggestedName) = (state, receivedBytes, totalBytes, suggestedName)
     }
 }

@@ -43,9 +43,10 @@ extension DialogPalette {
 
     static func chroma(_ c: RGB) -> Double { max(c.r, c.g, c.b) - min(c.r, c.g, c.b) }
 
-    /// `c` at another hue with `share` of its saturation, its HSL lightness moved until its luminance is `c`'s again.
-    static func recoloured(_ c: RGB, hue: Double, share: Double) -> RGB {
-        let saturation = ToastTones.hsl(c).s * share, wanted = luminance(c)
+    /// `c` at another hue with `share` of its saturation, `most` at the most, its HSL lightness moved until its luminance
+    /// is `c`'s again.
+    static func recoloured(_ c: RGB, hue: Double, share: Double, most: Double = 1) -> RGB {
+        let saturation = min(ToastTones.hsl(c).s, most) * share, wanted = luminance(c)
         var low = 0.0, high = 1.0
         for _ in 0..<24 {
             let middle = (low + high) / 2

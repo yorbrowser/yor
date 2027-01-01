@@ -70,14 +70,20 @@ import Testing
         #expect(all.live.map(\.id) == [2])
     }
 
-    @Test func aRiskyFileIsKeptOrCancelled() {
+    @Test func aHeldFileIsKeptOrDiscarded() {
         var all = DesktopDownloads()
         _ = all.report(report(1, .dangerous, name: "setup.exe"), now: start)
         let row = all.listed { _ in true }[0]
-        #expect(all.line(row, now: start) == "This file may be harmful")
-        #expect(all.menu(for: row, windows: false) { _ in true }.map { $0.map(\.action) } == [["keep", "cancel"]])
+        #expect(all.line(row, now: start) == "Dangerous download")
+        #expect(all.menu(for: row, windows: false) { _ in true }.map { $0.map(\.action) } == [["keep", "discard"]])
+        #expect(all.live[0].hold?.rowAnswers == [.discard] && !all.live[0].running && all.progress == nil)
+        // Kept, it may still be held for the way it came.
+        _ = all.report(report(1, .insecure, name: "setup.exe"), now: start)
+        #expect(all.live[0].hold?.rowAnswers == [.keep, .discard])
+        _ = all.report(report(1, .blocked, name: "setup.exe"), now: start)
+        #expect(all.menu(for: all.listed { _ in true }[0], windows: false) { _ in true }.map { $0.map(\.action) } == [["discard"]])
         _ = all.report(report(1, .running, name: "setup.exe"), now: start)
-        #expect(all.held.isEmpty)
+        #expect(all.live[0].hold == nil && all.live[0].running)
     }
 
     @Test func theFolderJoinsAndHidingTakesAFileOffIt() {

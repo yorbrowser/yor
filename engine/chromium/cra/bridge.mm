@@ -19,6 +19,7 @@
 #include "cra/adaptive_dark_policy.h"
 #include "cra/bridge.h"
 #include "cra/CraContentBlocker.h"
+#include "cra/download_hold.h"
 #include "cra/downloads.h"
 #include "cra/extension_install_prompt.h"
 #include "cra/password_prompt.h"
@@ -2032,7 +2033,7 @@ void ReportDownload(download::DownloadItem* item, bool removed) {
     return;
   }
   CraDownloadInfo* info = [[CraDownloadInfo alloc] init];
-  info.identifier = item->GetId();
+  info.identifier = cra::DownloadId(item);
   info.paused = item->IsPaused();
   info.url = NS(item->GetURL().spec());
   info.fullPath = NS(item->GetTargetFilePath().value());
@@ -2052,7 +2053,8 @@ void ReportDownload(download::DownloadItem* item, bool removed) {
       info.state = CraDownloadStateInterrupted;
       break;
     default:
-      info.state = CraDownloadStateInProgress;
+      info.hold = static_cast<CraDownloadHold>(cra::HoldOn(item));
+      info.state = info.hold == CraDownloadHoldNone ? CraDownloadStateInProgress : CraDownloadStateHeld;
   }
   if (removed) {
     info.state = CraDownloadStateRemoved;
@@ -3218,7 +3220,13 @@ bool AskAppLink(CraBrowser* page, content::WebContents* contents, const GURL& ur
     return false;
   }
   const url::Origin* initiator = origin && !origin->opaque() ? &*origin : nullptr;
-  AppLinkOrigin() = initiator ? std::optional<url::Origin>(*initiator) : std::nullopt;
+  // An opaque origin (a sandboxed frame's) is named by the site it came from, as in ExternalProtocolHandler::LaunchUrl,
+  // and never remembered.
+  std::optional<url::Origin> named = origin;
+  if (named && named->opaque()) {
+    named = url::Origin::Create(named->GetTupleOrPrecursorTupleIfOpaque().GetURL());
+  }
+  AppLinkOrigin() = named && !named->opaque() ? named : std::nullopt;
   g_app_link_rememberable = ExternalProtocolHandler::MayRememberAllowDecisionsForThisOrigin(initiator);
   Profile* profile = Profile::FromBrowserContext(contents->GetBrowserContext());
   g_app_link_allowed = g_app_link_rememberable && profile &&
@@ -3337,8 +3345,10 @@ bool LinkOpen(content::WebContents* source,
   if (LinkHandlerPage(source, gurl).is_valid()) {
     return false;
   }
-  // A link or window.open: the page that asked is the origin that started it.
-  if (AskAppLink(page, source, gurl, user_gesture, source->GetPrimaryMainFrame()->GetLastCommittedOrigin())) {
+  // The frame the link is in started it, which need not be the page's own site: "Always allow" is that frame's alone.
+  const bool noted = !initiator_origin && made.url == gurl;
+  const std::optional<url::Origin>& frame = noted ? made.frame : initiator_origin;
+  if (AskAppLink(page, source, gurl, user_gesture, frame)) {
     return true;
   }
   // A windowless agent page has no tab host to adopt a pop-up or new tab; drop it here so Chromium neither spins up
@@ -3346,11 +3356,7 @@ bool LinkOpen(content::WebContents* source,
   if (page.isAgent && !page.delegate) {
     return true;
   }
-  if (!initiator_origin && made.url == gurl) {
-    NoteLink(source, gurl, user_gesture, made.frame, made.referrer);
-  } else {
-    NoteLink(source, gurl, user_gesture, initiator_origin, referrer);
-  }
+  NoteLink(source, gurl, user_gesture, frame, noted ? made.referrer : referrer);
   if (OpensLittleWindow(page, url, disposition, user_gesture) || OpensSplitPane(page, url, disposition, user_gesture)) {
     return true;
   }
@@ -4938,20 +4944,20 @@ static TabSharingInfoBarDelegate* ShareInsteadBar(content::WebContents* contents
 
 // Whether a download in this agent page is the one its agent asked for (the rest are cancelled).
 - (bool)agentDownloadTakes:(download::DownloadItem*)item {
-  return !_agentFinishedDownloads.count(item->GetId()) && !_agentDownloadCancelled && _agentDownloadActive &&
-         item->GetOriginalUrl() == _agentDownloadURL && (!_agentDownloadID || _agentDownloadID == item->GetId());
+  return !_agentFinishedDownloads.count(cra::DownloadId(item)) && !_agentDownloadCancelled && _agentDownloadActive &&
+         item->GetOriginalUrl() == _agentDownloadURL && (!_agentDownloadID || _agentDownloadID == cra::DownloadId(item));
 }
 
 // Whether a download is the one this agent page asked for, cancelled or not: a cancel that came before Chromium made
 // the item (the server hadn't answered yet) leaves it this page's to cancel and report, or the page never became free
 // to start the next one (#985).
 - (bool)agentDownloadIsOurs:(download::DownloadItem*)item {
-  return _agentDownloadActive && !_agentFinishedDownloads.count(item->GetId()) &&
-         (_agentDownloadID ? _agentDownloadID == item->GetId() : item->GetOriginalUrl() == _agentDownloadURL);
+  return _agentDownloadActive && !_agentFinishedDownloads.count(cra::DownloadId(item)) &&
+         (_agentDownloadID ? _agentDownloadID == cra::DownloadId(item) : item->GetOriginalUrl() == _agentDownloadURL);
 }
 
 - (void)agentDownloadItem:(download::DownloadItem*)item {
-  if (_agentFinishedDownloads.count(item->GetId())) {
+  if (_agentFinishedDownloads.count(cra::DownloadId(item))) {
     return;
   }
   if (![self agentDownloadTakes:item] && ![self agentDownloadIsOurs:item]) {
@@ -4960,7 +4966,7 @@ static TabSharingInfoBarDelegate* ShareInsteadBar(content::WebContents* contents
     }
     return;
   }
-  _agentDownloadID = item->GetId();
+  _agentDownloadID = cra::DownloadId(item);
   constexpr int64_t kMax = 64 * 1024 * 1024;
   if (item->GetState() == download::DownloadItem::IN_PROGRESS &&
       (_agentDownloadCancelled || item->GetReceivedBytes() > kMax || item->GetTotalBytes() > kMax)) {
@@ -4968,7 +4974,7 @@ static TabSharingInfoBarDelegate* ShareInsteadBar(content::WebContents* contents
     item->Cancel(/*user_cancel=*/false);
   }
   CraDownloadInfo* info = [[CraDownloadInfo alloc] init];
-  info.identifier = item->GetId();
+  info.identifier = cra::DownloadId(item);
   info.url = NS(item->GetURL().spec());
   info.fullPath = NS(item->GetFullPath().value());
   info.suggestedName = NS(item->GetSuggestedFilename());
@@ -4982,7 +4988,8 @@ static TabSharingInfoBarDelegate* ShareInsteadBar(content::WebContents* contents
   } else if (item->GetState() == download::DownloadItem::INTERRUPTED) {
     info.state = CraDownloadStateInterrupted;
   } else {
-    info.state = CraDownloadStateInProgress;
+    info.hold = static_cast<CraDownloadHold>(cra::HoldOn(item));
+    info.state = info.hold == CraDownloadHoldNone ? CraDownloadStateInProgress : CraDownloadStateHeld;
   }
   if (_agentDownloadUpdate) {
     _agentDownloadUpdate(info);
@@ -4990,6 +4997,11 @@ static TabSharingInfoBarDelegate* ShareInsteadBar(content::WebContents* contents
   if (info.state != CraDownloadStateInProgress) {
     _agentDownloadActive = NO;
     _agentDownloadUpdate = nil;
+  }
+  if (info.state == CraDownloadStateHeld) {
+    // An agent has no row to keep it from (#3051): told why, it is over.
+    _agentFinishedDownloads.insert(info.identifier);
+    item->Cancel(/*user_cancel=*/false);
   }
 }
 // Chrome keys the setting by the page that opens the pop-up.
@@ -6627,9 +6639,11 @@ class HeldTaskRunner : public base::TaskRunner {
   g_download_destination_handler = [handler copy];
 }
 + (BOOL)controlDownload:(uint32_t)identifier action:(CraDownloadControl)action {
-  cra::DownloadControl control = action == CraDownloadControlPause    ? cra::DownloadControl::kPause
-                                 : action == CraDownloadControlResume ? cra::DownloadControl::kResume
-                                                                      : cra::DownloadControl::kCancel;
+  cra::DownloadControl control = action == CraDownloadControlPause     ? cra::DownloadControl::kPause
+                                 : action == CraDownloadControlResume  ? cra::DownloadControl::kResume
+                                 : action == CraDownloadControlKeep    ? cra::DownloadControl::kKeep
+                                 : action == CraDownloadControlDiscard ? cra::DownloadControl::kDiscard
+                                                                       : cra::DownloadControl::kCancel;
   return cra::ControlDownload(identifier, control);
 }
 + (void)setProcessEventHandler:(void (^)(NSString*, NSString*, NSString* _Nullable))handler {

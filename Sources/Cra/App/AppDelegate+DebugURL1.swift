@@ -39,12 +39,13 @@ extension AppDelegate {
         }
         if let mode = dict["coverWindow"] { main.debugCoverWindow(mode); return true }
         if let mode = dict["missionControl"] { main.debugMissionControl(mode); return true }
-        // littleDownload=<label>[&hover=1|0][&cancel=1] (#1928): the newest Little Window's download card, after the pointer
-        // goes over it or off it, or its ✕ is pressed.
+        // littleDownload=<label>[&hover=1|0][&cancel=1][&answer=keep|discard] (#1928, #3051): the newest Little Window's download card, after the pointer
+        // goes over it or off it, or its ✕ or a held one's button is pressed.
         if let label = dict["littleDownload"] {
             guard let w = littleWindows.last else { CraLog.note("little download \(label): no Little Window"); return true }
             if let hover = dict["hover"] { w.downloadCard.debugHover(hover == "1") }
-            let pressed = dict["cancel"] == "1" ? (w.downloadCard.debugPressCancel() ? " cancel pressed" : " no cancel") : ""
+            let pressed = (dict["cancel"] == "1" ? (w.downloadCard.debugPressCancel() ? " cancel pressed" : " no cancel") : "")
+                + (dict["answer"].map { w.downloadCard.debugAnswer($0) ? " \($0) pressed" : " no \($0)" } ?? "")
             CraLog.note("little download \(label):\(pressed) \(w.downloadCard.readout(page: w.debugPageOnScreen))")
             return true
         }
@@ -178,9 +179,18 @@ extension AppDelegate {
             return true
         }
         // spellCheck=on|off: Settings ▸ Profiles' "Check spelling while typing" for the current space's profile (#715).
+        // spellCheck=state&container=<name>: whether a container's pages check spelling now (#3253).
         if let v = dict["spellCheck"] {
+            if let name = dict["container"] {
+                let on = store.tabContainers.first { $0.name == name }.map { SpellCheckSetting.isOn(profilePath: store.containerPath($0)) }
+                CraLog.note("spell check in container \(name): \(on.map { $0 ? "on" : "off" } ?? "no such container")")
+                return true
+            }
             let path = store.profilePath(profile: store.focusedSpace(window: main.windowID).profileID)
-            if v == "on" || v == "off" { SpellCheckSetting.set(v == "on", profilePath: path) }
+            if v == "on" || v == "off" {
+                SpellCheckSetting.set(v == "on", profilePath: path)
+                SpellCheckSetting.applyToContainers(store: store)
+            }
             CraLog.note("spell check setting: \(SpellCheckSetting.isOn(profilePath: path) ? "on" : "off")")
             return true
         }
@@ -339,6 +349,8 @@ extension AppDelegate {
         // homePageScroll=<points>: its list scrolled as the trackpad does (negative: down the list).
         if let label = dict["homePageScope"] { CraLog.note("home page scope \(label): \(main.homePage.debugScope)"); return true }
         if let p = dict["homePageScroll"], let points = Int32(p) { CraLog.note("home page scroll \(p): \(main.homePage.debugScroll(points))"); return true }
+        // homePageMic=1|0: the pointer on the page's dictation button, or gone: "home page mic 1: hovered".
+        if let v = dict["homePageMic"] { CraLog.note("home page mic \(v): \(main.homePage.debugMic(hovered: v == "1"))"); return true }
         if let text = dict["homePageType"] { main.homePage.onType?(text); return true }
         // homePageRemove=<text>: a click on the ✕ of the page's row whose address holds <text>, through the app's event queue.
         // &blink=1: the ✕ goes and comes back while the button is down, which ends a system button's press (#2812). &off=1:
@@ -524,14 +536,14 @@ extension AppDelegate {
             CraLog.note("page marks \(label): " + windows.joined(separator: " | "))
             return true
         }
-        if let label = dict["rowTitle"], let part = dict["row"] { CraLog.note(main.rowTitleReadout(label, row: part)); return true }
+        if let label = dict["rowTitle"], let part = dict["row"] { CraLog.note(main.rowTitleReadout(label, row: part, icon: dict["icon"].map { $0 == "1" })); return true }
         if let label = dict["fadedRows"] { CraLog.note(main.fadedRowsReadout(label)); return true }
         if let label = dict["fadedFavorites"] { CraLog.note(main.fadedFavoritesReadout(label)); return true }
         if let label = dict["fadedFolders"] { CraLog.note(main.fadedFoldersReadout(label)); return true }
         if let label = dict["fadedSplits"] { CraLog.note(main.fadedSplitsReadout(label)); return true }
         // rowCloses=<label>: "row closes <label>: <address> minus "Close and Keep Pinned" | …", the button under the pointer
         // at each shown tab row's end (SidebarClose: minus keeps a pinned tab, xmark archives).
-        if let label = dict["rowCloses"] { CraLog.note(main.rowClosesReadout(label)); return true }
+        if let label = dict["rowCloses"] { CraLog.note(main.rowClosesReadout(label, press: dict["press"])); return true }
         // rowAgentMark=<label>&row=<text in its address>: the ring or tint on an agent tab's row (Mark in the sidebar).
         if let label = dict["rowAgentMark"], let part = dict["row"] { CraLog.note(main.rowAgentMarkReadout(label, row: part)); return true }
         // containers=<label>: the tab containers there are, whether the list is the person's own (saved in sidebar.json)
@@ -654,6 +666,11 @@ extension AppDelegate {
             TestGesture.openMenu(at: NSPoint(x: g[0], y: w.frame.height - g[1]), in: w, right: dict["button"] == "right")
             return true
         }
+        // forceClickAt=x,y: a force click there, its finger lifted half a second later (ForceClickPeek).
+        if let g = dict["forceClickAt"]?.split(separator: ",").compactMap({ Double($0) }), g.count == 2, let w = main.window {
+            TestGesture.forceClick(at: NSPoint(x: g[0], y: w.frame.height - g[1]), in: w)
+            return true
+        }
         // contextMenu=<label>&at=x,y[&pick=<row>]: the rows of the menu a right-click there gets, without showing it
         // ("(off)": can't be picked), then that row picked as a click on it does (#2646).
         if let label = dict["contextMenu"], let g = dict["at"]?.split(separator: ",").compactMap({ Double($0) }), g.count == 2,
@@ -752,10 +769,13 @@ extension AppDelegate {
         // target=little as for menuAt. button=back|forward: that mouse button released there,
         // handed to what the window's otherMouseUp monitor runs (#233); AppKit can't make a
         // window's event with button 3 or 4.
-        // target=floating: the sidebar sliding out at the edge, in its own panel (#424).
+        // target=floating: the sidebar sliding out at the edge, in its own panel (#424). target=import: the onboarding's
+        // window; target=settings: Settings.
         if let g = dict["clickAt"]?.split(separator: ",").compactMap({ Double($0) }), g.count == 2,
            let w = dict["target"] == "little" ? littleWindows.last?.window
                 : dict["target"] == "floating" ? main.floatingSidebar?.contentRoot?.window
+                : dict["target"] == "import" ? main.debugImportWindow
+                : dict["target"] == "settings" ? settingsWindow
                 : dict["target"] == "historyMenu" ? main.backForwardMenu.content?.window : main.window {
             // A Peek drawn in the browser window (PeekInWindow.swift) is clicked there, at the same point of its card.
             let inCard = NSPoint(x: g[0], y: w.frame.height - g[1]), card = w, w = w.drawnIn
@@ -852,7 +872,9 @@ extension AppDelegate {
             if let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                         windowNumber: w.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "",
                                         isARepeat: false, keyCode: code) {
-                CraLog.note("app key \(code) to \(String(describing: type(of: w.firstResponder ?? w)))")
+                // A field's editor may be a class of its own (CommandFieldEditor): AppKit's name first, then that.
+                let taker = w.firstResponder ?? w, kind = String(describing: type(of: taker))
+                CraLog.note("app key \(code) to \(taker is NSTextView && kind != "NSTextView" ? "NSTextView (\(kind))" : kind)")
                 NSApp.sendEvent(e)
             }
             return true
@@ -950,6 +972,9 @@ extension AppDelegate {
             CraLog.note("key window \(label): app says \(NSApp.keyWindow === main.window ? "main" : NSApp.keyWindow == nil ? "none" : "another"), window says \(main.window?.isKeyWindow == true ? "key" : "not key")")
             return true
         }
+        // littleKeyNews=once: a Little Window told that it is key before Cra is in front isn't told again by AppKit, as
+        // happens now and then (EarlyKeyNews, #3060); any other value: as AppKit does.
+        if let news = dict["littleKeyNews"] { LittleWindow.dropsSecondKeyNews = news == "once"; return true }
         // reopen=1: the reopen event a Dock click or a launcher (Raycast, `open -a`) sends Cra while it runs, once it has
         // brought Cra forward (a scenario's `cover link`). The window with the keyboard comes in front. &behind=1 first
         // sends that window behind the others, as a Raycast hotkey left it behind the other app's (#1789).
@@ -1089,6 +1114,8 @@ extension AppDelegate {
         if let v = dict["memberName"] { store.settings.memberName = v.isEmpty ? nil : v; return true }
         // memberNameReadout=<label>: the name the card uses now, chosen or macOS's.
         if let label = dict["memberNameReadout"] { CraLog.note("member name \(label): \(store.settings.memberName ?? NSFullUserName())"); return true }
+        // sidebarDragMakesSplits=on|off: Settings ▸ Tabs & Links ▸ Behavior ▸ "Drag a tab onto another to split them" switched (#3099).
+        if let v = dict["sidebarDragMakesSplits"] { store.settings.sidebarDragMakesSplits = v == "on"; return true }
         // recentTabsInCurrentSpace=on|off: Settings ▸ Tabs & Links ▸ Behavior ▸ "⌃Tab stays in the current Space" switched (#1526).
         if let v = dict["recentTabsInCurrentSpace"] { store.settings.recentTabsInCurrentSpace = v == "on"; return true }
         // tabSwitcherRingsAcrossSpaces=on|off: Settings ▸ Tabs & Links ▸ Behavior ▸ "Ring tabs the tab switcher brings from another Space" switched (#1526).
@@ -1137,6 +1164,8 @@ extension AppDelegate {
         if let v = dict["sidebarFollowsPage"] { store.settings.sidebarFollowsPage = v == "on"; return true }
         // dialogsInSpaceColor=on|off: Settings ▸ Design ▸ Command Bar ▸ "Dialogs in the space’s color" switched (Discussion #1571).
         if let v = dict["dialogsInSpaceColor"] { store.settings.dialogsInSpaceColor = v == "on"; return true }
+        // littleWindowInSpaceColor=on|off: Settings ▸ Tabs & Links ▸ Views ▸ "Little Window in the space’s color" switched (Discussion #1806).
+        if let v = dict["littleWindowInSpaceColor"] { store.settings.littleWindowInSpaceColor = v == "on"; return true }
         // reduceTransparency=on|off|system: stands in for System Settings ▸ Accessibility ▸ Display ▸ Reduce transparency.
         if let v = dict["reduceTransparency"] { ReduceTransparency.shared.force(v == "system" ? nil : v == "on"); return true }
         // intro=skip: Escape pressed during the first launch intro (#1877).
@@ -1243,6 +1272,13 @@ extension AppDelegate {
                            FavoritesGridView.debugTilesFit(ui: main.sidebarUI) ?? "tiles=none"].joined(separator: " "))
             return true
         }
+        // boxCorners=<label>: "box corners <label>: box=<r>/<height> space=<r>/<side> library=<r>/<side> plus=<r>/<side>", the
+        // corners of a colored group's box and of the dock's highlights as drawn, over the side they have to fit (#3076).
+        if let label = dict["boxCorners"] {
+            CraLog.note("box corners \(label): " + [SpaceListView.debugBoxCorner(ui: main.sidebarUI) ?? "box=none",
+                                                    SpaceDockView.debugCorners(ui: main.sidebarUI) ?? "space=none"].joined(separator: " "))
+            return true
+        }
         // nameBand=<label>: "name band <label>: x=<left> width=<w> column=<w> clipped=0|1", the band that shows under a tab
         // dragged onto the space's name, from edge to edge of the sidebar's column.
         if let label = dict["nameBand"] {
@@ -1331,6 +1367,8 @@ extension AppDelegate {
         // folderCardsOn=1|0: Settings ▸ Tabs ▸ "Open folders on cards" switched (#971). folderCards=<label>: "folder
         // cards <label>: <folder> L<level> x,y wxh | … rows: <row>+<inset>, …", the cards as drawn in the shown list.
         if let v = dict["folderCardsOn"] { store.settings.folderCards = v == "1"; return true }
+        // folderCardsTodayOnlyOn=1|0: "Cards in Today only" under it switched (Discussion #2536).
+        if let v = dict["folderCardsTodayOnlyOn"] { store.settings.folderCardsTodayOnly = v == "1"; return true }
         // tabColorsOn=1|0: Settings ▸ Design ▸ Sidebar ▸ "Tab colors" switched (#2178).
         if let v = dict["tabColorsOn"] { store.settings.tabColors = v == "1"; return true }
         // optionShiftClickInGroupOn=1|0: Settings ▸ Links ▸ "⌥⇧-click opens tab in group" switched.

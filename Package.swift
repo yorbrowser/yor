@@ -81,7 +81,7 @@ let shared = ["App/CraCoreExports", "App/FeatureFlags", "Perf/Perf",
               "Services/LiveCalendarClient", "Services/OutlookClient",
               "UI/CommandBar/CommandBarController",
               // The agents' server (desktop/shell/Agents*.swift has what it stands on here).
-              "Services/MCPServer", "Services/MCPServer+Handoff", "Services/MCPPage", "Services/MCPInput", "Services/MCPTransfers", "Services/MCPClientChannel",
+              "Services/MCPServer", "Services/MCPServer+Handoff", "Services/MCPPage", "Services/MCPPageRecording", "Services/MCPInput", "Services/MCPTransfers", "Services/MCPClientChannel",
               "Services/MCPListener", "Services/MCPConnection", "Services/BrowserHeadersService", "Services/MCPAgentInstaller", "Services/MCPCommandLineSetup"]
 // BundleDirectory holds its folders by POSIX descriptors: desktop/shell/WindowsBundleDirectory.swift is Windows'.
 #if os(Windows)

@@ -29,7 +29,8 @@ struct Tabs {
 };
 
 // The switches that open the browser to other programs, which the everyday profile never takes (ChromiumArguments on the Mac, #2658).
-inline constexpr const char* kDebuggingSwitches[] = {"remote-debugging-port", "remote-debugging-pipe", "remote-debugging-address"};
+inline constexpr const char* kDebuggingSwitches[] = {"remote-debugging-port", "remote-debugging-pipe", "remote-debugging-address",
+                                                     "load-extension", "disable-extensions-except", "disable-web-security"};
 
 // Where the shell keeps its files when `--user-data-dir` is `chromium`, a whole path with "/" (HeadlessLaunch.dataFolder on the Mac): in
 // that folder, or the one whose Chromium folder it is.

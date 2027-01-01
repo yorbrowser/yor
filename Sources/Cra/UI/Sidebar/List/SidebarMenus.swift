@@ -50,7 +50,7 @@ enum SidebarMenus {
 
     /// Arc asks before it makes a share link (AppDialog.shareLink): Copy Link to Folder goes on,
     /// Cancel or Escape stops; ticking "Never show me this again." and going on skips it from then on.
-    static func confirmShare(over window: NSWindow?, kind: String = L10n.tr("Folder"), _ share: @escaping () -> Void) {
+    static func confirmShare(over window: NSWindow?, kind: ShareLinkKind = .folder, _ share: @escaping () -> Void) {
         guard !UserDefaults.standard.bool(forKey: skipsShareWarningKey), let window = window ?? AppDialog.parentWindow else { share(); return }
         let dialog = AppDialog.shareLink(kind: kind)
         dialog.present(over: window) { response in
@@ -195,12 +195,13 @@ enum SidebarMenus {
             add(menu, L10n.tr("Open in Split View")) { actions.performAction("openInSplit:\(id.uuidString)") }
         }
         add(menu, action: "duplicateTab", L10n.tr("Duplicate")) { store.duplicateTab(id, window: ui.windowID) }
-        if store.settings.folderCards { groupItems(menu, id, list: list) }
+        let grouped = store.cards(for: id)
+        if grouped { groupItems(menu, id, list: list) }
         moveToItems(menu, [id], list: list)
         containerItems(menu, [id], list: list)
         // On cards every folder is a group, and Move to Group ▸ lists each folder Move to Folder ▸ does, Today's groups
         // too, so the menu has only Dia's Move to Group ▸.
-        if !store.settings.folderCards {
+        if !grouped {
             moveToFolderItems(menu, id, list: list)
             newHeaderItem(menu, [id], list: list)
         }
@@ -340,7 +341,7 @@ enum SidebarMenus {
     /// (FolderMoveTarget.menu), the one it's in ticked, then New Folder with the tab in it, named in place
     /// (TabGroupEdits.moveToRow). On cards Move to Group ▸ (groupItems) takes its place.
     private static func moveToFolderItems(_ menu: NSMenu, _ id: UUID, list: SpaceListView) {
-        let store = list.store, ui = list.ui, cards = store.settings.folderCards
+        let store = list.store, ui = list.ui, cards = store.cards(for: id)
         guard let space = store.spaceID(ofItem: id).flatMap(store.space) else { return }
         let sub = submenu(menu, TabGroupEdits.moveToRow(cards: cards))
         let moving = store.splitContaining(id)?.id ?? id
@@ -387,7 +388,7 @@ enum SidebarMenus {
                                          allMuted: !tabs.isEmpty && tabs.allSatisfy { $0.1.muted },
                                          anySound: tabs.contains { $0.1.muted || ui.audibleTabIDs.contains($0.0) },
                                          anyInSplit: ids.contains { store.splitContaining($0) != nil },
-                                         paneLimit: store.splitPaneLimit, cards: store.settings.folderCards, anyFolder: !folders.isEmpty)
+                                         paneLimit: store.splitPaneLimit, cards: store.settings.cards(inToday: ids.contains { !store.isPinned($0) }), anyFolder: !folders.isEmpty)
         for (i, section) in PickedTabsMenu.shown(for: picks).enumerated() {
             if i > 0 { menu.addItem(.separator()) }
             for row in section {
@@ -511,7 +512,7 @@ enum SidebarMenus {
     /// cards off the menu has no swatches, as Arc's.
     private static func colorRow(_ menu: NSMenu, _ item: SidebarItem, list: SpaceListView) {
         let store = list.store, id = item.id
-        guard store.settings.folderCards else { return }
+        guard store.cards(for: id) else { return }
         let row = NSMenuItem(title: L10n.tr("Color"), action: nil, keyEquivalent: "")
         row.view = GroupColorSwatches(current: GroupColor.drawn(id, cards: true, item: { store.item($0) }), own: item.groupColor,
                                       pick: { store.setGroupColor(GroupColor.clicked($0, own: store.item(id)?.groupColor), for: id) },
@@ -524,15 +525,14 @@ enum SidebarMenus {
     /// its #, so nothing is stored anywhere (FolderShareLink, #357). On Open folders on cards it is Share Group…, and its
     /// question and toast say Group too (TabGroupEdits.shareRow).
     private static func shareFolderItem(_ menu: NSMenu, _ item: SidebarItem, list: SpaceListView) {
-        let store = list.store, cards = store.settings.folderCards
+        let store = list.store, cards = store.cards(for: item.id)
         let link = FolderShareLink.url(for: FolderShareLink.folder(item) { store.children(of: $0) })
         let toast = list.actions.showToast
-        let kind = TabGroupEdits.containerName(cards: cards)
         add(menu, TabGroupEdits.shareRow(cards: cards), enabled: link != nil) {
             guard let link else { return }
-            confirmShare(over: list.sheetWindow, kind: kind) {
+            confirmShare(over: list.sheetWindow, kind: TabGroupEdits.shareKind(cards: cards)) {
                 copy(link)
-                toast(L10n.tr("Copied \(kind) URL"))
+                toast(TabGroupEdits.copiedToast(cards: cards))
             }
         }
     }
@@ -549,7 +549,7 @@ enum SidebarMenus {
 
     /// Arc's folder menu. On Open folders on cards, the group's menu as on any group (cardsGroup).
     static func folder(_ item: SidebarItem, list: SpaceListView) -> NSMenu {
-        if list.store.settings.folderCards { return cardsGroup(item, list: list) }
+        if list.store.cards(for: item.id) { return cardsGroup(item, list: list) }
         let store = list.store, ui = list.ui
         let id = item.id
         let menu = menu()
@@ -785,23 +785,24 @@ enum SidebarMenus {
     }
 
     /// A split's menu, from its sidebar row or its favorite tile. `changeIcon` shows the icon picker
-    /// where the split is drawn.
+    /// where the split is drawn. A favorite tile gives its own last rows (`favoriteRows`), and its icon and name rows come
+    /// right after Share, both where a page's favorite has them.
     static func split(_ id: UUID, panes: [(id: UUID, title: String)], open: Bool, store: SidebarStore, ui: SidebarUIState,
                       actions: SidebarActions, window: NSWindow? = nil, changeIcon: @escaping () -> Void,
-                      leading: (NSMenu) -> Void = { _ in }) -> NSMenu {
+                      favoriteRows: ((NSMenu) -> Void)? = nil) -> NSMenu {
         let menu = menu()
-        leading(menu)
         let children = panes.map(\.id)
         // Arc stores the split on arc.net; Cra's link carries the panes after its #, as Share Folder… does.
         let link = FolderShareLink.url(for: FolderShareLink.picked(children.compactMap(store.item)))
         add(menu, L10n.tr("Share Split View…"), enabled: link != nil) {
             guard let link else { return }
-            confirmShare(over: window, kind: L10n.tr("Split View")) {
+            confirmShare(over: window, kind: .splitView) {
                 copy(link)
                 actions.showToast(L10n.tr("Copied Folder URL"))
             }
         }
         menu.addItem(.separator())
+        if favoriteRows != nil { splitIconAndName(menu, id, store: store, ui: ui, actions: actions, changeIcon: changeIcon) }
         add(menu, L10n.tr("Separate All Tabs")) { store.separateAll(id) }
         // Arc greys it out while the split is closed (no pane to add next to).
         add(menu, action: "addSplitView", L10n.tr("Add Tab…"), enabled: open && children.count < store.splitPaneLimit) {
@@ -820,18 +821,7 @@ enum SidebarMenus {
             paneItems(submenu(menu, c.title), c.id, store: store, ui: ui, actions: actions)
         }
         menu.addItem(.separator())
-        // Arc's way back to the panes from a renamed split or one with an icon.
-        if store.item(id)?.title != nil || store.item(id)?.split?.icon != SpaceIcon.none {
-            add(menu, L10n.tr("Reset Name and Icon")) { store.resetSplitNameAndIcon(id) }
-        }
-        add(menu, L10n.tr("Change Icon…")) { changeIcon() }
-        // A favorite split's tile has no name to edit in place: Arc's Rename Tab… dialog (#1372).
-        if TabRenameDialog.asks(isFavorite: store.isFavorite(id)) {
-            add(menu, L10n.tr("Rename…")) { actions.performAction("renameFavorite:\(id.uuidString)") }
-        } else {
-            add(menu, L10n.tr("Rename…")) { ui.renamingID = id }
-        }
-        menu.addItem(.separator())
+        if favoriteRows == nil { splitIconAndName(menu, id, store: store, ui: ui, actions: actions, changeIcon: changeIcon) }
         add(menu, L10n.tr("Duplicate")) { store.duplicateSplit(id, window: ui.windowID) }
         let spaces = submenu(menu, L10n.tr("Move to"))
         for s in store.orderedSpaces {
@@ -856,7 +846,28 @@ enum SidebarMenus {
             let below = add(menu, L10n.tr("Archive Tabs Below"), enabled: store.hasTodayTabs(below: pane)) { store.archiveTabsBelow(pane) }
             alternate(add(menu, L10n.tr("Archive Tabs Above"), enabled: store.hasTodayTabs(above: pane)) { store.archiveTabsAbove(pane) }, of: below)
         }
+        favoriteRows?(menu)
         return menu
+    }
+
+    /// A split's Reset Name and Icon (named or with an icon), Change Icon… and Rename…, and the line under them. A favorite
+    /// tile has Reset after Change Icon…, where a page's favorite has Use Site Icon.
+    private static func splitIconAndName(_ menu: NSMenu, _ id: UUID, store: SidebarStore, ui: SidebarUIState, actions: SidebarActions,
+                                         changeIcon: @escaping () -> Void) {
+        let favorite = store.isFavorite(id)
+        if favorite { add(menu, L10n.tr("Change Icon…")) { changeIcon() } }
+        // Arc's way back to the panes from a renamed split or one with an icon.
+        if store.item(id)?.title != nil || store.item(id)?.split?.icon != SpaceIcon.none {
+            add(menu, L10n.tr("Reset Name and Icon")) { store.resetSplitNameAndIcon(id) }
+        }
+        if !favorite { add(menu, L10n.tr("Change Icon…")) { changeIcon() } }
+        // A favorite split's tile has no name to edit in place: Arc's Rename Tab… dialog (#1372).
+        if TabRenameDialog.asks(isFavorite: favorite) {
+            add(menu, L10n.tr("Rename…")) { actions.performAction("renameFavorite:\(id.uuidString)") }
+        } else {
+            add(menu, L10n.tr("Rename…")) { ui.renamingID = id }
+        }
+        menu.addItem(.separator())
     }
 
     /// One pane's submenu under "Tab Options" (Arc: childItem(id, …)): Separate from Split View |

@@ -532,7 +532,7 @@ try:
     quit_browser()
     launch(True)
     client = Client()
-    check("40 tools advertised (history off)", len(client.call("tools/list")["result"]["tools"]) == 40)
+    check("42 tools advertised (history off)", len(client.call("tools/list")["result"]["tools"]) == 42)
     check("socket mode 0600", socket_path.stat().st_mode & 0o777 == 0o600)
     command("cra://open?url=" + quote(url + "/regression", safe=""))
     tab = eventually(lambda: next((t["id"] for t in tabs(client) if t["url"] == url + "/regression"), None))
@@ -739,6 +739,37 @@ try:
           not holder_thread.is_alive()
           and value(holder_reply["res"])["result"]["value"] == "batch-hold-done",
           holder_reply.get("res"))
+    # promise: #3065
+    # Reads sent together on one tab each get their turn; a click sent meanwhile is refused, as before.
+    def send_together(calls):
+        ids = []
+        for name, arguments in calls:
+            client.next_id += 1
+            ids.append(client.next_id)
+            client.proc.stdin.write(json.dumps({"jsonrpc": "2.0", "id": client.next_id, "method": "tools/call",
+                                                "params": {"name": name, "arguments": {"tabId": batch_tab, **arguments}}}).encode() + b"\n")
+        client.proc.stdin.flush()
+        pending, replies = bytearray(), []
+        while len(replies) < len(ids):
+            assert select.select([client.proc.stdout], [], [], 30)[0], "MCP response timeout"
+            data = os.read(client.proc.stdout.fileno(), 65536)
+            assert data, "MCP connection closed"
+            pending.extend(data)
+            *lines, rest = bytes(pending).split(b"\n")
+            pending[:] = rest
+            replies += [json.loads(line) for line in lines if line.strip()]
+        results = {reply["id"]: reply["result"] for reply in replies}
+        return [results[i] for i in ids], [ids.index(reply["id"]) for reply in replies]
+    together, order = send_together([("page_wait", {"selector": "#absent", "timeoutMs": 1500}), ("page_snapshot", {}),
+                                     ("page_click", {"selector": "body"}), ("page_read", {})])
+    check("reads sent during a page_wait run after it, in order", not together[1]["isError"] and not together[3]["isError"]
+          and [i for i in order if i != 2] == [0, 1, 3], (order, together))
+    check("a click sent during a page_wait is refused at once", order[0] == 2 and
+          together[2]["structuredContent"]["error"]["code"] == "tab_busy", (order, together[2]))
+    together, order = send_together([("page_wait", {"selector": "#absent", "timeoutMs": 16000}), ("page_read", {})])
+    check("a read behind a longer action is refused after 12 s", order == [1, 0] and
+          together[1].get("structuredContent", {}).get("error", {}).get("code") == "tab_busy", (order, together[1]))
+    check("the tab is free again afterwards", "batch-wake-done" in value(client.tool("page_read", {"tabId": batch_tab}))["text"])
     handoff_batch_tab = value(client.tool("tab_open", {"url": url + "/batch-wake", "windowless": True, "handoffCapable": True}))["tabId"]
     value(client.tool("page_wait", {"tabId": handoff_batch_tab, "url": url + "/batch-wake"}))
     batch_step_started.clear()
@@ -1275,7 +1306,7 @@ try:
     owner.proc.stdin.write(json.dumps({"jsonrpc":"2.0", "id":owner.next_id, "method":"tools/call", "params":{"name":"page_fill", "arguments":{"tabId":tab, "selector":"#name", "text":"z"*90, "humanize":True}}}).encode() + b"\n")
     owner.proc.stdin.flush()
     eventually(lambda: "/input-progress?length=3" in seen_paths)
-    check("input is already underway before cancellation", client.tool("page_read", {"tabId":tab})["result"].get("isError"))
+    check("input is already underway before cancellation", evaluate(client, tab, "1")["result"].get("isError"))
     check("concurrent navigation cannot interrupt input", client.tool("page_navigate", {"tabId":tab,"url":url+"/must-not-open"})["result"]["isError"])
     owner.proc.terminate()
     owner.proc.wait(timeout=5)

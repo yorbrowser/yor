@@ -3,7 +3,7 @@ import type { Command, Row, Space } from "./host";
 
 type Send = (c: Command) => void;
 /** What every row needs to know of the window: the rows picked, whether a tab with a page is open to split with, folders as cards. */
-export const hand = $state<{ picks: string[]; canSplit: boolean; cards: boolean; /** Panes a split holds. */ most: number; /** The split on screen's. */ panes: string[]; /** Close Tab's, for its button's help. */ closeKeys?: string }>({ picks: [], canSplit: false, cards: false, most: 4, panes: [] });
+export const hand = $state<{ picks: string[]; canSplit: boolean; cards: boolean; /** Panes a split holds. */ most: number; /** Settings: a tab let go on another only moves. */ moves?: boolean; /** The split on screen's. */ panes: string[]; /** Close Tab's, for its button's help. */ closeKeys?: string }>({ picks: [], canSplit: false, cards: false, most: 4, panes: [] });
 
 let pressed: string | undefined;
 /** [SidebarRowPress.selectsOnPress] A plain press opens the tab, before it is let go or dragged; a drag of picks, or one meant for
