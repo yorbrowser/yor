@@ -53,12 +53,12 @@ database(f"{default}/Login Data",
 database(f"{default}/Cookies",
          ("CREATE TABLE meta (key TEXT, value TEXT)",), ("INSERT INTO meta VALUES (?,?)", ("version", "24")),
          ("CREATE TABLE cookies (host_key TEXT, name TEXT, value TEXT, encrypted_value BLOB, path TEXT, expires_utc INTEGER, creation_utc INTEGER, "
-          "last_access_utc INTEGER, is_secure INTEGER, is_httponly INTEGER, samesite INTEGER, top_frame_site_key TEXT)",),
-         ("INSERT INTO cookies VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-          (".signed.example", "session", "", bytes.fromhex("763131b5e02a038ba3be69d86404b7e22f25d4f188f369a41c5840af57a4f98fd29e8c8c603117958abb2f5ea9eea978ce7371"), "/", LATER, NOW, NOW, 0, 1, 1, ""),
-          ("only.signed.example", "host", "", bytes.fromhex("7631305873ad6d053dc7c43d7ad6f2115243bb3fcbdd1171b4e67f1d1c01151bfc7a5961776951be7355319e2c8427ba15a6eb"), "/", 0, NOW, NOW, 0, 0, -1, ""),
-          (".signed.example", "gone", "past", b"", "/", 1, 1, 1, 0, 0, -1, ""),
-          (".signed.example", "elsewhere", "partitioned", b"", "/", LATER, NOW, NOW, 0, 0, -1, "https://other.example")))
+          "last_access_utc INTEGER, is_secure INTEGER, is_httponly INTEGER, samesite INTEGER, top_frame_site_key TEXT, has_cross_site_ancestor INTEGER)",),
+         ("INSERT INTO cookies VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          (".signed.example", "session", "", bytes.fromhex("763131b5e02a038ba3be69d86404b7e22f25d4f188f369a41c5840af57a4f98fd29e8c8c603117958abb2f5ea9eea978ce7371"), "/", LATER, NOW, NOW, 0, 1, 1, "", 1),
+          ("only.signed.example", "host", "", bytes.fromhex("7631305873ad6d053dc7c43d7ad6f2115243bb3fcbdd1171b4e67f1d1c01151bfc7a5961776951be7355319e2c8427ba15a6eb"), "/", 0, NOW, NOW, 0, 0, -1, "", 1),
+          (".signed.example", "gone", "past", b"", "/", 1, 1, 1, 0, 0, -1, "", 1),
+          (".signed.example", "elsewhere", "partitioned", b"", "/", LATER, NOW, NOW, 1, 0, 0, "https://other.example", 1)))
 database(f"{default}/History",
          ("CREATE TABLE urls (id INTEGER PRIMARY KEY, url TEXT, title TEXT, visit_count INTEGER, typed_count INTEGER, last_visit_time INTEGER, hidden INTEGER)",),
          ("INSERT INTO urls (url, title, visit_count, typed_count, last_visit_time, hidden) VALUES (?,?,?,?,?,?)",

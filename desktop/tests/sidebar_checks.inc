@@ -238,7 +238,7 @@ void SitePreviews() {
   Expect(tells("said", R"({\"id\":1,\"result\":{\"result\":{\"type\":\"string\",\"value\":\")" + items + R"(\"}}})"), "the answer");
   Until([] { return Has("\"sitePreview\":{") && Has("\"kind\":\"day\"") && Has("\"title\":\"Stand-up\""); }, "the card has it");
   Expect(orders.find("\"title\":\"close\"") != std::string::npos && !tells("loaded"), "the page is gone");
-  Expect(Has("\"countdown\":\"Now\"") && Has("\"meeting\":{") , "the tile counts, and the meeting shows");
+  Expect((Has("\"countdown\":\"1m ago\"") || Has("\"countdown\":\"2m ago\"")) && Has("\"meeting\":{") , "the tile counts, and the meeting shows");
   Expect(Do("perform", "", Quoted("title", "joinNextMeeting")) && Has("https://zoom.us/j/1"), "Join Meeting opens it");
   Expect(Send(R"({"do":"meeting","title":"dismiss"})") && !Send(R"({"do":"meeting","title":"join"})"), "closed once");
   Until([] { return !Has("\"meeting\":{"); }, "it stays closed");
@@ -486,8 +486,22 @@ void Covers() {
   Expect(Do("pageAudible", song, ",\"on\":false") && Act(song, "archive") && Act(quiet, "archive"), "all put away");
 }
 
+// Move Tab Up and Down, and dragging that only moves.
+void Moved() {
+  Tab("Vole"), Tab("Wren");
+  const auto before = [](const char* a, const char* b) { return state.find("\"title\":\"" + std::string(a) + "\"") < state.find("\"title\":\"" + std::string(b) + "\""); };
+  Do("selectTab", IdOf("Wren"));
+  const bool above = before("Wren", "Vole");
+  Expect(Perform(above ? "moveTabDown" : "moveTabUp") && before("Wren", "Vole") == !above, "the open tab moves one place");
+  Expect(Perform(above ? "moveTabUp" : "moveTabDown") && before("Wren", "Vole") == above, "and back");
+  const auto splits = [](const char* to) { return Send("{\"do\":\"openSettings\"}") && Send("{\"do\":\"setSetting\",\"title\":\"sidebarDragMakesSplits\",\"url\":\"" + std::string(to) + "\"}") && Send("{\"do\":\"closeSettings\"}"); };
+  Expect(!Has("\"dragMoves\":true") && splits("off") && Has("\"dragMoves\":true") && splits("on") && !Has("\"dragMoves\":true"), "dragging in the sidebar makes splits, or only moves");
+  Act(IdOf("Vole"), "archive"), Act(IdOf("Wren"), "archive");
+}
+
 void Sidebar() {
   PickedTabs();
+  Moved();
   NewSpacePage();
   RowMenus();
   Drops();

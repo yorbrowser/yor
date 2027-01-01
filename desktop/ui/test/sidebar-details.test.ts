@@ -75,6 +75,13 @@ describe("a favorite", () => {
     tell(inSpace(mail({ unread: true, countdown: "3m" })(w.now), { selectedTab: undefined }));
     expect(one(".favorites .unread")).toBeNull();
   });
+  it("counts down to a meeting under its icon, where the tile has room for both", () => {
+    const timed = (tileHeight: number) => (s: ShellState) => ({ ...mail({ countdown: "in 2m" })(s), look: { ...s.look, css: { ...s.look?.css, tileHeight, tileFavicon: 16 } } as ShellState["look"] });
+    const tell = w.retell(timed(47));
+    expect(one(".favorites small")!.textContent).toBe("in 2m");
+    tell(timed(36)(w.now));
+    expect(one(".favorites small")).toBeNull();
+  });
 });
 
 describe("a split kept as a favorite", () => {

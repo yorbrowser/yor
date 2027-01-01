@@ -47,6 +47,7 @@ source_set("cra_desktop") {
     "dark_websites.cc",
     "dark_websites.h",
     "decisions.h",
+    "download_hold.h",
     "default_browser.cc",
     "default_browser.h",
     "devtools.cc",

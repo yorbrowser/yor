@@ -94,7 +94,8 @@ enum BoundSecrets {
         func number(_ db: SQLiteSnapshot, _ sql: String) -> Int { Int(db.scalar(sql) as? Int64 ?? 0) }
         for profile in profiles {
             if let db = try read(profile, "Cookies") ?? read(profile, "Network/Cookies") {
-                let own = db.columns(of: "cookies").contains("top_frame_site_key") ? "AND top_frame_site_key = ''" : ""
+                let columns = db.columns(of: "cookies")
+                let own = columns.contains("top_frame_site_key") && !columns.contains("has_cross_site_ancestor") ? "AND top_frame_site_key = ''" : ""
                 kept.cookies += number(db, "SELECT count(*) FROM cookies WHERE substr(encrypted_value, 1, 3) = x'763230' AND (expires_utc = 0 OR expires_utc > \(ChromiumTime.now)) \(own)")
             }
             if let db = try read(profile, "Login Data") {

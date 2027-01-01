@@ -17,7 +17,7 @@ public enum MobilePageDialog {
 public enum DiagnosticsSettings {
     /// Settings whose text is one of a few choices Cra offers.
     public static let choices: Set<String> = [
-        "adBlocker", "appLinks", "autoArchive", "calendarMeetingLink", "crashReports", "glassStyle", "language", "littleWindowArchiveAfter",
+        "windowButtons", "adBlocker", "appLinks", "autoArchive", "calendarMeetingLink", "crashReports", "glassStyle", "language", "littleWindowArchiveAfter",
         "newTabOpens", "nowPlayingStyle", "nowPlayingTint", "readerFont", "readerTheme", "readerWidth", "searchEngine", "selectedTabGlow",
         "sidebarCloseDirection", "sidebarDensity", "sidebarSide", "tabSleepAfter", "websiteAppearance",
     ]

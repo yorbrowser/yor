@@ -40,6 +40,8 @@ int main() {
   const Tabs split{.urls = {{"a", "https://a.test"}, {"b", "https://b.test"}, {"empty", ""}}, .shown = "a", .panes = {"a", "empty", "b"}};
   Expect(PlanPages(split, {"a"}).load == Ids{"b"}, "every pane of a split loads, but the empty one");
 
+  const auto refused = [](const std::string& name) { for (const char* each : kDebuggingSwitches) if (name == each) return true; return false; };
+  Expect(refused("remote-debugging-port") && refused("load-extension") && refused("disable-extensions-except") && refused("disable-web-security") && !refused("user-data-dir"), "the everyday profile refuses what opens it to other programs");
   Expect(OwnDataFolder("/tmp/tool") == "/tmp/tool/.yor" && OwnDataFolder("C:/Tools/a/") == "C:/Tools/a/.yor" && OwnDataFolder("/") == "/.yor", "a folder of its own holds the shell's files too");
   Expect(OwnDataFolder("/home/a/other/Chromium") == "/home/a/other" && OwnDataFolder("/Chromium") == "/Chromium/.yor" && OwnDataFolder("C:/Chromium") == "C:/Chromium/.yor", "a data folder's own Chromium folder has them beside it");
 

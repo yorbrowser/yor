@@ -538,6 +538,15 @@ void Downloads() {
   orders.clear();
   Expect(Send(R"({"do":"downloadAct","title":"cancel","url":"live-3"})") && orders == R"({"run":{"do":"cancelDownload","n":3}})", "cancels");
   Expect(!Send(R"({"do":"downloadAct","title":"open","url":"live-3"})"), "nothing to open yet");
+  // Chrome holds it once it has every byte [DownloadHold].
+  Expect(report("insecure", "2000") && Has("Insecure download") && Has(R"("answers":[)") && Has("\"hold\":1") && !Has("\"stamp\":\"1 second"), "one Chrome holds says why, with its answers");
+  orders.clear();
+  Expect(Send(R"({"do":"downloadAct","title":"keep","url":"live-3","n":2})") && orders.empty(), "an answer to another reason than the one drawn does nothing");
+  Expect(Send(R"({"do":"downloadAct","title":"keep","url":"live-3","n":1})") && Ordered("keepDownload"), "Keep");
+  orders.clear();
+  Expect(report("dangerous", "2000") && Has("Dangerous download") && Send(R"({"do":"downloadAct","title":"discard","url":"live-3","n":2})") && Ordered("discardDownload"), "Discard");
+  orders.clear();
+  Expect(report("running", "500") && !Has("\"answers\":[") && Send(R"({"do":"downloadAct","title":"copyLink","url":"live-3"})") && Ordered("https://a.example/cra.zip"), "its link can be copied");
   std::ofstream(folder + "/cra.zip") << "cra";
   Expect(report("complete", "2000") && !Has("\"progress\"") && Has("\"line\":\"1 second ago\""), "lands");
   Expect(Has(R"("bin":{"n":3,"name":"cra.zip","row":")") && Has("\"running\":false"), "on the button too, its row known while the list is open");
@@ -1960,7 +1969,7 @@ void Import() {
   Expect(!Send("{\"do\":\"credentialsTaken\",\"id\":\"0E7A7C0E-0000-4000-8000-000000000009\",\"on\":true}"), "an answer to nothing");
   Expect(Send("{\"do\":\"credentialsTaken\",\"id\":\"" + given.substr(id, 36) + "\",\"on\":true}"), "it has them");
   Until([] { return Has("\"finished\":true"); }, "done");
-  Expect(Has("\"detail\":\"2 passwords\"") && Has("\"detail\":\"2 cookies\"") && !Has("\"state\":\"failed\""), "and says how many");
+  Expect(Has("\"detail\":\"2 passwords\"") && Has("\"detail\":\"3 cookies\"") && !Has("\"state\":\"failed\""), "and says how many");
   Until([] { return Ordered("\"do\":\"importHistory\""); }, "the whole history goes to Chromium's");
   Expect(Send("{\"do\":\"historyTaken\",\"n\":2}"), "which takes it");
   Expect(act("next") && Has("\"step\":\"result\"") && Has("\"succeeded\":true"), "all set");

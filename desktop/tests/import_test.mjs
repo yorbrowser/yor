@@ -25,6 +25,12 @@ test("import_test", async () => {
     const all = await visit("signed.example", path), sub = await visit("only.signed.example", path);
     if (all !== "session=in" || sub.split("; ").sort().join() !== "host=here,session=in") throw new Error(`cookies: ${all} | ${sub}`);
     console.log("ok: the sites get their cookies, and only the good ones");
+    const tab = await until("its page", () => target((url) => url === on("signed.example", path)));
+    const { cookies: kept } = await tab.send("Storage.getCookies");
+    tab.socket.close();
+    const under = kept.find((c) => c.name === "elsewhere")?.partitionKey;
+    if (under?.topLevelSite !== "https://other.example") throw new Error(`the cookie set under another site: ${JSON.stringify(under)}`);
+    console.log("ok: the one set under another site stays under it");
   };
   const saved = () => until("the passwords are in Chromium's own list", async () => {
     await ui.key("t", 84, { ctrl: true });
@@ -74,7 +80,7 @@ test("import_test", async () => {
   await sleep(300);
   picture("imported");
   const tiles = await ui.eval(`[...${box}.querySelectorAll(".tile")].map((e) => e.getAttribute("aria-label")).join("; ")`);
-  if (!tiles.includes("2 passwords") || !tiles.includes("2 cookies") || await ui.eval(`!!${box}.querySelector(".failed")`)) throw new Error(tiles);
+  if (!tiles.includes("2 passwords") || !tiles.includes("3 cookies") || await ui.eval(`!!${box}.querySelector(".failed")`)) throw new Error(tiles);
   await button("Continue");
   await heading("You're all set");
   await sleep(400);

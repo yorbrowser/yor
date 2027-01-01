@@ -16,7 +16,7 @@ import Testing
         #expect(all.progress == 0.25)
         let row = all.listed { _ in true }[0]
         #expect(all.line(row, now: start + 1) == "1.0/4.0 MB · 3s")
-        #expect(all.menu(for: row, windows: false) { _ in true }.map { $0.map(\.title) } == [["Show in Folder"], ["Pause Download", "Cancel Download"]])
+        #expect(all.menu(for: row, windows: false) { _ in true }.map { $0.map(\.title) } == [["Copy Download Link", "Show in Folder"], ["Pause Download", "Cancel Download"]])
         _ = all.report(report(1, .paused, 1_000_000), now: start + 2)
         #expect(all.line(all.listed { _ in true }[0], now: start + 2) == "Paused")
         saved = all.report(report(1, .complete, 4_000_000), now: start + 5)

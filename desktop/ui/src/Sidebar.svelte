@@ -239,6 +239,8 @@
   });
   const gridFor = (n: number) => favoriteGrid(n, width - 16, shell.favoritesPerRow, shell.stretchesFavorites, shell.look?.narrow, shell.look?.css?.tileHeight);
   const gridOf = (s: Space) => gridFor(slot?.of === s.id ? others(s).length + 1 : s.favorites.length);
+  // [CalendarPreview.TileCountdown]: the icon, 4 pt and the pill, with 2 pt over and under them.
+  const counts = (s: Space) => (gridOf(s).height || shell.look?.css?.tileHeight || 47) >= (shell.look?.css?.tileFavicon || 16) + 23.5;
   const tiles = (s: Space) => { const g = gridOf(s); return `grid-template-columns: repeat(${g.tracks}, 1fr)${g.gap === 8 ? "" : `; gap: ${g.gap}px`}${g.height ? `; --tileHeight: ${g.height}px` : ""}`; };
   const spans = (s: Space, i: number) => { const g = gridOf(s); return g.span > 1 || g.wide > 1 ? `span ${i < g.short ? g.span : g.wide}` : undefined; };
   /** The open favorite in its site's colours, or one in a colour of its own. */
@@ -328,7 +330,7 @@
               <button style={tile(f, space)} class={{ selected: chosen(f, space), painted: f.tile, faded: f.faded, waits: slot?.of === space.id && f.id === drag.id, ringed: (shell.ring ?? shell.switcherRing) === f.id }} {@attach tip(() => (f.previews && !chosen(f, space) ? { text: "", site: f.id } : { text: f.title, at: "pointer" }))} data-tile={f.id} aria-label={f.title} draggable={!space.lent} style:order={slot ? placed(space, f, i) : undefined} style:grid-column={spans(space, placed(space, f, i))}
                 ondragstart={(e) => begin(e, f, space.favoritesList, i, findRow)} ondragend={(e) => ends(e, f, send)}
                 oncontextmenu={(e) => menu(e, f, true)} onclick={(e) => clickFavorite(e, f, send, !!space.lent, chosen(f, space))}
-                onauxclick={(e) => { if (e.button === 1 && !space.lent) send({ do: "act", id: f.id, title: "middleClick" }); }}>{#if f.split && f.children.length > 1}<SplitTile row={f} side={shell.look?.css?.tileFavicon} />{:else}<Favicon url={f.url} row={f} />{/if}{#if peeked(f)}<PeekBadge url={peeked(f)!} dark={space.palette.dark} />{/if}{#if f.badge}<i class="dot" transition:fade={{ duration: moves() ? 300 : 0, easing: quadOut }} style:--day={f.badge[0]} style:--night={f.badge[1]}></i>{/if}{#if f.countdown}<small>{f.countdown}</small>{:else if f.unread && !chosen(f, space)}<i class="unread"></i>{/if}{#if atWork.faces.has(f.id) || f.split && f.children.some((p) => atWork.faces.has(p.id))}<i class={["agent", atWork.mark]} role="img" aria-label={t("Agent working")}><AgentFace side={11} eyes={space.palette.dark ? "#000" : "#fff"} /></i>{/if}</button>
+                onauxclick={(e) => { if (e.button === 1 && !space.lent) send({ do: "act", id: f.id, title: "middleClick" }); }}>{#if f.split && f.children.length > 1}<SplitTile row={f} side={shell.look?.css?.tileFavicon} />{:else}<Favicon url={f.url} row={f} />{/if}{#if peeked(f)}<PeekBadge url={peeked(f)!} dark={space.palette.dark} />{/if}{#if f.badge}<i class="dot" transition:fade={{ duration: moves() ? 300 : 0, easing: quadOut }} style:--day={f.badge[0]} style:--night={f.badge[1]}></i>{/if}{#if f.countdown}{#if counts(space) && !(f.split && f.children.length > 1)}<small>{f.countdown}</small>{/if}{:else if f.unread && !chosen(f, space)}<i class="unread"></i>{/if}{#if atWork.faces.has(f.id) || f.split && f.children.some((p) => atWork.faces.has(p.id))}<i class={["agent", atWork.mark]} role="img" aria-label={t("Agent working")}><AgentFace side={11} eyes={space.palette.dark ? "#000" : "#fff"} /></i>{/if}</button>
             {/each}
             {#if slot?.of === space.id && !space.favorites.some((f) => f.id === drag.id)}<span class="slot" style:order={slot.at} style:grid-column={spans(space, slot.at)}></span>{/if}
           </div>
@@ -458,7 +460,9 @@
   .dot { position: absolute; right: 8px; bottom: 8px; width: 5px; height: 5px; border-radius: 50%; background: light-dark(var(--day), var(--night)); }
   /* [FavoriteTileView.unreadDot] */
   .unread { position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--ink); opacity: 0.6; }
-  .favorites small { position: absolute; top: 3px; right: 5px; font-size: 9px; font-weight: 600; line-height: 12px; }
+  /* [TileCountdown] Twice as much over the icon as under the words. */
+  .favorites button:has(> small) { --over: calc((var(--tileHeight) - var(--iconSide) - 19.5px) * 2 / 3); align-items: start; padding-top: var(--over); }
+  .favorites small { position: absolute; top: calc(var(--over) + var(--iconSide) + 4px); left: 50%; translate: -50%; box-sizing: border-box; max-width: calc(100% - 4px); height: 15.5px; padding: 0 5px; border-radius: 8px; background: color-mix(in srgb, var(--ink) 8%, transparent); font-size: 10px; font-weight: 500; line-height: 15.5px; white-space: nowrap; overflow: hidden; }
   .favorites button.painted { --wash: color-mix(in srgb, var(--paint) calc(100% * var(--hovered)), transparent); background: linear-gradient(var(--wash), var(--wash)) var(--tile); }
   .favorites button.painted.selected { --wash: var(--paint); }
   /* [UnloadedTabFade.opacity] */

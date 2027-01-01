@@ -98,6 +98,23 @@ describe("the popovers are the Mac's [NSPopover]", () => {
   });
 });
 
+describe("Allow [PromptAcceptDelay]", () => {
+  it("takes no press until the question has been up a moment, and Not Now always does", () => {
+    const now = vi.spyOn(performance, "now").mockReturnValue(1000);
+    const sent = show(Permission, { permission, sidebar: false, width: 0, at: [490, 10, 20, 20] });
+    const press = (name: string, at: number) => {
+      const button = [...document.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent === name)!;
+      for (const type of ["pointerdown", "click"]) { const e = new MouseEvent(type, { bubbles: true, detail: 1 }); Object.defineProperty(e, "timeStamp", { value: at }); button.dispatchEvent(e); }
+      flushSync();
+      return sent.length;
+    };
+    expect([press("Allow", 1100), press("Allow", 1550)], "a double click, which starts the wait again").toEqual([0, 0]);
+    expect(press("Allow", 2100)).toBe(1);
+    expect(press("Not Now", 2101)).toBe(2);
+    now.mockRestore();
+  });
+});
+
 describe("Notify Me's controls are Translate's [TranslatePopoverButton]", () => {
   it("the same two buttons, a field with no ring", () => {
     for (const rule of [".main", "button:hover", "button:active"]) expect(css("NotifyMe.svelte", rule)).toBe(css("Translate.svelte", rule));

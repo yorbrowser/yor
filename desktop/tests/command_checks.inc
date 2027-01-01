@@ -280,6 +280,7 @@ void Commands() {
   Expect(Send(R"({"do":"address","id":")" + typed + R"(","title":"typed.test/b"})") && orders.find("https://typed.test/b") != std::string::npos && orders.find("focusPage") != std::string::npos && Selected() == typed, "Return goes there");
   orders.clear();
   Expect(Send(R"({"do":"address","id":")" + typed + R"(","title":""})") && orders.find("navigate") == std::string::npos && orders.find("focusPage") != std::string::npos, "Escape only gives the keys back");
+  Expect(Perform("editURL") && Has("\"bar\":{") && Perform("editURL") && !Has("\"bar\":{"), "a second Ctrl+L closes its bar");
   Expect(Perform("editURL") && !Has("\"over\":") && Send(R"({"do":"barClose"})"), "Ctrl+L's is still in the middle");
   Expect(set("editAddressInPlace", "off") && Has("\"reloadMenu\":[[{\"action\":\"reload\"") && Has("Clear Cookies and Refresh"), "Refresh's menu");
   Expect(Send(R"({"do":"closeTab","id":")" + typed + "\"}"), "closed");

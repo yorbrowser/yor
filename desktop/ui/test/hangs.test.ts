@@ -151,10 +151,10 @@ describe("the sidebar", () => {
   it("shows what a favorite's site has, and the meeting to join", () => {
     const [cal, other] = w.now.spaces[0]!.favorites, tiles = () => [...document.querySelectorAll<HTMLElement>(".favorites button")];
     const link = [{ id: "never", title: "Never", on: true }];
-    const favorite = (f: Row): Row => (f.id === cal!.id ? { ...f, previews: true, countdown: "12m", calendar: { on: true, status: "Last fetch: Just now", hover: true, countdown: true, link } } : f);
+    const favorite = (f: Row): Row => (f.id === cal!.id ? { ...f, previews: true, countdown: "in 12m", calendar: { on: true, status: "Last fetch: Just now", hover: true, countdown: true, link } } : f);
     const tell = w.retell((s) => ({ ...s, spaces: s.spaces.map((sp, i) => (i ? sp : { ...sp, selectedTab: "none", favorites: sp.favorites.map(favorite) })) }));
     const find = () => document.querySelector<HTMLElement>(".sitePreview"), said = () => w.sent.filter((c) => c.do === "sitePreview").map((c) => (c as { title: string }).title);
-    expect(tiles()[0]!.querySelector("small")!.textContent).toBe("12m");
+    expect(tiles()[0]!.querySelector("small")!.textContent).toBe("in 12m");
     w.sent.length = 0;
     over(tiles()[0]!);
     expect(w.last("sitePreview")).toEqual({ do: "sitePreview", title: "hover", id: cal!.id });

@@ -176,6 +176,27 @@ import Testing
                                         dataFolders: [root.path], exports: [exports.path]))
     }
 
+    private let linux = DesktopBrowsers.Places(home: "/home/me", config: "/home/me/.config")
+    private let windows = DesktopBrowsers.Places(home: "/c/Users/me", config: "/c/Users/me/AppData/Roaming", local: "/c/Users/me/AppData/Local")
+
+    @Test(arguments: [".mozilla/firefox/a.default/cookies.sqlite", ".config/google-chrome/Default/Cookies", ".config/google-chrome-beta/Default/Login Data",
+                      ".config/BraveSoftware/Brave-Browser/Default/Cookies", ".config/gh/hosts.yml", ".local/share/keyrings/login.keyring", ".pki/nssdb/key4.db"])
+    func linuxsKeysNeverGoToAPage(path: String) {
+        #expect(MCPUploadPlaces.isRefused("/home/me/" + path, .linux, linux))
+        #expect(!MCPUploadPlaces.isRefused("/home/you/" + path, .linux, linux))
+    }
+
+    @Test(arguments: ["Local/Google/Chrome/User Data/Default/Cookies", "Local/Microsoft/Edge/User Data/Default/Login Data", "Local/google/chrome sxs/User Data/Local State",
+                      "Roaming/Mozilla/Firefox/Profiles/a/logins.json", "Roaming/Microsoft/Protect/S-1-5/key", "Local/Microsoft/Credentials/A1", "Roaming/GitHub CLI/hosts.yml"])
+    func windowssKeysNeverGoToAPage(path: String) {
+        #expect(MCPUploadPlaces.isRefused("/c/Users/me/AppData/" + path, .windows, windows))
+    }
+
+    @Test func whatIsTheirsGoes() {
+        for path in ["Documents/cookies.txt", ".config/app/notes.txt", "Downloads/google-chrome/a.deb"] { #expect(!MCPUploadPlaces.isRefused("/home/me/" + path, .linux, linux)) }
+        for path in ["Documents/a.pdf", "AppData/Local/Temp/a.png"] { #expect(!MCPUploadPlaces.isRefused("/c/Users/me/" + path, .windows, windows)) }
+    }
+
     private func allows(_ path: String) -> Bool {
         MCPUploadPlaces.allows(path, home: "/Users/me", dataFolders: ["/Users/me/Library/Application Support/Cra", "/private/tmp/own"],
                                exports: ["/private/tmp/own/mcp-exports"])
@@ -226,5 +247,18 @@ import Testing
         #expect(ShownPageAddress.whileLoading(next, page: page, isLoading: true) == page)
         #expect(ShownPageAddress.whileLoading(next, page: next, isLoading: false) == next)
         #expect(ShownPageAddress.whileLoading(next, page: nil, isLoading: true) == next)
+    }
+}
+
+/// `IPAddressParse.text(ipv6:)` writes an address as inet_ntop does, for the systems without it.
+@Suite struct IPv6TextTests {
+    @Test(arguments: [("::", "::"), ("::1", "::1"), ("2001:0DB8:0:0:0:0:0:1", "2001:db8::1"), ("fe80::1:0:0:1", "fe80::1:0:0:1"), ("1:0:0:2:0:0:0:3", "1:0:0:2::3"),
+                      ("1:2:3:4:5:6:7:8", "1:2:3:4:5:6:7:8"), ("1:0:2:3:4:5:6:7", "1:0:2:3:4:5:6:7"), ("ff02::", "ff02::"), ("::ffff:1.2.3.4", "::ffff:1.2.3.4")])
+    func anAddressIsWrittenShort(typed: String, text: String) throws {
+        #expect(IPAddressParse.text(ipv6: try #require(IPAddressParse.ipv6(typed))) == text)
+    }
+
+    @Test func anAddressWithNoSuchGroupIsNone() {
+        for typed in ["", ":", "1::2::3", "1:2:3", "12345::", "g::"] { #expect(IPAddressParse.ipv6(typed) == nil) }
     }
 }

@@ -8,13 +8,13 @@ Les approximations déjà connues sont dans [windows-linux-plan.md](windows-linu
 
 | État | Lignes | Sens |
 |---|---|---|
-| fait | 194 | le code est là, de l'interface au moteur |
-| partiel | 43 | marche, mais il manque ce que dit la ligne |
+| fait | 205 | le code est là, de l'interface au moteur |
+| partiel | 44 | marche, mais il manque ce que dit la ligne |
 | absent | 0 | rien à l'écran |
 | sans objet | 17 | n'a pas de sens hors du Mac |
-| **total** | **246** | |
+| **total** | **266** | |
 
-Il reste donc **43 lignes** à finir. Une ligne « fait » en regroupe souvent plusieurs du Mac : ces nombres comparent des sujets, pas un
+Il reste donc **44 lignes** à finir. Une ligne « fait » en regroupe souvent plusieurs du Mac : ces nombres comparent des sujets, pas un
 pourcentage.
 
 Le même relevé, compté dans les sources :
@@ -33,9 +33,38 @@ Repris de la dernière fusion de Cra (moteur -16), il reste, hors des tableaux :
 - **Size d'un Boost** : le Mac en fait le zoom du site ; ici c'est encore le zoom CSS. Demande un ordre au moteur. (S, C++)
 - **Barre latérale fixe sous un thème de l'éditeur, système sombre** : le Mac garde le gris clair d'Arc (`dockedOnDarkGrey`, #2363), ici le gris foncé sert à la barre fixe comme à la flottante. (S)
 - **« Ask to clean up tabs »** : la carte des vieux onglets (`OldTabsCard`), éteinte par défaut sur Mac. (M)
-- **Separate From Pinned Tab** : la commande et la page gardée vivante. (M)
 - **Une extension qui ne répond plus** : le Mac l'éteint et la rallume (`ExtensionPulse`, #1766) ; rien ici. (M, C++)
 - **Recherche des réglages** : ouvrir la feuille des listes de blocage sur la ligne trouvée. (S)
+
+### Les changements de Cra repris pour la 1.0.4
+
+Cra jusqu'à `b60f6846d` (1er janvier 2027).
+
+| Sujet | Où | Essais |
+|---|---|---|
+| Téléchargement retenu par Chromium, non sécurisé compris : sa raison, Keep et Discard (#3051) ; son lien se copie | `downloads.cc`, `download_hold.h`, `Shell+Downloads.swift`, `HoldAnswers.svelte` | `shell_test check`, `held_download_test` |
+| Téléchargement d'un agent retenu : refusé, et dit | `agents.cc`, `AgentsHolds.swift` | |
+| Allow attend une demi-seconde | `Permission.svelte` | `popover.test.ts` |
+| Ctrl+L une seconde fois ferme sa barre (#3242) ; les commandes sans objet n'y sont pas | `Shell+Perform.swift` | `command_checks.inc` |
+| Move Tab Up, Move Tab Down ; les Split View au glisser se coupent | `Shell+Perform.swift`, `drag.svelte.ts` | `sidebar_checks.inc` |
+| Cookies partitionnés importés comme tels | `import.cc` | `import_test` |
+| Dessins sombres lisibles sous Dark websites | `cra-dark-drawings` | |
+| Compte à rebours de l'agenda sous l'icône (#3093) | `Sidebar.svelte` | `sidebar-details.test.ts` |
+| Dossiers de clés et des autres navigateurs fermés aux agents, sous Linux et Windows | `MCPUploadCopy.swift` | `OutsideReachTests.swift` |
+| Le profil de tous les jours refuse aussi `--load-extension`, `--disable-extensions-except` et `--disable-web-security` | `decisions.h` | `bridge_test.cc` |
+
+Pas encore repris :
+
+- **Unload Other Tabs** : la commande est cachée. (S)
+- **Mise à jour prête** : elle ne laisse pas la place à une plus récente. (S)
+- **Onglet ouvert pour un seul téléchargement** : il ne se ferme pas seul. (M, C++)
+- **Cards in Today only** ; **nouveau choix d'icône** et taille unique des icônes ; **Little Window à la couleur de l'espace**. (M)
+- **Join** de l'agenda en rangée sous les favoris : ici une carte, comme avant. (M)
+- **Image dans l'image** coupée pour un site depuis le lecteur. (S)
+- **Lien d'un autre programme vers un espace verrouillé** : il demande à l'ouvrir, au lieu d'une Little Window. (S)
+- **New Tab** pressé une seconde fois ne ferme pas la barre ; **Save d'une capture** ne retient pas son dossier. (S)
+- **Extensions importées** : sans leurs réglages ni leur connexion. (L)
+- **Clear browsing data** laisse les listes Précédent et Suivant des onglets déchargés. (S)
 
 ### Les changements de Cra repris pour la 1.0.2 : l'allure
 
@@ -484,7 +513,7 @@ Sans objet hors du Mac : l'iPhone, Mission Control, Liquid Glass, les espaces du
 
 | Sur Mac | État | Ce qui manque | C++ | Taille | Lot | Où |
 |---|---|---|---|---|---|---|
-| Mises à jour automatiques (Sparkle) | partiel | Redémarre seul quand la personne est absente, qu'aucune page n'a de travail en cours et qu'aucun téléchargement ne vient de finir, reprend un téléchargement coupé. Jamais essayé sur un vrai Windows ni depuis GitHub, et rien n'est installé tant que la clé publique manque ([desktop-updates.md](desktop-updates.md)) | non | S | H | `SoftwareUpdater.swift` → `Updates.swift`, `DesktopUpdate.swift` |
+| Mises à jour automatiques (Sparkle) | partiel | Redémarre seul quand la personne est absente, qu'aucune page n'a de travail en cours et qu'aucun téléchargement ne vient de finir, reprend un téléchargement coupé. Jamais essayé sur un vrai Windows ni depuis GitHub ([desktop-updates.md](desktop-updates.md)) | non | S | H | `SoftwareUpdater.swift` → `Updates.swift`, `DesktopUpdate.swift` |
 | Notifications du système | partiel | L'installeur inscrit `notification_helper.exe`, qui rouvre Yor quand on clique une notification une fois Yor fermé ; à essayer sur un vrai Windows | oui | S | H | `SystemNotificationCenter.swift`, `registration.py`, `yor.nsi` |
 | Touches de lecture du clavier, panneau de lecture du système | partiel | Chromium parle à Windows et à MPRIS. À essayer sur un vrai bureau : lecture et piste suivante au clavier, onglet caché ; le nom affiché. Sous Linux le lecteur s'appelle Yor sur le bus (`mpris_test`, à lancer sur le moteur construit) ; Windows affiche le nom de l'application installée | oui | S | C | `NowPlaying.swift`, `mpris_test` |
 | Liste de la barre des tâches (menu du Dock) | partiel | New Window, New Incognito Window, New Little Window et les espaces, sous Linux et Windows ; à voir sur un vrai Windows | oui | S | H | `DesktopLauncher`, `taskbar.cc`, `yor.desktop`, `system_test` (pas encore lancé) |
@@ -495,7 +524,7 @@ Sans objet hors du Mac : l'iPhone, Mission Control, Liquid Glass, les espaces du
 | Imprimer | fait | Aperçu de Chrome, imprimantes du système |  |  |  | moteur |
 | Choix de l'écran à partager | partiel | Portail sous Wayland. À essayer sur un vrai bureau : un écran, une fenêtre, un onglet, et le refus | oui | S | C | moteur |
 | Correcteur d'orthographe | fait | Réglable par profil ; neuf langues sont fournies avec la version Linux, les autres viennent de Google ; Windows a son propre correcteur |  |  |  | `page_edits.py`, `cra_desktop/BUILD.gn`, `search_engines.cc` |
-| Clavier chinois, japonais, coréen | partiel | Par Chromium dans les pages ; jamais essayé dans la barre de commande | non | S | H | `BarField.svelte` |
+| Clavier chinois, japonais, coréen | partiel | Par Chromium dans les pages ; dans la barre, Entrée et Échap restent à la saisie pendant la composition, à essayer avec une vraie | non | S | H | `BarField.svelte` |
 | Écrans à 125 %, 150 %, 200 % | partiel | Les dessins sont refaits aux pixels de l'écran où va la fenêtre ; à regarder sur de vrais écrans | non | S | H | `density.svelte.ts`, `scale_test` |
 | Plusieurs écrans, échelles différentes | partiel | Places gardées sauf sous Wayland ; débranchement non essayé | oui | S | H | `cra_view.cc` |
 | Pavé tactile | fait |  |  |  |  | `wheels.cc`, `swipe.ts` |

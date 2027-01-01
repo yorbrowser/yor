@@ -53,6 +53,7 @@
 #include "content/public/browser/web_contents_user_data.h"
 #include "cra_desktop/blocking.h"
 #include "cra_desktop/decisions.h"
+#include "cra_desktop/download_hold.h"
 #include "cra_desktop/held_page.h"
 #include "cra_desktop/shell_library.h"
 #include "extensions/browser/api/declarative_net_request/rules_monitor_service.h"

@@ -164,6 +164,10 @@ public enum MCPUploadPlaces {
         }
     }
 
+    static func isRefused(_ path: String, _ system: DesktopBrowsers.System, _ at: DesktopBrowsers.Places) -> Bool {
+        let file = parts(path)
+        return refusedHere(system, at).contains { isIn(parts($0), file) }
+    }
     private static func isIn(_ folder: [String], _ file: [String]) -> Bool {
         file.count >= folder.count && zip(folder, file).allSatisfy { part, own in
             part.hasSuffix("*") ? own.hasPrefix(part.dropLast()) : part.contains("*") ? matches(part, own) : part == own
@@ -197,7 +201,7 @@ public enum MCPUploadPlaces {
         #else
         let system = DesktopBrowsers.System.linux
         #endif
-        guard !refusedHere(system, places(home)).contains(where: { isIn(parts($0), file) }) else { return false }
+        guard !isRefused(path, system, places(home)) else { return false }
         #endif
         return !dataFolders.contains { file.starts(with: parts($0)) } || exports.contains {
             let folder = URL(fileURLWithPath: $0)
