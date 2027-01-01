@@ -15,7 +15,9 @@
   /** [PromptAcceptDelay] A page can get someone clicking and raise its question under the pointer: Allow takes a press only once the question has
       been up a moment with no press on it. Not Now answers at once. */
   let from = 0, counts = false;
-  $effect(() => { void permission.n; from = performance.now(); counts = false; });
+  // The window is told again all the time: only another question starts it over.
+  const asked = $derived(permission.n);
+  $effect(() => { void asked; from = performance.now(); counts = false; });
   function press(at: number) {
     counts = at - from >= permission.waits * 1000;
     if (!counts) from = Math.max(from, at);

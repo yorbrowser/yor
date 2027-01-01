@@ -1625,6 +1625,20 @@ describe("the window", () => {
     ask().querySelector<HTMLElement>("button")!.click();
     expect(sent).toContainEqual({ do: "permission", n: 1, on: false });
   });
+  it("Allow's wait goes on while the window is told other things", () => {
+    const now = vi.spyOn(performance, "now").mockReturnValue(1000);
+    shell.send({ do: "perform", title: "askPermission" }); flushSync();
+    let state: ShellState;
+    const tell = retell((s) => (state = s));
+    now.mockReturnValue(1450);
+    tell({ ...state!, permission: { ...state!.permission! } }); flushSync();
+    const allow = [...document.querySelectorAll<HTMLElement>("[role=dialog] button")].find((b) => b.textContent === "Allow")!;
+    sent.length = 0;
+    for (const type of ["pointerdown", "click"]) { const e = new MouseEvent(type, { bubbles: true, detail: 1 }); Object.defineProperty(e, "timeStamp", { value: 1550 }); allow.dispatchEvent(e); }
+    flushSync();
+    now.mockRestore();
+    expect(sent).toContainEqual({ do: "permission", n: 1, on: true });
+  });
   it("a press on the page beside the Library leaves it, when Settings says so", () => {
     press("l", 76, { ctrlKey: true, shiftKey: true });
     const beside = () => document.querySelectorAll<HTMLElement>("[data-beside]");

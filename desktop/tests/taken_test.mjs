@@ -84,6 +84,7 @@ test("taken_test", async () => {
 
   await open("/mail");
   await real(`click ${await at(60, 60)}`);
+  await sleep(1200);  // [PromptAcceptDelay]
   await until("a site asks to open email links", () => ui.eval(allow));
   await sleep(500);
   await real("tap Control_L+comma");
