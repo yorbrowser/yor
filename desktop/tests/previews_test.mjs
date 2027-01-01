@@ -34,7 +34,7 @@ test("previews_test", async () => {
   await until("the calendar opens", () => ui.eval(`!!document.querySelector("nav .row.selected .title")?.textContent.includes("Calendar")`));
   await ui.click("nav .row.selected", "right");
   await until("its menu makes it a favorite", () => ui.eval(`(() => { const b = [...document.querySelectorAll("[role=menuitem]")].find((e) => e.textContent.trim() === "Add to Favorites"); b?.click(); return !!b; })()`));
-  await until("it counts to its meeting", () => ui.eval(`document.querySelector("${tile} small")?.textContent === "Now"`));
+  await until("it counts to its meeting", () => ui.eval(`document.querySelector("${tile} small")?.textContent.endsWith("m ago")`));
   if (cookie !== "who=me") throw new Error(`read as the person: ${cookie}`);
   await until("and the meeting shows", () => ui.eval(`!!document.querySelector(".sitePreview.meeting")?.textContent.includes("Stand-up")`));
   picture("meeting");

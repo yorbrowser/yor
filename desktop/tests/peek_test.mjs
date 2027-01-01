@@ -152,6 +152,7 @@ test("peek_test", async () => {
   await landed();
   await until("its page asks for the microphone", () => ui.eval(`[...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Allow")`));
   picture("asks");
+  await sleep(600);  // [PromptAcceptDelay]
   await real(`click ${await ui.eval(`(([x, y]) => [screenX + x, screenY + y].map(Math.round).join(" "))((${middle})([...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Allow")))`)}`);
   await until("a call starts", async () => (await target((u) => u.endsWith("/call")))?.eval(`document.title === "On a call"`));
   await sleep(300);

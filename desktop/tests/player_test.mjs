@@ -143,6 +143,7 @@ test("player_test", async () => {
   const call = await open("/call");
   // Chrome's switches that answer for the person also leave out what says that a page records.
   await until("Cra asks for the camera and the microphone", () => ui.eval(`!!document.querySelector("[role=dialog] .allow")`));
+  await sleep(600);  // [PromptAcceptDelay]
   await ui.click("[role=dialog] .allow");
   await until("the call has the microphone", () => call.eval("!!window.stream"));
   await until("its row has the red dot", () => ui.eval(`!!document.querySelector("nav .recording")`));

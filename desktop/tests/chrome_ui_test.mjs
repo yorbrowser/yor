@@ -19,6 +19,7 @@ test("chrome_ui_test", async () => {
   await until("Cra asks for the page", () => ui.eval(`document.querySelector("[role=dialog] p")?.textContent === "Allow " + ${JSON.stringify(new URL(site).host)} + " to access your location?"`));
   await sleep(300);
   picture("permission");
+  await sleep(600);  // [PromptAcceptDelay]
   await ui.click("[role=dialog] .allow");
   await until("Allow allows", async () => (await ask.eval("state()")) === "granted");
   await until("and the question goes", () => ui.eval(`!document.querySelector("[role=dialog]")`));

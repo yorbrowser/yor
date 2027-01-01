@@ -1963,7 +1963,7 @@ void Import() {
   const auto gave = [&](const char* text) { return given.find(text) != std::string::npos; };
   Expect(gave("correct horse") && gave("b\xC3\xA4tterie staple, of more than one block") && !gave("lost.example") && !gave("never.example"), "the passwords that open");
   Expect(gave("\\\"scheme\\\":1") && gave("\\\"scheme\\\":0"), "each for its kind of sign-in, a page's form or the browser's own box");
-  Expect(gave("\\\"name\\\":\\\"session\\\"") && gave("\\\"value\\\":\\\"in\\\"") && gave("\\\"value\\\":\\\"here\\\"") && !gave("past") && !gave("partitioned"), "and the cookies still good");
+  Expect(gave("\\\"name\\\":\\\"session\\\"") && gave("\\\"value\\\":\\\"in\\\"") && gave("\\\"value\\\":\\\"here\\\"") && !gave("past") && gave("partitioned") && gave("\\\"partition\\\":\\\"https:"), "and the cookies still good, one a site set inside another with that one's name");
   Expect(Ordered("\"do\":\"importIcons\"") && Ordered("https://example.com/docs"), "the icons");
   const size_t id = given.find("\"id\":\"") + 6;
   Expect(!Send("{\"do\":\"credentialsTaken\",\"id\":\"0E7A7C0E-0000-4000-8000-000000000009\",\"on\":true}"), "an answer to nothing");
