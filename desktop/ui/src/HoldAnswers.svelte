@@ -1,7 +1,7 @@
 <!-- A held download's Keep and Discard (DownloadHoldAnswersView), in the place of its ✕: each as wide as its word. -->
 <script lang="ts">
   import type { Command, Download } from "./host";
-  let { row, send, width = $bindable(0) }: { row: Download; send: (c: Command) => void; width?: number } = $props();
+  let { row, send, width = $bindable() }: { row: Download; send: (c: Command) => void; width?: number } = $props();
 </script>
 
 <div class="answers" bind:clientWidth={width}>

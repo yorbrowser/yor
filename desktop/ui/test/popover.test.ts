@@ -5,6 +5,7 @@ import Dialog from "../src/Dialog.svelte";
 import IconPicker from "../src/IconPicker.svelte";
 import NotifyMe from "../src/NotifyMe.svelte";
 import PageOver from "../src/PageOver.svelte";
+import Downloads from "../src/Downloads.svelte";
 import Permission from "../src/Permission.svelte";
 import SiteControls from "../src/SiteControls.svelte";
 import Translate from "../src/Translate.svelte";
@@ -95,6 +96,17 @@ describe("the popovers are the Mac's [NSPopover]", () => {
     expect(enter()).toBe(1);
     leave();
     expect(enter()).toBe(1);
+  });
+});
+
+describe("a download Chromium holds [DownloadHold]", () => {
+  it("has its answers in its row, each for the reason drawn", () => {
+    const row = { id: "live-3", name: "a.zip", line: "Insecure download", picture: "typeIcon", answers: [{ action: "keep", title: "Keep" }, { action: "discard", title: "Discard" }], hold: 1, menu: [[{ action: "keep", title: "Keep Download" }]] };
+    const sent = show(Downloads, { rows: [row], shown: true, open: () => {} });
+    const answers = [...document.querySelectorAll<HTMLElement>(".answers button")];
+    expect(answers.map((b) => b.textContent)).toEqual(["Keep", "Discard"]);
+    answers[1]!.click();
+    expect(sent).toContainEqual({ do: "downloadAct", title: "discard", url: "live-3", n: 1 });
   });
 });
 
