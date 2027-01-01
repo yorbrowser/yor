@@ -44,7 +44,7 @@ main() {
   mkdir -p "$(dirname "$TO")" "$(dirname "$BIN")" "$DATA/applications"
   rm -rf "$TO.new"
   cp -r "$HERE" "$TO.new"
-  # Only there for a Cra that updates to Yor (scripts/for-installed-cra.sh).
+  # Only there in a Yor that a Cra updated itself to (docs/yor-name.md).
   rm -rf "$TO.new/cra-browser" "$TO.new/cra" "$TO.new/.cra-package"
   # A Yor that is running keeps the files it has open.
   rm -rf "$TO"; mv "$TO.new" "$TO"

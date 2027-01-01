@@ -35,8 +35,8 @@ brought to Windows and Linux and kept as close to the Mac's as it can be.
 Something breaks? Tell us [here](https://github.com/yorbrowser/yor/issues), not Cra's author.
 
 > [!NOTE]
-> **Yor was called "Cra for Windows and Linux" until December 2026.** An installed alpha updates itself to
-> Yor, or Yor's installer takes its place, with your data ([how](docs/yor-name.md)).
+> **Yor was called "Cra for Windows and Linux" until December 2026.** To leave an alpha, install
+> Yor: it takes Cra's place, with your data ([how](docs/yor-name.md)).
 
 ## Install
 

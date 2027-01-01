@@ -15,7 +15,7 @@ swap() {
   # From another disk this is a copy; what follows is not.
   mv "$new" "$target.yor-new" || { rm -rf "$target.yor-new"; return 1; }
   if [ -d "$target" ]; then
-    # Unpacked by hand when it was Cra: what opens it still says cra-browser (scripts/for-installed-cra.sh).
+    # Unpacked by hand when it was Cra: what opens it still says cra-browser (docs/yor-name.md).
     if grep -qs yor-browser "$target/cra-browser"; then cp -p "$target/cra-browser" "$target.yor-new/" || true; fi
     mv "$target" "$target.yor-old" || { rm -rf "$target.yor-new"; return 1; }
     mv "$target.yor-new" "$target" || { mv "$target.yor-old" "$target"; return 1; }

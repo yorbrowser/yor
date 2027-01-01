@@ -48,4 +48,4 @@ and keep a copy of `<file>` somewhere safe. Lost, installed copies refuse every 
 hand once; leaked, whoever has it and can publish a release here can install programs on people's computers.
 The release workflow signs with it (`scripts/update-key.sh sign`), and stops when the key isn't the one in `UpdateKey.swift`.
 
-An installed alpha was called Cra and looks for Cra's names: every release has its files under those too ([yor-name.md](yor-name.md)).
+An installed alpha was called Cra and looks for Cra's names, which releases no longer have since 1.0.4: Yor is installed over it by hand ([yor-name.md](yor-name.md)).

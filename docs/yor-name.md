@@ -69,17 +69,16 @@ path, and has to be loaded again. Extensions from the Web Store are not concerne
 
 ## Updates from the alphas
 
-An installed alpha only knows Cra's names: it wants `Cra-Setup-<version>.exe` or `Cra-<version>-x86_64.AppImage` in the signed list, and in
-the folder's archive `cra/cra/version` and `cra/cra-browser`. So **every release carries the same files under those names too**, made by
-`scripts/for-installed-cra.sh` before `SHA256SUMS`, for as long as somebody may still have an alpha. The archive's `cra-browser` is a
-small script that has Yor's `install.sh` take over, then opens Yor. The signing key and its secret, `DESKTOP_UPDATE_KEY`, are the same.
+An installed alpha only knows Cra's names: it wants `Cra-Setup-<version>.exe`, `Cra-<version>-x86_64.AppImage` or `cra-linux-x64.tar.zst`.
+Releases carried the same files under those names too until 1.0.3. From 1.0.4 on they don't: an alpha's own update fails,
+and its person installs Yor by hand, which takes Cra's place and keeps the data as above. A Yor whose folder came from
+such an update keeps its `cra-browser`, a small script that opens Yor (`desktop/linux/update.sh`).
 
 ## Tests
 
 | | |
 |---|---|
 | `DesktopDataFoldersTests`, `scripts/test-desktop-shell.sh` (`moved`) | the folders, on made-up ones: Cra open, cut halfway, both there |
-| `scripts/test-update-from-alpha4.sh` | alpha 4's own code, from its commit, updates itself to a made-up release |
 | `scripts/test-packages-from-cra.sh` | the `.deb`, `.rpm` and Arch packages over alpha 4's; pacman asks before it takes `cra-browser` away |
 | `scripts/test-desktop-installer-windows.sh` | alpha 4's own installer, then Yor's over it, under Wine |
 | `DesktopAddressTests`, `address_checks.inc`, `desktop/tests/address_test.mjs` | `yor://` |
