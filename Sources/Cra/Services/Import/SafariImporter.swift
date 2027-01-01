@@ -28,6 +28,7 @@ enum SafariImporter {
 
     /// Takes away what an import that crashed left in the temporary folder, passwords included (`ImportLeftovers`).
     static func removeLeftovers(in folder: URL = FileManager.default.temporaryDirectory) {
+        #if !os(Windows)  // Only the Mac unpacks one, with ditto.
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
         for file in files {
             let modified = (try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? Date()
@@ -35,6 +36,7 @@ enum SafariImporter {
                                              isRunning: { kill($0, 0) == 0 || errno != ESRCH }) else { continue }
             try? FileManager.default.removeItem(at: file)
         }
+        #endif
     }
 
     /// Reads an exported .zip (unpacked with ditto into a temporary folder) or folder.
