@@ -5,20 +5,20 @@ import Testing
 /// Arc's Copy URL (⇧⌘C) copies "the current tab's URL without trackers" (Help ▸ Essential
 /// Keyboard Shortcuts, Arc 1.172); Copy URL as Quote (⌃⇧⌘C) copies the selection with a link to it.
 struct CleanURLTests {
+    #if canImport(Darwin)  // Foundation reads Markdown there alone (CleanURLMarkdownTests: elsewhere).
     @Test(.bug("https://github.com/crabrowser/cra/issues/3288"))
     func markdownKeepsLiteralCharacterReferences() throws {
         for text in ["&copy;", "&amp;", "&#169;", "&#xA9;"] {
             let url = "https://docs.example/reference/\(text)"
             let title = "Type \(text)"
-#if canImport(Darwin) // Foundation reads Markdown there alone.
             let rendered = try AttributedString(markdown: CleanURL.markdown(title: title, url: url))
             #expect(String(rendered.characters) == title)
             #expect(rendered.runs.compactMap { $0.link?.absoluteString } == [url])
-#endif
         }
         let address = "https://docs.example/?a=1&b=2"
         #expect(CleanURL.markdown(title: "A & B", url: address) == "[A & B](\(address))")
     }
+    #endif
 
     @Test func markdownCleansOnlyTheDestination() {
         let url = "https://example.com/read?utm_source=chatgpt.com&id=a%2Fb&fbclid=x#notes"
@@ -26,23 +26,18 @@ struct CleanURLTests {
             == "[About utm_source](https://example.com/read?id=a%2Fb#notes)")
     }
 
+    #if canImport(Darwin)  // Foundation reads Markdown there alone (CleanURLMarkdownTests: elsewhere).
     @Test(arguments: ["item)", "(item", "(item)", ")(", "item%29", "a(b(c))"])
     func markdownLinksToTheWholeCopiedAddress(_ value: String) throws {
         let url = "https://example.com/read?n=\(value)&utm_source=mail&id=7#notes"
         let markup = CleanURL.markdown(title: "Read", url: url)
-        let destination = CleanURL.links([url])
-        #expect(destination == "https://example.com/read?n=\(value)&id=7#notes")
-        // Foundation reads Markdown on Apple's systems only.
-        #if canImport(Darwin)
-#if canImport(Darwin) // Foundation reads Markdown there alone.
         let rendered = try AttributedString(markdown: markup)
         #expect(String(rendered.characters) == "Read")
+        let destination = CleanURL.links([url])
+        #expect(destination == "https://example.com/read?n=\(value)&id=7#notes")
         #expect(rendered.runs.compactMap { $0.link?.absoluteString } == [destination])
-#endif
-        #else
-        #expect(markup == "[Read](\(destination))" || markup == "[Read](<\(destination)>)")
-        #endif
     }
+    #endif
 
     /// Every app reads paired parentheses as they are, and not every one reads the angle brackets.
     @Test func markdownKeepsPairedParenthesesPlain() {
@@ -52,29 +47,29 @@ struct CleanURLTests {
         #expect(CleanURL.markdown(title: "Foo", url: "https://example.com/)(") == "[Foo](<https://example.com/)(>)")
     }
 
+    #if canImport(Darwin)  // Foundation reads Markdown there alone (CleanURLMarkdownTests: elsewhere).
     @Test(.bug("https://github.com/crabrowser/cra/issues/3196"),
           arguments: ["How to type ]", "Budget [draft", "Path\\", "A \\[label]", "[News] Update", "a [b](c)"])
     func theWholeTitleIsTheLink(_ title: String) throws {
         let url = "https://example.com/read?q=1)"
         let markup = CleanURL.markdown(title: title, url: url + "&utm_source=mail")
-#if canImport(Darwin) // Foundation reads Markdown there alone.
         let rendered = try AttributedString(markdown: markup)
         #expect(String(rendered.characters) == title)
         #expect(rendered.runs.allSatisfy { $0.link?.absoluteString == url })
-#endif
     }
+    #endif
 
+    #if canImport(Darwin)  // Foundation reads Markdown there alone (CleanURLMarkdownTests: elsewhere).
     @Test(.bug("https://github.com/crabrowser/cra/issues/3196")) func aTitleWithPairedBracketsIsCopiedAsWritten() throws {
         for title in ["[Bug]: Crash on launch", "Notes [draft] [v2]", "[a][b]", "[[wiki]]"] {
             let markup = CleanURL.markdown(title: title, url: "https://example.com/1")
             #expect(markup == "[\(title)](https://example.com/1)")
-#if canImport(Darwin) // Foundation reads Markdown there alone.
             let rendered = try AttributedString(markdown: markup)
             #expect(String(rendered.characters) == title)
             #expect(rendered.runs.allSatisfy { $0.link?.absoluteString == "https://example.com/1" })
-#endif
         }
     }
+    #endif
 
     @Test(.bug("https://github.com/crabrowser/cra/issues/3263"))
     func copyRecognizesWebSchemesInAnyCase() {

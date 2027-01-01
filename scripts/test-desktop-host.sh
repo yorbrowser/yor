@@ -5,10 +5,10 @@
 # Needs scripts/assemble-desktop-linux.sh's output, a C++ compiler, python3, dbus-run-session, gnome-keyring-daemon and secret-tool.
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-LIB="${CRA_LIB:-${CHROMIUM_ROOT:-$HOME/chromium-cra}/src/out/Cra_linux_x64/cra}"
+LIB="${CRA_LIB:-${CHROMIUM_ROOT:-$HOME/chromium-cra}/src/out/Cra_linux_x64/yor}"
 for tool in g++ python3 dbus-run-session gnome-keyring-daemon secret-tool; do command -v "$tool" >/dev/null || { echo "needs $tool" >&2; exit 2; }; done
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
-g++ -std=c++20 "$REPO/desktop/tests/shell_test.cc" -L"$LIB" -lCraShell -Wl,-rpath,"$LIB" -Wl,--allow-shlib-undefined -o "$T/shell_test"
+g++ -std=c++20 "$REPO/desktop/tests/shell_test.cc" -L"$LIB" -lYorShell -Wl,-rpath,"$LIB" -Wl,--allow-shlib-undefined -o "$T/shell_test"
 mkdir -m 700 "$T/me" "$T/run"
 env -i PATH="$PATH" HOME="$T/me" XDG_RUNTIME_DIR="$T/run" LANG=C.UTF-8 T="$T" REPO="$REPO" timeout 90 dbus-run-session -- bash -euo pipefail -c '
   printf test | gnome-keyring-daemon --unlock --components=secrets >/dev/null 2>&1

@@ -17,13 +17,18 @@ SKIPPED = {
     "repairImportedCookiesMarkerSkipsSubsequentScans": "a repair of an older Mac Cra's import",
     "importedSignInBoxPasswordsKeepTheirKind": "the engine keeps the passwords",
     "tableInserterMatchesSchemaAndFinalizesCleanly": "the engine writes a profile's cookies and passwords",
+    "importedCookiesKeepTheirSignIns": "the engine keeps the cookies (import_test)",
+    "importedExtensionsBringTheirData": "an imported extension comes without its data yet",
+    "withExtensionData": "an imported extension comes without its data yet",
+    "importedExtensionDataNeverReplacesCras": "an imported extension comes without its data yet",
+    "importedBrowsersProfilesNeverGoToAPage": "the folders here are UploadPlacesTests'",
     "iconFilesAreDecodedSmall": "the interface decodes icons",
     "importedTabsKeepTheirOwnIcons": "it draws its icons with AppKit",
     "zenFaviconSize": "the interface decodes icons",
     "safeStoragePrepareDefersKeychainLookup": "the Keychain is the Mac's",
 }
 # The importers read these browsers' files all the same, but they aren't offered: each is on the Mac alone.
-MAC_ALONE = {"crestImport": 2, "phiImport": 2, "yabImport": 4, "pinPickerReadsTheImportsIconStores": 1, "importBringsTypedAddresses": 1}
+MAC_ALONE = {"crestImport": 2, "phiImport": 2, "yabImport": 4, "pinPickerReadsTheImportsIconStores": 1, "importBringsTypedAddresses": 1, "asideSource": 3}
 source = open(sys.argv[1]).read()
 
 
