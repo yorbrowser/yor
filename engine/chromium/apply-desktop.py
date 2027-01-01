@@ -558,6 +558,11 @@ EDITS = mac_patches.edits() + glass_edits.edits() + [
      "  views::Widget::OnScrollEvent(event);\n}\n\n"
      "void VideoOverlayWindowViews::OnGestureEvent(ui::GestureEvent* event) {\n  if (cra_desktop::g_picture_event && cra_desktop::g_picture_event(this, *event)) {\n    event->SetHandled();\n    return;\n  }\n"),
     # A window the Wayland desktop no longer shows (covered.cc).
+    # A desktop without wp_presentation never says when a frame was shown. Chromium says "now" for it, and sets its clock by that: each frame
+    # a little late makes the next one later, down to 35 frames a second out of 60. Its clock keeps its own beat instead.
+    ("ui/ozone/platform/wayland/host/wayland_frame_manager.cc",
+     "      base::TimeTicks::Now(), base::TimeDelta(), GetPresentationKindFlags(0)));\n",
+     "      base::TimeTicks::Now(), base::TimeDelta(), /*flags=*/0));\n"),
     (TOPLEVEL, '#include "ui/ozone/platform/wayland/host/wayland_toplevel_window.h"\n',
      '#include "ui/ozone/platform/wayland/host/wayland_toplevel_window.h"\n#include "cra_desktop/covered_hook.h"\n'),
     (TOPLEVEL, "    frame_manager()->OnWindowSuspensionChanged();\n",
