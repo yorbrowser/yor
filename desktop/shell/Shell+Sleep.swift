@@ -73,15 +73,42 @@ extension Shared {
         for ids in heldPages().values { sleep(policy, in: ids) }
     }
 
-    private func sleep(_ policy: TabSleepPolicy, in ids: Set<UUID>) {
-        for id in sleep.asks(policy, in: ids, now: sleepNow, keepsActive: store.settings.keepsActive, facts: facts) {
+    /// Every window's loaded tabs that Unload Other Tabs would ask: none on screen in any window, none an agent is using.
+    func tabsToUnload() -> [Set<UUID>: [UUID]] {
+        let now = sleepNow
+        return Dictionary(uniqueKeysWithValues: heldPages().values.compactMap { ids in
+            let tabs = sleep.unloads(in: ids, now: now, keepsActive: store.settings.keepsActive, facts: facts).filter { !MCPServer.shared.isUsing($0) }
+            return tabs.isEmpty ? nil : (ids, tabs)
+        })
+    }
+
+    /// Unload Other Tabs (Discussion #1308): a few at a time, each asked what closing it would ask.
+    func unloadOtherTabs() {
+        let windows = tabsToUnload()
+        CraLog.note("unload other tabs: asks \(windows.values.reduce(0) { $0 + $1.count }) pages")
+        for tabs in windows.values { unload(tabs[...], pressed: sleepNow) }
+    }
+
+    private func unload(_ tabs: ArraySlice<UUID>, pressed: Date) {
+        sleep(.unloadOthers, in: Set(tabs.prefix(TabSleepPolicy.unloadOthersBatch)), now: pressed)
+        let rest = tabs.dropFirst(TabSleepPolicy.unloadOthersBatch)
+        guard !rest.isEmpty else { return }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(TabSleepPolicy.unloadOthersInterval))
+            self?.unload(rest, pressed: pressed)
+        }
+    }
+
+    private func sleep(_ policy: TabSleepPolicy, in ids: Set<UUID>, now: Date? = nil) {
+        let question = policy.reason == .unloadOthers ? UpdateRestartHold.question : nil
+        for id in sleep.asks(policy, in: ids, now: now ?? sleepNow, keepsActive: store.settings.keepsActive, facts: facts) {
             tellEngine("sleepAsk", id: id, text: PageProbes.typed, title: awaits { [weak self] text in
                 guard let self, let told = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] else { return }
                 let answer = DesktopTabSleep.Answer(typed: told["typed"] as? String, beforeUnload: told["beforeUnload"] as? String,
                                                     reasons: told["reasons"] as? [String] ?? [], devTools: told["devTools"] as? Bool == true)
                 guard sleep.answered(id, answer, now: sleepNow, facts: facts(id)) else { return }
                 tellEngine("sleepPage", id: id, title: awaits { [weak self] in self?.slept(id, $0 == "true") })
-            })
+            }, json: question)
         }
     }
 

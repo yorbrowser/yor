@@ -46,6 +46,23 @@ struct DesktopTabSleepTests {
         #expect(asks(&sleep, policy, ids, at(30)) == ids)
     }
 
+    @Test("Unload Other Tabs asks every page out of sight now, but one kept active, in use or shown since (Discussion #1308)")
+    func unloadOthers() {
+        var (sleep, ids, shown) = made(12)
+        let all = Set(ids + [shown]), pressed = at(12)
+        let list = sleep.unloads(in: all, now: pressed, keepsActive: { $0.contains("site3.") }, facts: { .init(audible: $0 == ids[4]) })
+        #expect(list == ids.filter { $0 != ids[3] && $0 != ids[4] })
+        // Notifications don't keep it, a call does; a refusal doesn't keep a second press from asking.
+        #expect(asks(&sleep, .unloadOthers, Array(ids.prefix(2)), pressed) == Array(ids.prefix(2)))
+        #expect(sleep.answered(ids[0], .init(typed: "", beforeUnload: "", reasons: ["has notification permission"]), now: pressed, facts: .init()))
+        #expect(!sleep.answered(ids[1], .init(typed: "", beforeUnload: "", reasons: ["has an active WebRTC connection"]), now: pressed, facts: .init()))
+        #expect(asks(&sleep, .unloadOthers, [ids[1]], at(13)) == [ids[1]])
+        // Shown and left again since the press.
+        _ = sleep.shows([ids[6]], now: at(13))
+        _ = sleep.shows([shown], now: at(14))
+        #expect(asks(&sleep, .unloadOthers, [ids[6]], pressed) == [])
+    }
+
     @Test("An answer that comes late counts for nothing")
     func late() {
         var (sleep, ids, shown) = made(1)

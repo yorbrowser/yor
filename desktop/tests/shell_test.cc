@@ -2364,6 +2364,15 @@ void TabSleep() {
   orders.clear();
   Expect(page("selectTab", idle, "") && told("\"do\":\"wakePage\",\"id\":\"" + idle), "shown again, it wakes");
   Expect(Send("{\"do\":\"openSettings\",\"title\":\"environment\"}") && Send("{\"do\":\"setSetting\",\"title\":\"tabSleepTimerEnabled\",\"url\":\"off\"}") && !Has("\"tabSleepAfter\"") && Send("{\"do\":\"closeSettings\"}"), "turned off");
+  // Unload Other Tabs (Discussion #1308): now, however lately they were used.
+  Expect(page("selectTab", front, ""), "another tab in front");
+  for (int i = 0; i < 3; ++i) Settle();
+  orders.clear();
+  Expect(Send("{\"do\":\"perform\",\"title\":\"unloadOtherTabs\"}"), "Unload Other Tabs");
+  Expect(!Token("sleepAsk", idle).empty() && !Token("sleepAsk", form).empty() && told("BeforeUnloadEvent"), "asks every other page what closing it would");
+  Expect(Token("sleepAsk", kept).empty() && Token("sleepAsk", front).empty(), "but a site kept active and the page on screen");
+  Expect(AnswerTo("sleepAsk", idle, clear) && AnswerTo("sleepPage", idle, "true"), "and it sleeps");
+  Expect(AnswerTo("sleepAsk", form, typed) && !told("\"do\":\"sleepPage\",\"id\":\"" + form), "typed text stays here too");
   for (int i = 0; i < 6; ++i) Settle();
   orders.clear();
   Expect(!Send("{\"do\":\"memory\",\"title\":\"low\"}") && Send("{\"do\":\"memory\",\"title\":\"warning\"}") && told("\"do\":\"reclaimMemory\"") && !told("\"do\":\"sleepAsk\""), "a first warning takes no page");

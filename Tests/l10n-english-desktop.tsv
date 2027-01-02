@@ -211,3 +211,4 @@ Packages/CraCore/Sources/CraCore/DesktopTiling.swift	dispatch hl.dsp.window.move
 Packages/CraCore/Sources/CraCore/DesktopTiling.swift	dispatch movewindowpixel exact %@ %@,address:%@	an order to the desktop
 desktop/shell/Shell+History.swift	Runtime.evaluate	a method of Chrome's debugging protocol
 desktop/shell/Shell+SpaceLock.swift	Yor	the app's name
+desktop/shell/Shell+Sleep.swift	unload other tabs: asks %@ pages	a line of the log

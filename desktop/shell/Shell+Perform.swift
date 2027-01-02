@@ -14,7 +14,7 @@ extension Shell {
         "newGroupWithTab", "closeGroup",
         "newTab", "editURL", "newFolder", "closeTab", "reopenClosedTab", "copyURL", "copyURLMarkdown", "goBack", "toggleSidebar",
         "collapsePinned", "collapseAllFolders", "expandAllFolders", "clearArchive", "pinTab", "favoriteTab", "duplicateTab", "resetTab", TabReorder.up, TabReorder.down,
-        "unloadTab", "clearToday", "nextTab", "previousTab", "nextSpace", "previousSpace", "newSpace", "renameTab", "releaseNotes",
+        "unloadTab", "unloadOtherTabs", "clearToday", "nextTab", "previousTab", "nextSpace", "previousSpace", "newSpace", "renameTab", "releaseNotes",
         "languageSettings", "clearBrowsingData", "manageExtensions", HistoryPage.action, "viewDownloads", "openPasswords",
         "appearanceAutomatic", "appearanceLight", "appearanceDark", "toggleDarkWebsites", "toggleDarkWebsiteForSite", "recentTab", "recentTabBackward", "recentTabAllSpaces", "recentTabAllSpacesBackward", "newTabInGroup",
         ReplacePinCommand.id, NewDocumentApp.commandID, "settings", "openExtensions", "clearCache", "clearCookies", "clearSiteData", "toggleToolbar",
@@ -41,7 +41,7 @@ extension Shell {
         case .tab: little == nil && store.selectedTabID != nil
         case .page: little == nil ? store.selectedTabID != nil : littlePage != nil
         case .group: little == nil && store.selectedTabID.flatMap { store.groupToClose(with: $0) } != nil
-        case .loadedTabBehind: false
+        case .loadedTabBehind: !shared.tabsToUnload().isEmpty
         case .archive: !store.archive.isEmpty
         case .littleWindow: !shared.littles.isEmpty
         case .meeting: LiveCalendarClient.shared.nextCall()?.meetingURL != nil
@@ -240,6 +240,7 @@ extension Shell {
         case "unloadTab":
             guard let current else { break }
             unload(current)
+        case "unloadOtherTabs": shared.unloadOtherTabs()
         case "clearToday": clearToday(space)
         case "settings": if settingsPage == nil { open(settings: .general) } else if showsSheets { settingsPage = nil } else { shared.showPanel(.settings) }
         case "connectAgent": open(settings: .agents)

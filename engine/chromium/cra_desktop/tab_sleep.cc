@@ -124,7 +124,7 @@ void AskedBoth(base::WeakPtr<content::WebContents> contents, const std::string& 
 // The page's own onbeforeunload is seen from its own world alone.
 constexpr std::string_view kOwnBeforeUnload = "typeof window.onbeforeunload === 'function' ? 'beforeunload' : ''";
 
-void AskedTyped(base::WeakPtr<content::WebContents> contents, const std::string& id, const std::string& token, base::Value typed) {
+void AskedTyped(base::WeakPtr<content::WebContents> contents, const std::string& id, const std::string& token, const std::string& question, base::Value typed) {
   if (!contents) {
     return;
   }
@@ -132,7 +132,7 @@ void AskedTyped(base::WeakPtr<content::WebContents> contents, const std::string&
   if (typed.is_string()) {
     told.Set("typed", typed.GetString());
   }
-  AskFrame(contents->GetPrimaryMainFrame(), base::UTF8ToUTF16(kOwnBeforeUnload), /*main_world=*/true,
+  AskFrame(contents->GetPrimaryMainFrame(), base::UTF8ToUTF16(question), /*main_world=*/true,
            base::BindOnce(&AskedBoth, contents, id, token, std::move(told)));
 }
 
@@ -162,8 +162,10 @@ bool RunSleep(content::WebContents* contents, const std::string& id, const base:
   const std::string* text = run.FindString("text");
   const std::string* token = run.FindString("title");
   if (verb == "sleepAsk" && text && token) {
+    // `json`: another question for the page's own world (Unload Other Tabs asks what closing it would).
+    const std::string* const question = run.FindString("json");
     AskFrame(contents->GetPrimaryMainFrame(), base::UTF8ToUTF16(*text), /*main_world=*/false,
-             base::BindOnce(&AskedTyped, contents->GetWeakPtr(), id, *token));
+             base::BindOnce(&AskedTyped, contents->GetWeakPtr(), id, *token, question ? *question : std::string(kOwnBeforeUnload)));
   } else if (verb == "sleepPage" && token) {
     Answer(id, *token, base::Value(Discard(contents)));
   } else if (verb == "wakePage") {
