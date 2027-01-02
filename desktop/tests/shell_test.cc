@@ -88,7 +88,9 @@ void Settle() {
 
 template <typename Done>
 void Until(Done done, const char* what) {
-  for (int i = 0; i < 60 && !done(); ++i) Settle();
+  // By the clock: how long a number of pumps takes isn't the same under Wine, and tidying by itself waits for five seconds.
+  const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(15);
+  while (!done() && std::chrono::steady_clock::now() < end) Settle();
   Expect(done(), what);
 }
 
