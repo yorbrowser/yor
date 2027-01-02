@@ -191,10 +191,16 @@ describe("the sidebar", () => {
     expect(w.menu(tiles()[0]!)[0]).toBe("Live Calendar ▸");
     w.key("Escape", 27);
 
-    tell({ ...w.now, sitePreview: undefined, meeting: { id: cal!.id, title: "Stand-up", time: "In 2 min · 9:00 – 9:20" } });
-    expect(find()!.textContent).toContain("Stand-upIn 2 min");
-    find()!.querySelector<HTMLElement>(".dismiss")!.click();
-    expect(w.last("meeting")).toEqual({ do: "meeting", title: "dismiss" });
+    tell({ ...w.now, sitePreview: undefined, meeting: { id: cal!.id, title: "Podcast", emoji: "🎙️", time: "9:00 – 9:20" } });
+    // A row under the favorites, over the space's name (#3093), and no card beside the tile.
+    const rows = () => [...document.querySelectorAll<HTMLElement>("[data-meeting]")], meeting = rows()[0]!;
+    expect([find(), rows().length, meeting.textContent!.replace(/\s+/g, " ").trim()]).toEqual([null, 1, "🎙️ Podcast Join"]);
+    expect([!!(tiles()[0]!.compareDocumentPosition(meeting) & 4), !!(meeting.compareDocumentPosition(document.querySelector("h1")!) & 4)]).toEqual([true, true]);
+    for (const title of ["join", "dismiss", "open"]) { meeting.querySelector<HTMLElement>(`.${title}`)!.click(); expect(w.last("meeting")).toEqual({ do: "meeting", title }); }
+    tell({ ...w.now, meeting: { id: cal!.id, title: "Call", time: "9:00 – 9:20" } });
+    expect(!!rows()[0]!.querySelector(".glyph svg")).toBe(true);
+    tell({ ...w.now, meeting: undefined });
+    expect(rows()).toEqual([]);
   });
   it("shows a pinned tab's pull request, mail and pages", () => {
     const tab = w.now.spaces[0]!.pinned.find((r) => !r.folder && !r.split && r.id !== w.now.spaces[0]!.selectedTab)!;

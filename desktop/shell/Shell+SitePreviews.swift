@@ -189,7 +189,7 @@ extension Shell {
         return true
     }
 
-    /// The meeting to join now, beside the first Calendar favorite of the space that has one (MeetingReminder).
+    /// The meeting to join now, a row under the favorites, from the first Calendar favorite of the space that has one (syncMeeting).
     private var meetingNow: (item: UUID, event: CalendarPreview.Event)? {
         guard !incognito, little == nil, store.settings.liveCalendar, let space = store.space(store.focusedSpaceID) else { return nil }
         _ = shared.previewTurn
@@ -200,10 +200,18 @@ extension Shell {
         }
         return nil
     }
-    var meetingState: DesktopMeetingCard? { meetingNow.map { DesktopMeetingCard($0.item, $0.event, now: Date()) } }
+    var meetingState: DesktopMeetingRow? { meetingNow.map { DesktopMeetingRow($0.item, $0.event) } }
 
     func run(meeting command: ShellCommand) -> Bool {
-        guard let (_, event) = meetingNow, command.title == "join" || command.title == "dismiss" else { return false }
+        guard let (tile, event) = meetingNow, let title = command.title else { return false }
+        // The event itself, in the favorite.
+        if title == "open" {
+            guard let link = event.link, link.hasPrefix("https://") else { return false }
+            store.selectTab(tile)
+            order("navigate", id: tile, text: link)
+            return true
+        }
+        guard title == "join" || title == "dismiss" else { return false }
         LiveCalendarClient.shared.dismiss(event)
         if command.title == "join", let url = event.meetingURL { store.createTab(url: url, window: window, fresh: true) }
         return true

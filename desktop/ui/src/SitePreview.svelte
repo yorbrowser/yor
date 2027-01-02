@@ -1,5 +1,5 @@
 <!-- [FavoritePreviewCard] what a favorite or a pinned tab's site has for you, beside it: unread mail, the day, recent pages or a
-     pull request. And [MeetingReminder] the meeting to join, beside its Calendar favorite. -->
+     pull request. -->
 <script lang="ts">
   import { untrack } from "svelte";
   import type { Attachment } from "svelte/attachments";
@@ -11,8 +11,8 @@
   import type { MenuItem } from "./menus";
   import { moves } from "./motion";
 
-  let { preview, meeting, off, moved, x, right, height, cover, send, open }: {
-    preview: ShellState["sitePreview"]; meeting: ShellState["meeting"]; /** Something else is open, or a row is dragged. */ off: boolean; /** Goes up with whatever may move a tile. */ moved: unknown;
+  let { preview, off, moved, x, right, height, cover, send, open }: {
+    preview: ShellState["sitePreview"]; /** Something else is open, or a row is dragged. */ off: boolean; /** Goes up with whatever may move a tile. */ moved: unknown;
     /** The sidebar's edge over the page. */ x: number; /** It is on the right: the cards end there. */ right?: boolean; height: number; cover: (...moves: unknown[]) => Attachment<HTMLElement>; send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number) => void;
   } = $props();
   const { site: m, siteMs: ms, siteTones: tones, folder } = measures;
@@ -70,15 +70,6 @@
   // A pinned tab's is level with its row, 18 inside the window.
   const place = $derived(!card || !on ? "" : !card.beside ? spot(on.box)
     : `${right ? `right: calc(100% - ${x - folder.gap}px)` : `left: ${x + folder.gap}px`}; top: ${cardTop(on.box.top + tall / 2, tall, height)}px`);
-
-  /** The meeting's tile, where it is on screen. */
-  let tile = $state.raw<DOMRect>();
-  $effect(() => {
-    void moved; void x; void height;
-    const box = meeting && [...document.querySelectorAll(`[data-tile="${meeting.id}"]`)].find((node) => !node.closest("[inert]"))?.getBoundingClientRect();
-    if (box?.x !== untrack(() => tile?.x) || box?.y !== untrack(() => tile?.y) || box?.width !== untrack(() => tile?.width)) tile = box;
-  });
-  const reminder = $derived(meeting && tile && card?.id !== meeting.id ? meeting : undefined);
 
   const ease = (n: number) => 1 - (1 - n) ** 2;
   const grow = (_: Element) => ({ duration: moves() ? ms.open : 0, easing: ease, css: (n: number) => `opacity: ${n}; scale: ${m.openScale + (1 - m.openScale) * n}` });
@@ -146,14 +137,6 @@
   </div>
 {/key}{/if}
 
-{#if reminder}
-  <div class={["sitePreview", "meeting", { right }]} role="dialog" tabindex="-1" aria-label={reminder.title} in:grow|global out:shrink|global {@attach cover(tile)} style="{look}; {spot(tile!)}" style:width={wide} style:border-radius="{m.corner}px" style:--inset="{m.inset}px">
-    <span class="about"><b>{reminder.title}</b><small>{reminder.time}</small></span>
-    <button class="join" onclick={() => send({ do: "meeting", title: "join" })}>{t("Join")}</button>
-    <button class="dismiss" aria-label={t("Dismiss")} onclick={() => send({ do: "meeting", title: "dismiss" })}><svg width="8" height="8" viewBox="0 0 8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m1 1 6 6M7 1 1 7" /></svg></button>
-  </div>
-{/if}
-
 <style>
   /* It grows from a point near its tile. */
   .sitePreview { position: absolute; z-index: 19; box-sizing: border-box; overflow: hidden; outline: 0; transform-origin: 33% 14%; font-size: 13px; line-height: 16px; color: var(--text); background: var(--fill); box-shadow: 0 4px 20px rgb(0 0 0 / 0.35); }
@@ -215,10 +198,5 @@
   .failing svg { flex: none; }
   .failing span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   em { overflow: hidden; max-width: 192px; box-sizing: border-box; padding: 1px 6px; border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); border-radius: 99px; font-size: 11px; font-style: normal; font-weight: 500; line-height: 14px; text-overflow: ellipsis; white-space: nowrap; background: color-mix(in srgb, var(--c) 18%, transparent); }
-  .meeting { display: flex; align-items: center; gap: 10px; padding: 10px var(--inset); }
-  .meeting .about { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
-  .meeting b, .meeting small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .meeting small { font-size: 11px; line-height: 14px; }
-  .meeting .join { padding: 5px 12px; font-size: 12px; line-height: 14px; }
   .dismiss { display: grid; flex: none; place-items: center; width: 18px; height: 18px; color: var(--secondary); }
 </style>

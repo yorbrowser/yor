@@ -307,8 +307,8 @@ export interface ShellState {
     now?: number; scroll?: number; plus?: { title: string; url: string }; gear?: { fetched: string; off: string };
     pull?: { url: string; line: string; draft: boolean; states: boolean; waits: boolean; checks?: "passed" | "failed" | "pending"; done?: string; comments?: number; tasks?: string; failing: string[]; more?: string;
       labels: { name: string; color?: string; ink?: string }[]; extra?: number } };
-  /** The meeting to join now, beside its favorite. */
-  meeting?: { id: string; title: string; time: string };
+  /** The meeting to join now, a row under its Calendar favorite. */
+  meeting?: { id: string; title: string; emoji?: string; time: string };
   /** The tab the switcher brought from another space [TabSwitcherRing]. */
   switcherRing?: string;
   /** Goes up as the open tab's row is to be brought into sight. */
@@ -745,7 +745,7 @@ export type Command =
   /** `on`: the page had the keys on opening; false on closing: something else takes them. */
   /** `hover`: the pointer is on the row `id`; `open`: `url` in it; `join`: beside it; `refresh` and `off`: the gear's. */
   | { do: "sitePreview"; title: "hover" | "open" | "join" | "refresh" | "off" | "close"; id?: string; url?: string }
-  | { do: "meeting"; title: "join" | "dismiss" }
+  | { do: "meeting"; title: "open" | "join" | "dismiss" }
   | { do: "folderPreview"; title: "open" | "duplicate" | "copyLinks" | "close"; id?: string; on?: boolean }
   | { do: "closeWindow" | "minimizeWindow" | "zoomWindow" | "fullScreenWindow" };
 

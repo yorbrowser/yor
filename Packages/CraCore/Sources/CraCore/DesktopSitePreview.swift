@@ -148,16 +148,18 @@ public struct DesktopSitePreview: Encodable, Equatable, Sendable {
     }
 }
 
-/// The card beside a Calendar favorite as its meeting comes (MeetingReminderView).
-public struct DesktopMeetingCard: Encodable, Equatable, Sendable {
-    /// The favorite it hangs from.
+/// Live Calendar's Show Next Meeting Link: the meeting as a row under the favorites (MeetingRowView, #3093).
+public struct DesktopMeetingRow: Encodable, Equatable, Sendable {
+    /// The Calendar favorite it is from.
     public var id: UUID
     public var title: String
+    /// What its name begins with, in the camera's place.
+    public var emoji: String?
+    /// Its tooltip.
     public var time: String
 
-    public init(_ id: UUID, _ event: CalendarPreview.Event, now: Date) {
-        (self.id, title) = (id, event.title)
-        let seconds = Int(event.start.timeIntervalSince(now)), range = CalendarPreview.timeRange(event)
-        time = seconds <= 0 ? L10n.tr("Now · \(range)") : L10n.tr("In \(max(1, Int(ceil(Double(seconds) / 60)))) min · \(range)")
+    public init(_ id: UUID, _ event: CalendarPreview.Event) {
+        let name = CalendarPreview.rowTitle(event)
+        (self.id, title, emoji, time) = (id, name.title, name.emoji, CalendarPreview.timeRange(event))
     }
 }

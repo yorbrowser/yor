@@ -57,9 +57,10 @@
   import PeekBadge from "./PeekBadge.svelte";
   import SplitTile from "./SplitTile.svelte";
   import SidePin from "./SidePin.svelte";
+  import MeetingRow from "./MeetingRow.svelte";
   import SpaceIcon from "./SpaceIcon.svelte";
-  import Tidy from "./Tidy.svelte";
   import { evenHeader } from "./picture";
+  import Tidy from "./Tidy.svelte";
   import TabRow from "./TabRow.svelte";
 
   let { shell, menuOpen = false, making = false, create, more, moreOpen = false, appMenuHere, space, tab, width, pager, still, send, open, pick, settled, gone, glassy = false, away = false, told, captions, lowers }: {
@@ -340,6 +341,7 @@
         {/if}
         <!-- [FavoritesDropStrip] -->
         {#if space.favorites.length}<div class={["toFavorites", { aimed: drag.over?.row === "strip" }]} role="presentation" ondragover={(e) => { if (canFavorite && !space.favorites.some((f) => f.id === drag.id)) overPlace(e, space.favoritesList, space.favorites.length, "strip"); }}>{#if drag.over?.row === "strip"}<svg aria-hidden="true"><rect x="0.5" y="0.5" /></svg>{t("Add to Favorites")}{/if}</div>{/if}
+        {#if shell.meeting && !space.locked && space.favorites.some((f) => f.id === shell.meeting!.id)}<MeetingRow meeting={shell.meeting} dark={space.palette.dark} {send} />{/if}
         {#if shell.moveTo}<h1 class="blank" oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(space, shell), e.clientX, e.clientY); }}>
           <span class="name">{space.title}</span><button class="moveTo" onclick={(e) => open(spaceMenu(space, shell), e.clientX, e.clientY)}>{t("Move to…")}</button>
         </h1>{:else if !space.headerHidden}<h1 class={{ pins: pins(space), folded: space.folded, bareName: bareName(space), lit: shell.renaming === space.id || menuOpen && menuOf === space.id, band: drag.over?.row === "name" && takes(space) }}

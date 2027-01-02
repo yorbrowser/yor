@@ -449,7 +449,7 @@ struct ShellState: Encodable {
     var folderPreview: DesktopFolderPreview?
     var folderPreviews: Bool?
     var sitePreview: DesktopSitePreview?
-    var meeting: DesktopMeetingCard?
+    var meeting: DesktopMeetingRow?
     /// The switcher's, on a tab it brought from another space: it takes no keys.
     var switcherRing: UUID?
     /// Goes up as the open tab's row is to be brought into sight.
