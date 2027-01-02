@@ -18,6 +18,7 @@ mkdir -m 700 "$WORK/gpg"; export GNUPGHOME="$WORK/gpg"
 for each in test other; do gpg --batch --quiet --quick-gen-key --passphrase '' "$each" ed25519 sign never 2>/dev/null; done
 key() { gpg --batch --with-colons --list-secret-keys "=$1" | awk -F: '$1 == "fpr" { print $10; exit }'; }
 make() { RELEASE="$2" SITE=http://localhost:8080 "$REPO/scripts/package-repositories.sh" "$1" "$3" "$(key "${4:-test}")" > /dev/null; }  # <version> <release> <folder> [key]
+mkdir -p "$WORK/old/site"; echo soon > "$WORK/old/site/index.html"  # The first lists take the place of a page that says to wait.
 make "$OLD" "$OLD_AT" "$WORK/old"
 cp -r "$WORK/old" "$WORK/new"; make "$NEW" "$NEW_AT" "$WORK/new"
 make "$NEW" "$NEW_AT" "$WORK/other" other
