@@ -101,7 +101,7 @@ a `.deb`, `.rpm` or Arch package, Yor tells you when a version is out, and insta
 | Private windows | ✅ | ✅ | ✅ |
 | Warning before a dangerous site | ✅ | ✅ | ✅ |
 | Passwords saved and filled | ✅ | ✅ | ✅ |
-| Netflix, Disney+ and other DRM streaming | ✅ | ✅ | 🟡 Netflix plays on Linux; Disney+, and Windows, not tried yet |
+| Netflix, Disney+ and other DRM streaming | ✅ | ✅ | ✅ Netflix on Windows and Linux; Disney+ not tried yet |
 | Translate a page | ✅ | ✅ | ✅ on your computer |
 | Developer Mode | ✅ | ✅ | ✅ |
 | Reader, sites as apps, Notify Me | ➖ | ✅ | ✅ Notify Me compares by rules, with no AI |
@@ -132,7 +132,7 @@ a `.deb`, `.rpm` or Arch package, Yor tells you when a version is out, and insta
 
 **Next**
 
-- Disney+, Netflix on Windows, and sync with a Mac
+- Disney+, and sync with a Mac
 - A signed Windows installer
 
 **For 1.0.0**
