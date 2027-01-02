@@ -23,6 +23,14 @@ class DesktopDiscord(unittest.TestCase):
         embed = self.said("Hello\n\n| System | File |\n|---|---|\n| Linux | `.deb` |\n\nBye")
         self.assertTrue(embed["description"].startswith("Hello\n\nBye\n\n"))
 
+    def test_leaves_out_how_to_install(self):
+        said = self.said("New:\n\n- One\n\n## Install\n\n### Linux\n\n```\nsudo apt install yor-browser\n```\n")["description"]
+        self.assertIn("- One", said)
+        self.assertNotIn("sudo", said)
+        # The app's own "What is new" reads the same notes: nothing of installing may look like news there.
+        notes = (SCRIPT.parent.parent / "docs/desktop-release-notes.md").read_text()
+        self.assertFalse([line for line in notes.split("\n## Install\n")[1].splitlines() if line.strip().startswith(("**", "- "))])
+
     def test_long_notes_are_cut_between_lines(self):
         embed = self.said("\n".join(f"- line {i} of the notes" for i in range(500)))
         self.assertLess(len(embed["description"]), 4096)
