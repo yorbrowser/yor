@@ -1,6 +1,6 @@
 # Max pour Yor 1.1.0 : audit d'Arc Max et plan
 
-État au 2 janvier 2027. Ce document est un audit et un plan : rien n'est encore écrit dans le produit.
+État au 2 janvier 2027. Ce document est un audit et un plan. Ce qui est écrit dans le produit, et ce qui a été essayé, est dit au § 9.
 
 Repères utilisés :
 
@@ -22,6 +22,9 @@ Repères utilisés :
   Tidy Downloads, réponse dans la barre de commande, Notify Me en phrase libre.
 - Coût d'un usage courant : environ **0,18 $ par mois** avec un modèle rapide, environ **2,60 $** si les questions vont à un
   modèle fort (calcul au § 6).
+- **Décision du propriétaire, 2 janvier 2027 : aucune limite de dépense au départ.** Yor compte et montre ce qui est dépensé. La personne peut demander une
+  alerte à partir d'un montant par mois, dite une fois, sans rien arrêter. Une limite qui arrête les requêtes n'existe que si elle la met elle-même.
+- Fournisseurs au départ : Claude, GPT, Mistral, OpenRouter et les modèles locaux. Gemini plus tard.
 - Trois points demandent du soin : la clé, les pages qui cherchent à manipuler le modèle, et les phrases publiques « sans IA » qui
   deviendront fausses.
 
@@ -152,7 +155,7 @@ Dollars par million de jetons, hors taxes, lus le 2 janvier 2027. Ces noms serve
 | xAI [source 43] | `grok-4.3` 1,25 / 2,50 | `grok-4.7` 2 / 6 |
 | Local | 0 | 0 |
 
-Identifiants d'API exacts de Mistral : [à vérifier].
+Identifiants d'API de Mistral, lus sur les fiches le 2 janvier 2027 : `mistral-5-nano`, `mistral-5-flash`, `mistral-large-4-0` (alias `mistral-large-latest`).
 
 **Choix du modèle sans nom écrit en dur**
 
@@ -196,7 +199,7 @@ la session d'un autre logiciel. Les offres Max, Ultra et Team d'Anthropic inclue
 2. Elle colle une clé, ou choisit « Un modèle sur cet ordinateur ».
 3. Yor reconnaît le fournisseur quand le préfixe est sûr, sinon il demande lequel.
 4. Yor lit la liste des modèles : cet appel vérifie la clé sans générer de texte.
-5. Yor montre le modèle choisi, ce qui sera envoyé, et le plafond. La personne confirme.
+5. Yor montre le modèle choisi et rappelle que rien n'est envoyé avant le premier accord. Aucune limite n'est proposée ni mise.
 
 | Préfixe | Décision |
 | --- | --- |
@@ -215,7 +218,7 @@ Les préfixes d'Anthropic, d'OpenAI, d'OpenRouter et de Google viennent d'une pa
 
 Une clé valide ne prouve pas qu'il y a du crédit. Yor écrit « Clé acceptée », puis explique l'erreur de crédit si elle arrive à la première question.
 
-**Options avancées, repliées** : modèle rapide, modèle fort, fournisseur par fonction, adresse personnalisée, plafond, longueur maximale de page.
+**Options avancées, repliées** : modèle rapide, modèle fort, adresse personnalisée, alerte et limite de dépense (vides au départ).
 Un fournisseur pour tout est le cas normal. Deux rôles suffisent, « rapide » et « fort » ; par défaut tout va au rapide.
 
 **Modèle local.** Yor ne cherche Ollama et LM Studio sur `localhost` que lorsque la personne clique sur « Chercher ». Il affiche « Sur cet ordinateur »
@@ -243,7 +246,7 @@ Réglages, après branchement :
 ┌ Réglages ▸ Max ─────────────────────────────────────────────┐
 │ Max                                              [ Allumé ] │
 │ Mistral · clé ••••7f2a · gardée dans le trousseau  [Retirer]│
-│ Ce mois-ci : 0,11 $ estimés sur 3 $      [ Voir le détail ] │
+│ Ce mois-ci : 0,11 $ estimés              [ Voir le détail ] │
 │                                                             │
 │ À votre demande                                             │
 │  Poser une question sur la page                        [●]  │
@@ -355,12 +358,14 @@ réfléchit coûtera plus. Sont aussi exclus : taxes, change, nouveaux essais, c
 | Cas | Ce que fait Yor |
 | --- | --- |
 | Hors ligne | Le dit tout de suite. Les règles locales prennent le relais quand elles existent |
-| Clé refusée (401, 403) | Met Max en pause, propose de remplacer la clé. Pas de nouvel essai |
+| Clé refusée (401) | Met Max en pause, propose de remplacer la clé. Pas de nouvel essai |
+| Accès refusé (403) | Le dit sans mettre Max en pause : OpenRouter répond aussi 403 quand il refuse un texte |
 | Limite ou crédit (429, 402) | Respecte `Retry-After` ; distingue l'attente du crédit épuisé si le fournisseur le permet |
 | Surcharge (5xx, 529) | Un nouvel essai si rien n'a encore été affiché |
 | Réponse coupée ou refusée | Garde le texte reçu et le dit. Une réponse structurée incomplète est jetée |
 | Modèle disparu | Relit la liste et propose un remplaçant ; ne change pas de gamme de prix sans accord |
-| Plafond atteint | S'arrête et l'affiche ; les règles locales continuent |
+| Alerte de dépense dépassée | Le dit une fois dans le mois ; rien ne s'arrête |
+| Limite atteinte, si la personne en a mis une | S'arrête et l'affiche ; les règles locales continuent |
 
 Une fonction automatique qui échoue ne montre pas d'erreur : elle laisse le titre, le nom ou l'ordre d'origine.
 
@@ -436,7 +441,7 @@ Délais : tous sont des [estimation], réseau ordinaire et modèle rapide, à me
 - **Sortie** : schéma oui, non ou incertain, avec l'extrait qui le prouve. Sans extrait retrouvé dans la page, pas d'alerte affirmative.
 - **Modèle, délai** : rapide ; en fond, sans attente visible.
 - **Secours** : `PageWatchWords`, comme aujourd'hui.
-- **Plafond propre** : nombre d'appels par jour et par surveillance, affiché à la création.
+- **Dépense** : un appel au plus par changement vu dans la page. Pas de plafond : le compteur montre ce que les surveillances coûtent.
 
 **S'il faut retarder** : d'abord 8, puis 2. Le reste tient sur les mêmes pièces.
 
@@ -489,7 +494,7 @@ huit premières et gardent les mêmes règles : éteintes au départ, envoi mont
 
 **Piège du dépôt.** `settings.json` est synchronisé, `tidyTabs` y est allumé par défaut, et `ArcHabitsImport.swift` copie les interrupteurs d'Arc Max. L'accord de la
 personne ne doit donc **jamais** se déduire de ces valeurs. Il vit dans un fichier local `max.json`, hors synchronisation : accord par fonction, fournisseur, sites exclus,
-plafond et compteur.
+alerte, limite et compteur.
 
 ### 7.2 Pages hostiles
 
@@ -521,9 +526,10 @@ envoi et l'exclusion par site restent donc nécessaires.
 ### 7.4 Contrôle
 
 - **Accord par fonction et par fournisseur.** Changer de fournisseur le redemande.
-- **Plafond mensuel** : 3 $ proposés, modifiable. Yor réserve le coût maximal avant l'appel, puis corrige avec les jetons annoncés. C'est une estimation locale ; le vrai
-  plafond se règle aussi chez le fournisseur.
-- Si le prix est inconnu, le plafond compte en jetons.
+- **Aucune limite au départ.** Yor n'en met pas et n'en propose pas.
+- **Alerte, facultative** : la personne choisit un montant par mois ; Yor le dit une fois quand l'estimation le dépasse, et rien ne s'arrête.
+- **Limite, facultative** : elle n'existe que si la personne la met. Yor réserve alors le coût maximal avant l'appel, puis corrige avec les jetons annoncés.
+  C'est une estimation locale ; une vraie limite se règle chez le fournisseur. Avec une limite et un modèle au prix inconnu, Yor n'envoie pas et dit pourquoi.
 - **Compteur** : date, fonction, modèle, jetons et coût. Pas de texte, d'adresse ni de titre. Effaçable.
 - **Annuler** ferme la connexion. Fermer la page, l'onglet ou la barre annule aussi. Des jetons déjà produits peuvent être facturés.
 - **Tout couper** : un interrupteur arrête les appels en cours et toutes les fonctions. « Retirer la clé » l'efface du trousseau.
@@ -626,7 +632,7 @@ Réutilisés sans changer leur comportement : `AskOnPage`, `AskOnPagePrompt`, `A
 | --- | --- | --- |
 | Fuite de clé | Haute | Trousseau, clé jamais rendue à l'interface, tests sur journaux et fichiers |
 | Page sensible envoyée | Haute | Refus avant lecture, accord, sites exclus, aperçu du texte exact |
-| Dépense imprévue | Haute | Rien d'automatique par défaut, plafond, compteur |
+| Dépense imprévue | Haute | Rien d'automatique par défaut, compteur, alerte et limite au choix de la personne |
 | Injection par une page | Moyenne en 1.1.0 | Aucun outil, texte seul, validation |
 | Flux instable sous Windows ou avec proxy | Moyenne | Essai technique en premier |
 | API ou modèles qui changent | Moyenne | Listes en direct, fiches isolées, réponses enregistrées dans les tests |
@@ -641,7 +647,7 @@ Tailles relatives : S, M, L. Aucun calendrier n'est proposé. Base de départ : 
 | Lot | Contenu | Dépend de | Taille | Tests et critère d'acceptation |
 | --- | --- | --- | --- | --- |
 | **0. Essai technique** | Flux, annulation et proxy avec un faux serveur, sous Linux et Windows | — | S | Morceaux affichés avant la fin ; annulation visible côté serveur ; comportement avec proxy connu |
-| **1. Cœur** | Fiches, trois formats, SSE, modèles, budget, règles d'envoi | — | L | Flux coupés à chaque octet, erreurs, clé ambiguë, plafond. Aucun nom de modèle requis |
+| **1. Cœur** | Fiches, trois formats, SSE, modèles, budget, règles d'envoi | — | L | Flux coupés à chaque octet, erreurs, clé ambiguë, aucune limite sans demande. Aucun nom de modèle requis |
 | **2. Secrets** | Trousseaux, mode session, masquage | — | M | Une fausse clé est introuvable dans données, journaux, exports et synchronisation |
 | **3. Réglages et accord** | Page Max, premier envoi, sites exclus, compteur, coupure | 1, 2 | M | Coller une clé valide suffit ; Max éteint n'émet aucune requête |
 | **4. Ask on Page** | Question, flux, citations, résumé | 0, 3 | L | Citation retrouvée ; page privée ou sensible refusée avant lecture ; annulation |
@@ -650,7 +656,7 @@ Tailles relatives : S, M, L. Aucun calendrier n'est proposé. Base de départ : 
 | **6. Barre de commande** | Réponse en flux | 4 | S | Entrée seule lance toujours la recherche |
 | **7. Aperçus** | Maj + survol, chargement sans cookies, carte | 3 | M | Aucun cookie ; adresses privées refusées, y compris après redirection ; secours sans IA |
 | **8. Comparer** | Deux panneaux | 4 | S | Les deux sites sont nommés ; si l'un est exclu, rien ne part |
-| **9. Notify Me** | Condition libre, plafond propre | 3 | M | Aucun appel si la page n'a pas changé ; preuve exigée |
+| **9. Notify Me** | Condition libre | 3 | M | Aucun appel si la page n'a pas changé ; preuve exigée |
 | **Bêta 2** | Lots 6 à 9, avec Groq, DeepSeek, xAI, puis Gemini selon la décision | | | |
 | **10. Autour de la page** | Expliquer la sélection, résumé dans le Reader, traduction d'un passage par le modèle, PDF et images | 4 | L | Seul le passage choisi part ; la traduction locale reste le choix par défaut ; un format que le modèle ne lit pas est dit avant l'envoi |
 | **11. Ouvrir et chercher** | Instant Links, recherche web citée, Bibliothèque en phrases | 6 | L | La liste est montrée avant d'ouvrir ; le prix de la recherche est compté ; la recherche dans la Bibliothèque reste locale |
@@ -711,10 +717,10 @@ Ne pas écrire « IA privée », « gratuit » ni « rien ne quitte votre ordina
 ## 11. Questions pour le propriétaire
 
 1. ~~Les huit éléments conviennent-ils ?~~ **Répondu le 2 janvier 2027 : tout, les dix idées du § 6.4 comprises.**
-2. **Quels fournisseurs dans la bêta 1 ?** Recommandation : Claude, GPT, Mistral, OpenRouter et modèle local.
-3. **Gemini malgré ses conditions en Europe et pour les mineurs ?** Recommandation : attendre la bêta 2 et une relecture de ces conditions.
+2. ~~Quels fournisseurs au départ ?~~ **Répondu : Claude, GPT, Mistral, OpenRouter et modèles locaux.**
+3. ~~Gemini ?~~ **Répondu : plus tard**, après une relecture de ses conditions.
 4. **Les fonctions automatiques restent-elles éteintes après l'ajout de la clé ?** Recommandation : oui, avec un choix clair pour chacune.
-5. **Plafond de départ ?** Recommandation : 3 $ par mois, modifiable.
+5. ~~Plafond de départ ?~~ **Répondu : aucun.** La personne met une alerte ou une limite si elle veut.
 6. **Sans trousseau sous Linux, redemander la clé à chaque lancement ?** Recommandation : oui, pas de fichier en clair.
 7. **Garder le nom « Max » ?** Recommandation : oui dans l'interface, connu des anciens utilisateurs d'Arc ; ne pas écrire « Arc Max » comme nom d'une fonction de Yor.
 8. **Qui fait les essais avec de vraies clés ?** Recommandation : des clés réservées aux essais, avec un plafond bas chez chaque fournisseur, jamais placées dans le dépôt.
