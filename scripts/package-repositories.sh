@@ -1,5 +1,5 @@
 #!/bin/bash
-# package-repositories.sh <version> <folder> <key>: apt's and dnf's repositories of Yor, for a published release: what packages.yorbrowser.com
+# package-repositories.sh <version> <folder> <key>: apt's, dnf's and pacman's repositories of Yor, for a published release: what packages.yorbrowser.com
 # serves, with its Dockerfile (docs/package-repositories.md). It publishes nothing. <key>: the fingerprint of a gpg key of this computer;
 # only gpg here ever has it. <folder>: the one of the last time, whose lists are replaced, or a new one.
 # RELEASE=<folder>: a release downloaded already. SITE=<address>: another place than https://packages.yorbrowser.com, for a try.
@@ -25,18 +25,19 @@ if [ -f "$TO/site/yor.asc" ]; then
   case "$last/$VERSION" in *-*/*) ;; */*-*) fail "$VERSION is a prerelease, and people here have $last" ;; esac
 fi
 
-IMAGE=yor-repositories:2
+IMAGE=yor-repositories:3
 podman image exists "$IMAGE" || podman build -t "$IMAGE" - <<'END'
 FROM docker.io/library/debian:trixie-slim
-RUN apt-get update && apt-get install -y --no-install-recommends apt-utils createrepo-c rpm-common && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends apt-utils createrepo-c rpm-common pacman-package-manager makepkg libarchive-tools zstd && rm -rf /var/lib/apt/lists/*
 END
 WORK="$(mktemp -d "${TMPDIR:-/var/tmp}/yor-repositories.XXXXXX")"; trap 'rm -rf "$WORK"' EXIT
 "$REPO/scripts/release-sums.sh" "$VERSION" "$WORK"
 new="$WORK/site"
-for kind in deb rpm; do
-  [ $kind = deb ] && root="$new/apt" || root="$new/rpm"
-  pool="$root/pool/desktop-v$VERSION"; mkdir -p "$pool"
-  grep -E "  yor-browser[-_][0-9A-Za-z._-]+\.$kind\$" "$WORK/SHA256SUMS" > "$WORK/$kind.sums" || fail "that release has no .$kind"
+for kind in deb rpm pkg.tar.zst; do
+  case $kind in deb) root="$new/apt" ;; rpm) root="$new/rpm" ;; *) root="$new/arch/pool" ;; esac
+  # pacman has one folder for the list and the packages: nginx knows the release by the version in the name.
+  [ $kind = pkg.tar.zst ] && pool="$new/arch/x86_64" || pool="$root/pool/desktop-v$VERSION"; mkdir -p "$pool"
+  grep -E "  yor-browser[-_][0-9A-Za-z._-]+\.${kind//./\\.}\$" "$WORK/SHA256SUMS" > "$WORK/$kind.sums" || fail "that release has no .$kind"
   while read -r _ name; do
     if [ -n "${RELEASE:-}" ]; then cp --reflink=auto "$RELEASE/$name" "$pool/$name"
     else curl -fL --retry 3 --progress-bar -o "$pool/$name" "https://github.com/yorbrowser/yor/releases/download/desktop-v$VERSION/$name"; fi
@@ -60,13 +61,15 @@ podman run --rm --init --network none --userns=keep-id --security-opt label=disa
     -o APT::FTPArchive::Release::Acquire-By-Hash=yes -o APT::FTPArchive::Release::Patterns::="Packages*" release dists/stable > /tmp/Release
   cp /tmp/Release dists/stable/Release
   echo "$architectures" > /site/architectures
-  createrepo_c --quiet --general-compress-type gz /site/rpm'
-rm -rf "$new/apt/pool" "$new/rpm/pool"
+  createrepo_c --quiet --general-compress-type gz /site/rpm
+  cd /site/arch/x86_64 && repo-add --quiet yor.db.tar.gz ./*.pkg.tar.zst && rm -f yor.db yor.files *.old && mv yor.db.tar.gz yor.db && mv yor.files.tar.gz yor.files'
+rm -rf "$new/apt/pool" "$new/rpm/pool" "$new/arch/pool" "$new"/arch/x86_64/*.pkg.tar.zst
 
 sign() { gpg --batch --yes --local-user "$mine!" --digest-algo SHA512 "$@"; }
 sign --clearsign --output "$new/apt/dists/stable/InRelease" "$new/apt/dists/stable/Release"
 sign --armor --detach-sign --output "$new/apt/dists/stable/Release.gpg" "$new/apt/dists/stable/Release"
 sign --armor --detach-sign --output "$new/rpm/repodata/repomd.xml.asc" "$new/rpm/repodata/repomd.xml"
+for each in yor.db yor.files; do sign --detach-sign --output "$new/arch/x86_64/$each.sig" "$new/arch/x86_64/$each"; done
 gpg --batch --armor --export-options export-minimal --export "$mine" > "$new/yor.asc"
 
 # One file each to add the repository, apt's with the key in it.
@@ -76,7 +79,10 @@ gpg --batch --armor --export-options export-minimal --export "$mine" > "$new/yor
 } > "$new/apt/yor.sources"
 # The packages have no signature of their own: the signed list has their sums.
 printf '%s\n' "[yor]" "name=Yor" "baseurl=$SITE/rpm" "enabled=1" "gpgcheck=0" "repo_gpgcheck=1" "gpgkey=$SITE/yor.asc" > "$new/rpm/yor.repo"
+# pacman trusts a key it was given by hand, and the fingerprint is what the person compares.
+printf '%s\n' "[yor]" "SigLevel = PackageOptional DatabaseRequired" "Server = $SITE/arch/\$arch" > "$new/arch/yor.conf"
 rm "$new/architectures"; echo "$VERSION" > "$new/version"
+sed "s|@VERSION@|$VERSION|g; s|@SITE@|$SITE|g; s|@KEY@|$mine|g" "$REPO/desktop/repositories/index.html" > "$new/index.html"
 
 # A computer that read the last list a moment ago still finds what it names.
 if [ -d "$TO/site" ]; then
@@ -85,7 +91,7 @@ if [ -d "$TO/site" ]; then
   done
 fi
 find "$new" -type d -exec chmod 755 {} +; find "$new" -type f -exec chmod 644 {} +
-cp "$REPO/desktop/repositories/Dockerfile" "$REPO/desktop/repositories/nginx.conf" "$TO/"
+cp "$REPO/desktop/repositories/Dockerfile" "$REPO/desktop/repositories/nginx.conf" "$REPO/desktop/repositories/docker-compose.yml" "$REPO/desktop/repositories/README.md" "$TO/"
 rm -rf "$TO/site.old"; [ ! -d "$TO/site" ] || mv "$TO/site" "$TO/site.old"
 cp -r "$new" "$TO/site"; rm -rf "$TO/site.old"
-echo "$TO: Yor $VERSION for apt and dnf, $(du -sh "$TO/site" | cut -f1), signed by $mine"
+echo "$TO: Yor $VERSION for apt, dnf and pacman, $(du -sh "$TO/site" | cut -f1), signed by $mine"

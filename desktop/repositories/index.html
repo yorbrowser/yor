@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yor's Linux repositories</title><meta name="description" content="Install Yor on Linux with apt, dnf, zypper or pacman, and get its updates with the rest of the system.">
+<link rel="icon" href="https://yorbrowser.com/favicon.svg">
+<style>
+:root{--ink:#15162c;--dim:#4d5080;--line:#e2e4ef;--bar:#a9bfff;--card:#fff;--code:#f1f2f8;--blue:#103ddf}
+@media(prefers-color-scheme:dark){:root{--ink:#eef0ff;--dim:#b3b8dc;--line:#333660;--bar:#23275a;--card:#15162c;--code:#22254a;--blue:#9db3ff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bar);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif}
+main{margin:10px;background:var(--card);border-radius:16px;padding:clamp(28px,6vw,72px) clamp(18px,6vw,72px)}main>*{max-width:820px}
+h1{font-size:clamp(34px,6vw,54px);line-height:1.05;letter-spacing:-.03em;margin:0 0 16px}h2{font-size:22px;margin:40px 0 8px}p{color:var(--dim);margin:0 0 12px}
+pre{background:var(--code);border-radius:12px;padding:16px 18px;overflow:auto;font-size:14px;line-height:1.6}code{font-family:ui-monospace,monospace}a{color:var(--blue)}
+</style>
+<main>
+<h1>Yor on Linux, with your package manager</h1>
+<p>Version @VERSION@, for 64-bit Intel and AMD. Add the repository once, and Yor is updated with the rest of your system.</p>
+<h2>Debian, Ubuntu, Mint</h2>
+<pre><code>sudo curl -fsSo /etc/apt/sources.list.d/yor.sources @SITE@/apt/yor.sources
+sudo apt update && sudo apt install yor-browser</code></pre>
+<h2>Fedora</h2>
+<pre><code>sudo curl -fsSo /etc/yum.repos.d/yor.repo @SITE@/rpm/yor.repo
+sudo dnf install yor-browser</code></pre>
+<h2>openSUSE</h2>
+<pre><code>sudo curl -fsSo /etc/zypp/repos.d/yor.repo @SITE@/rpm/yor.repo
+sudo zypper install yor-browser</code></pre>
+<h2>Arch, Manjaro</h2>
+<pre><code>curl -fsS @SITE@/yor.asc | sudo pacman-key --add -
+sudo pacman-key --lsign-key @KEY@
+curl -fsS @SITE@/arch/yor.conf | sudo tee -a /etc/pacman.conf
+sudo pacman -Syu yor-browser</code></pre>
+<h2>What is here</h2>
+<p>Only the lists, signed with the <a href="/yor.asc">key</a> <code>@KEY@</code>. The packages come from <a href="https://github.com/yorbrowser/yor/releases">Yor's releases on GitHub</a>, and your package manager checks each one against the signed list. <a href="https://yorbrowser.com/download">All the downloads</a>.</p>
+</main></html>
