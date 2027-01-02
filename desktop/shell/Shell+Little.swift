@@ -475,7 +475,10 @@ extension Shared {
 
     /// AppDelegate.openExternalURL: a link another program opened with Cra.
     func openOutside(_ url: String, from source: Shell) {
-        switch store.settings.destination(forExternalURL: url) {
+        // A locked space would hide the page: a Little Window shows it (#2850).
+        let destination = store.settings.destination(forExternalURL: url)
+            .outsideLock(inUse: store.focusedSpaceID(window: store.lastNormalWindowID), exists: { store.space($0) != nil }, isLocked: { store.isLocked(space: $0) })
+        switch destination {
         case .littleWindow(let space): return openLittle(url, space: space, from: source, outside: true)
         case .space(let id) where store.space(id) != nil:
             let window = browserWindow(for: id)

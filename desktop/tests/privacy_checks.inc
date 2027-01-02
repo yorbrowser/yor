@@ -230,6 +230,12 @@ void BehindTheLock() {
   Expect(Do("notifyMe", watch, Quoted("title", "checkNow")), "looked at again");
   Settle();
   Expect(reads("$279.99"), "with news");
+  // Another application's link for the space in use, or routed to it, would be hidden: a Little Window shows it (#2850).
+  Expect(Send(R"({"do":"routes","title":"opens","url":"recent"})") && Send(R"({"do":"outsideLink","url":"https://small.test/meanwhile"})") && NewWindow(false) == 1 && Has("small.test/meanwhile"), "another application's link is shown outside the lock");
+  cra_shell_window_closed(window.c_str());
+  Turn(main);
+  Expect(Send(R"({"do":"routes","title":"opens","url":"little"})") && Send(R"({"do":"activateWindow"})") && !Has("small.test/meanwhile"), "not in it");
+
   Settle();
   Expect(!Ordered("\"do\":\"notify\"") && !Has("Secret"), "which the computer doesn't tell");
 
@@ -259,8 +265,8 @@ void BehindTheLock() {
     // The order of every page the engine holds, told to it alone (#2862): it loads and shows none.
     for (size_t at; (at = orders.find("{\"run\":{\"do\":\"orderPages\"")) != std::string::npos;) orders.erase(at, orders.find("}}", at) + 2 - at);
     const bool acts = orders.find(pinned) != std::string::npos || orders.find(list) != std::string::npos || orders.find(its) != std::string::npos;
-    // Pause All Media pauses it with the rest, which is what it is for.
-    if ((acts && id != "pauseAllMedia") || !hidden() || Has("\"profileDialog\":{\"change\":true") || Has("\"renaming\":\"")) touched += " " + id;
+    // Pause All Media pauses it with the rest, and Unload Other Tabs asks it with the rest, which is what they are for.
+    if ((acts && id != "pauseAllMedia" && id != "unloadOtherTabs") || !hidden() || Has("\"profileDialog\":{\"change\":true") || Has("\"renaming\":\"")) touched += " " + id;
     tidy();
     unlock();
     if (const std::string now = things(); now != before) {
