@@ -2786,6 +2786,7 @@ int main(int argc, char** argv) {
       TidiesByItself();
       TabOnlyDownloads();
       CopiesLink();
+      HeldOverList();
       SwitcherCloses();
       PeekPlays();
       PinnedInToday();

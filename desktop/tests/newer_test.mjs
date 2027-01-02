@@ -1,6 +1,6 @@
 // What came with Cra 1.0.9, in the real browser: a tab opened only for a download goes, Alt on a tab puts it beside the page, a
 // page's own history lights Back, Copy Link says so once, and the new setting is there.
-import { go, page, pages, picture, quit, sleep, start, test, until } from "./browser.mjs";
+import { go, page, pages, picture, quit, real, sleep, start, test, until } from "./browser.mjs";
 
 pages["/file"] = { type: "application/octet-stream", body: "x" };
 pages["/shop"] = `<title>Shop</title><body style="margin:0"><a id=file target=_blank href="/file" style="display:block;height:60px">Invoice</a><a id=link href="/other" style="display:block;height:60px">Other</a>`;
@@ -44,13 +44,16 @@ test("newer_test", async () => {
 
   // #3255
   await until("Settings is shut", () => ui.eval(`!document.querySelector("[data-row=autoTidyTabs]")`));
-  const spot = await ui.eval(`(() => { const r = [...document.querySelectorAll("nav .row")].find((e) => e.querySelector(".title")?.textContent === "Other" && !e.querySelector("[aria-current]")).getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()`);
-  const over = { x: spot[0] + spot[2] - 16, y: spot[1] + spot[3] / 2 };
-  await ui.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...over, modifiers: 1 });
+  const spot = await ui.eval(`(() => { const r = [...document.querySelectorAll("nav .row")].find((e) => e.querySelector(".title")?.textContent === "Other" && !e.querySelector("[aria-current]")).getBoundingClientRect(); return [screenX + r.x, screenY + r.y, r.width, r.height]; })()`);
+  const over = [spot[0] + spot[2] - 16, spot[1] + spot[3] / 2].map(Math.round).join(" ");
+  await real(`move ${over}`);
+  await sleep(300);
+  await real("down Alt_L");
   await until("with Alt its ✕ is the join button", () => ui.eval(`!!document.querySelector("nav [data-mark=join]")`));
   await sleep(300);
   picture("alt");
-  for (const type of ["mousePressed", "mouseReleased"]) await ui.send("Input.dispatchMouseEvent", { type, ...over, button: "left", clickCount: 1, modifiers: 1 });
+  await real(`click ${over}`);
+  await real("up Alt_L");
   await until("and puts it beside the page", () => ui.eval(`document.querySelectorAll("nav .row [data-mark=separate], nav .split, nav .pane").length > 0`));
   await sleep(500);
   picture("split");

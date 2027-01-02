@@ -51,17 +51,23 @@ export function clickFavorite(e: MouseEvent, row: Row, send: Send, lent = false,
   send({ do: "selectTab", id: pane || row.id });
 }
 
-let rests: ReturnType<typeof setTimeout> | undefined;
+let rests: ReturnType<typeof setTimeout> | undefined, over = false;
 /** The pointer goes over the tab list, or drags over it: nothing moves under it by itself until it has rested there [TidyTabs.Automatic.pointerRest]. */
 export function usesList(send: Send): void {
   if (rests === undefined) send({ do: "listInUse", on: true });
+  over = true;
   clearTimeout(rests);
-  rests = setTimeout(() => leavesList(send), 5000);
+  rests = setTimeout(() => {
+    rests = undefined;
+    // `n`: it is still there, and the keys held count.
+    send({ do: "listInUse", on: false, n: 1 });
+  }, 5000);
 }
 export function leavesList(send: Send): void {
-  if (rests === undefined) return;
+  if (!over) return;
   clearTimeout(rests);
   rests = undefined;
+  over = false;
   send({ do: "listInUse", on: false });
 }
 

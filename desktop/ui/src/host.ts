@@ -382,6 +382,8 @@ export interface ShellState {
   /** The tooltip with keys that shows (CraCore's DesktopTip): the modifiers held, its shortcut typed, another key pressed. */
   tip?: { keys: string; held: number; fired?: boolean; gone?: boolean };
   picks?: PicksState;
+  /** 1 Ctrl, 2 Alt, held alone over the tab list while a page has the keys. */
+  held?: number;
   /** The colours a group can take, or a tab too with `tabs`. */
   groups?: { swatches: Swatch[]; recents: Swatch[]; tabs?: boolean };
   /** The window's buttons are Windows' own, at its top right, not the Mac's circles (CraCore's DesktopWindowButtons). */
@@ -729,7 +731,7 @@ export type Command =
   | { do: "activateWindow" }
   /** A menu hangs from the sidebar. */
   | { do: "sidebarHold"; on: boolean }
-  | { do: "listInUse"; on: boolean }
+  | { do: "listInUse"; on: boolean; n?: number }
   /** [SidebarSpring] A drag rested on the row `id`: `title` "open"; and its "end", let go in `id` or in none. */
   | { do: "spring"; title: "open" | "end"; id?: string }
   /** Its edge: "begin", "drag" `x` from there at `y` px/s, "end", or "reset" to its default. */

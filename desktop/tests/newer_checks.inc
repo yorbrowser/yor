@@ -81,6 +81,21 @@ void TabOnlyDownloads() {
   Expect(Send("{\"do\":\"closeTab\",\"id\":\"" + from + "\"}"), "closed");
 }
 
+// Alt and Ctrl over the tab list, whoever has the keys.
+void HeldOverList() {
+  Key(0x12, 2, 0);
+  Expect(!Has("\"held\":2"), "elsewhere a key held says nothing");
+  Key(0x12, 0, 3);
+  Expect(Send("{\"do\":\"listInUse\",\"on\":true}") && Send("{\"do\":\"listInUse\",\"on\":false,\"n\":1}"), "the pointer rests on the list");
+  Key(0x12, 2, 0);
+  Expect(Has("\"held\":2"), "Alt is told, from a page too");
+  Key(0x12, 0, 3);
+  Expect(!Has("\"held\":2"), "until it is let go");
+  Key(0x11, 0, 0);
+  Expect(Has("\"held\":1") && Send("{\"do\":\"listInUse\",\"on\":false}") && !Has("\"held\":1"), "Ctrl too, until the pointer leaves");
+  Key(0x11, 0, 3);
+}
+
 // Copy Link in a page's menu says so (#3156).
 void CopiesLink() {
   const std::string tab = Tab("Linked");

@@ -329,6 +329,14 @@ describe("keys held over a row", () => {
     w.fire([...document.querySelectorAll<HTMLElement>("nav .open")].find((e) => e.textContent!.includes("P"))!, "click", { altKey: true });
     expect(w.last("act")).toEqual({ do: "act", id: "p", title: "joinSplit" });
   });
+  it("a key held while a page has the keys comes from the shell", () => {
+    open();
+    const tell = w.retell((s) => s);
+    tell({ ...w.now, held: 2 } as ShellState);
+    expect(close("B").querySelector("[data-mark=join]")).not.toBeNull();
+    tell({ ...w.now, held: undefined } as ShellState);
+    expect(close("B").querySelector("[data-mark=join]")).toBeNull();
+  });
   it("says when the list is in use, and 5 s after it rests", () => {
     vi.useFakeTimers();
     open();
@@ -337,6 +345,8 @@ describe("keys held over a row", () => {
     w.fire(list, "pointermove");
     expect(told()).toEqual([{ do: "listInUse", on: true }]);
     vi.advanceTimersByTime(5001);
+    expect(told().at(-1)).toEqual({ do: "listInUse", on: false, n: 1 });
+    w.fire(list, "pointerleave");
     expect(told().at(-1)).toEqual({ do: "listInUse", on: false });
     expect(core("TidyTabs+Automatic")).toMatch(/pointerRest[^\n]*5/);
   });
