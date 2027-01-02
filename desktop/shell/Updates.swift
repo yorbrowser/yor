@@ -262,7 +262,7 @@ final class Updates {
         let answer = try? await fetch(URL(string: source.list), limit: 8 << 20, kind: "application/vnd.github+json", timeout: StagedUpdateRefresh.answerTimeout)
         (reading, readAt) = (false, Date())
         guard mine == turn, case .ready(let still) = phase, still.version == waiting.version, let answer, answer.status == 200 else { return false }
-        guard let newest = try? DesktopUpdate.newest(in: answer.data, above: waiting.version) else {
+        guard let newest = try? DesktopUpdate.newest(in: answer.data, above: waiting.version, betas: record.takesBetas(running: version)) else {
             keep { $0.checked = Date() }
             return false
         }
