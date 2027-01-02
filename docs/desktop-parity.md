@@ -60,22 +60,22 @@ Sans objet ici : le menu du Dock, la Magic Mouse, macOS 27, le trousseau d'Apple
 
 ### Les changements de Cra repris pour la 1.1.0
 
-Cra jusqu'à `f98fdd419` (2 janvier 2027), et ce que la 1.0.4 avait laissé. Ce qui est marqué « moteur » attend un moteur neuf, sous Linux et sous Windows.
+Cra jusqu'à `f98fdd419` (2 janvier 2027), et ce que la 1.0.4 avait laissé. Ce qui est marqué « moteur » change le moteur, sous Linux et sous Windows. Les `*_test` en `.mjs` sont dans le vrai navigateur, sous Linux.
 
 | Sujet | Où | Essais |
 |---|---|---|
-| Unload Other Tabs (moteur) | `tab_sleep.cc`, `Shell+Perform.swift` | `DesktopTabSleepTests`, `bridge_test` |
-| Image dans l'image coupée pour un site depuis le « ⋯ » du lecteur (#3043) (moteur) | `picture_controls.cc`, `picture_layout.h`, `Shell+PictureInPicture.swift` | `DesktopPictureInPictureTests`, `bridge_test`, `shell_test` |
+| Unload Other Tabs (moteur) | `tab_sleep.cc`, `Shell+Perform.swift` | `DesktopTabSleepTests`, `bridge_test`, `unload_others_test` |
+| Image dans l'image coupée pour un site depuis le « ⋯ » du lecteur (#3043) (moteur) | `picture_controls.cc`, `picture_layout.h`, `Shell+PictureInPicture.swift` | `DesktopPictureInPictureTests`, `bridge_test`, `shell_test`, `picture_off_test` |
 | Little Window à la couleur de l'espace | `DesktopLittle.swift`, `Little.svelte`, `CommandBar.svelte` | `DesktopLittleTests`, `look.test.ts` |
 | Cards in Today only (#2536) | `Shell+Rows.swift`, `Sidebar.svelte`, `drag.svelte.ts` | `DesktopSettingsTests`, `sidebar.test.ts`, `shell_test` |
 | Nouveau choix d'icône, et une seule taille pour les icônes des espaces | `IconPicker.svelte`, `SpaceIcon.svelte`, `picture.ts` | `space-pictures.test.ts` |
-| Join de l'agenda en rangée sous les favoris (#3093) | `MeetingRow.svelte`, `DesktopSitePreview.swift` | `DesktopSitePreviewTests`, `hangs.test.ts` |
+| Join de l'agenda en rangée sous les favoris (#3093) | `MeetingRow.svelte`, `DesktopSitePreview.swift` | `DesktopSitePreviewTests`, `hangs.test.ts`, `meeting_test` |
 | Le lien d'un autre programme vers un espace verrouillé s'ouvre dans une Little Window, comme dans Cra (#2850) | `Shell+Little.swift` | `privacy_checks.inc` |
-| New Tab cliqué une seconde fois ferme la barre (#3240) | `CommandBar.svelte` | `ui.test.ts` |
-| Save… d'une capture part du dernier dossier (#3259) (moteur) | `save_start.h`, `save_file.cc` | `bridge_test` |
+| New Tab cliqué une seconde fois ferme la barre, et sur celle de Ctrl+L ouvre la sienne (#3240) | `CommandBar.svelte` | `ui.test.ts`, `new_tab_again_test` |
+| Save… d'une capture part du dernier dossier (#3259) (moteur) | `save_start.h`, `save_file.cc` | `bridge_test`, `capture_folder_test` |
 | Une mise à jour prête laisse la place à une plus récente | `Updates.swift` | `shell_test` (`updates newer`) |
-| Delete Browsing Data vide les listes Précédent et Suivant des onglets déchargés | `PageHistory.swift`, `PageHistories.swift` | `PageHistoryTests`, `privacy_checks.inc` |
-| Extensions importées d'un navigateur Chromium avec leurs réglages et leurs connexions, si on le demande | `DesktopExtensionData.swift`, `ImportedExtensionData.swift`, `Import.svelte` | `DesktopExtensionDataTests`, `shell_test`, `ui.test.ts` |
+| Delete Browsing Data vide les listes Précédent et Suivant des onglets déchargés | `PageHistory.swift`, `PageHistories.swift` | `PageHistoryTests`, `privacy_checks.inc`, `clear_unloaded_test` |
+| Extensions importées d'un navigateur Chromium avec leurs réglages et leurs connexions, si on le demande | `DesktopExtensionData.swift`, `ImportedExtensionData.swift`, `Import.svelte` | `DesktopExtensionDataTests`, `shell_test`, `ui.test.ts`, `extension_data_test` |
 | Le rangement des clés : Windows, Secret Service, sinon jusqu'à la fermeture de Yor | `DesktopSecrets.swift`, `Secrets.swift` | `DesktopSecretsTests`, `test-desktop-secrets.sh` |
 
 Une différence avec Cra : avec Cards in Today only, un glisser montre le trait dans Today aussi, pas l'écart.
