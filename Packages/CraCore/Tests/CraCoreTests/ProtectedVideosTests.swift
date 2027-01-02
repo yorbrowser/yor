@@ -538,6 +538,40 @@ struct ProtectedVideosTests {
         #expect(text("seen.join()") == "hello")
     }
 
+    /// #3320: a page can see that requestMediaKeySystemAccess was replaced, and Apple's store refused its guest checkout
+    /// for it. Only the sites whose requests Cra acts on get the wrapper; the watch on Widevine that fails goes everywhere.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3320")) func onlyASiteThatIsAskedAboutGetsTheRequestWrapper() throws {
+        func replaced(_ href: String, in frames: [String] = [], askedOn: [String]?) throws -> (request: Bool, keys: Bool) {
+            let context = try #require(JSContext())
+            context.exceptionHandler = { _, error in Issue.record("script threw: \(error?.toString() ?? "?")") }
+            let host = try #require(URL(string: href)?.host() ?? "")
+            context.evaluateScript("""
+            var window = this, location = { hostname: '\(host)', ancestorOrigins: [\(frames.map { "'\($0)'" }.joined(separator: ","))] };
+            function Navigator() {} function MediaKeys() {}
+            const own = Navigator.prototype.requestMediaKeySystemAccess = function () {};
+            const ownKeys = MediaKeys.prototype.createSession = function () {};
+            window.Navigator = Navigator; window.MediaKeys = MediaKeys;
+            """)
+            context.evaluateScript(WidevineSignal.pageWorld(channel: "chan", askedOn: askedOn))
+            return (context.evaluateScript("Navigator.prototype.requestMediaKeySystemAccess !== own").toBool(),
+                    context.evaluateScript("MediaKeys.prototype.createSession !== ownKeys").toBool())
+        }
+        let sites = ProtectedMediaSites().mixedSites.map(\.host)
+        for page in ["https://secure7.store.apple.com/shop/signIn", "https://notyoutube.com/", "https://youtube.com.example/"] {
+            let it = try replaced(page, askedOn: sites)
+            #expect(!it.request && it.keys, "\(page)")
+        }
+        for page in ["https://www.youtube.com/watch?v=1", "https://youtube.com/", "https://athome.fandango.com/content/browse/play/1"] {
+            #expect(try replaced(page, askedOn: sites).request, "\(page)")
+        }
+        // A player frame inside such a site, from another host or with none of its own (srcdoc), asks for its page.
+        #expect(try replaced("https://player.example/", in: ["https://www.youtube.com"], askedOn: sites).request)
+        #expect(try replaced("about:blank", in: ["http://player.example:8080", "https://athome.fandango.com"], askedOn: sites).request)
+        #expect(try !replaced("https://player.example/", in: ["https://shop.example:8443"], askedOn: sites).request)
+        #expect(try replaced("http://127.0.0.1:80/", in: [], askedOn: ["127.0.0.1"]).request)
+        #expect(try replaced("https://any.example/", askedOn: nil).request)
+    }
+
     @Test func thePageTellsWhenItAsksAgain() throws {
         let page = try framedPage()
         func text(_ js: String) -> String { page.evaluateScript(js).toString() }

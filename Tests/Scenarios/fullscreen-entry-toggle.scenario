@@ -1,0 +1,24 @@
+# promise: #3111
+# Going full screen, the sidebar's toggle waits beside the traffic lights (77 pt in) while macOS shows its pictures of the
+# window, then slides into their place (13 pt in). It jumped there in one frame (killswitch09, macOS 27.3). With Reduce
+# Motion it goes there without the slide.
+requires screen
+budget rss=600 stalls50=20
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
+cra://open?url=${PAGE}?n=main
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+cra://debug?reduceMotion=off
+cra://debug?fullscreen=1
+expect-log full screen: in, window
+expect-log full screen: sidebar toggle slides 77 to 13$
+until-log cra://debug?windowState=full window.state.full:.main0.fullscreen=1.*layout=1.sidebarUI=1
+cra://debug?fullscreen=0
+expect-log full screen: leaving, sidebar toggle at 77$
+expect-log full screen: left
+cra://debug?reduceMotion=on
+wait 1
+cra://debug?fullscreen=1
+expect-log full screen: sidebar toggle moves 77 to 13$
+cra://debug?fullscreen=0
+until-log cra://debug?windowState=back window.state.back:.main0.fullscreen=0.*layout=0.sidebarUI=0
+reject-log fault:

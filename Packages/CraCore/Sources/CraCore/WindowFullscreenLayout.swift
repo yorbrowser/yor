@@ -10,6 +10,12 @@ public struct WindowFullscreenLayout: Equatable, Sendable {
     }
 
     public private(set) var fullscreen = false
+    /// Between windowWillEnterFullScreen and AppKit's word on how the entry went.
+    private var entering = false
+
+    /// The sidebar header's toggle stands in the traffic lights' place. On the way in it stays beside them until the window is
+    /// in: macOS shows pictures of the window until then, and a toggle that moved behind them was seen to jump (#3111).
+    public var toggleInLightsPlace: Bool { fullscreen && !entering }
 
     /// Whether the sidebar's header lays out before AppKit's call returns. macOS animates a window out of full screen from a
     /// picture it takes right after windowWillExitFullScreen, so a toggle that moved a turn of the run loop later stood under
@@ -23,6 +29,8 @@ public struct WindowFullscreenLayout: Equatable, Sendable {
     /// way the window is going; the rest give where it is. A failed exit can still leave it windowed: macOS 26.5
     /// sends windowDidFailToExitFullScreen and then windowDidExitFullScreen for a window that left.
     public mutating func window(_ event: Event, styleMaskFullscreen: Bool) {
+        // The window is key on its new Space before it is in, its mask already set.
+        entering = event == .willEnter || (event == .becameKey && entering && styleMaskFullscreen)
         switch event {
         case .willEnter: fullscreen = true
         case .willExit: fullscreen = false

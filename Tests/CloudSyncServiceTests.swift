@@ -19,6 +19,7 @@ enum CloudSyncServiceTests {
         await anOlderCraOnTheDocumentsContainerKeepsSyncing(data)
         await theIPhonesPinsReachAMacOnCloudKit(data)
         await theIPhoneAndAMacWithICloudDriveOffMeetInTheZone(data)
+        await aSharedLinkWaitsForTheMacToUnlockTheSpace(data)
         await aRateLimitHoldsEveryRoundUntilCloudKitsWaitIsOver(data)
         await whySyncStoppedIsSaidUnderTheSwitch(data)
         await anAccountCheckThatNeverAnswersGivesUpAndAsksAgain(data)
@@ -111,6 +112,33 @@ enum CloudSyncServiceTests {
                 n += 1
             }
         }
+    }
+
+    // promise: #829
+    private static func aSharedLinkWaitsForTheMacToUnlockTheSpace(_ data: URL) async {
+        let server = InMemoryCloudSyncTransport.Server()
+        let folder = data.appendingPathComponent("share/Cra", isDirectory: true)
+        let phone = SidebarBundle(folder: folder, zone: PhoneZone(transport: InMemoryCloudSyncTransport(server: server)))
+        let mac = Mac("Share", server: server, data: data, drive: false, push: false, clock: ManualScheduler(now: Date()))
+        let space = mac.store.createSpace(title: "Reading", emoji: "📚")
+        await mac.sync.refreshCloudAccount()
+        _ = mac.sync.enableICloud()
+        await mac.settle()
+        _ = await phone.refresh()
+        let pin = PhonePins.Request.pin(url: "https://example.org/page", title: "Page", spaceID: space.id, at: mac.clock.now)
+        let name = PhonePins.fileName(device: "share-" + UUID().uuidString)
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try? encoder.encode(PhonePins(version: PhonePins.shareVersion, requests: [pin])).write(to: folder.appendingPathComponent(name))
+        mac.store.setLocked(true, forSpace: space.id)
+        await phone.sendPins(name)
+        mac.clock.advance(by: SettingsSyncService.pollInterval)
+        await mac.settle()
+        expect(server.paths.values.contains(name) && mac.store.items[pin.id] == nil, "the share waits while the Space is locked")
+        mac.store.unlock(space: space.id)
+        mac.clock.advance(by: SettingsSyncService.pollInterval)
+        await mac.settle()
+        expect(mac.store.items[pin.id]?.parentID == space.pinnedContainerID, "unlocking the Space lets the Mac take the share")
     }
 
     // promise: #1670

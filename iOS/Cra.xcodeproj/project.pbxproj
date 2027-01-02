@@ -23,6 +23,10 @@
 		C0A0000000000000000000C5 /* MobileWidgetLook.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A0000000000000000000C4 /* MobileWidgetLook.swift */; };
 		C0A0000000000000000000A1 /* CraWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C0A0000000000000000000A0 /* CraWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		C0A0000000000000000000C0 /* CraCore in Frameworks */ = {isa = PBXBuildFile; productRef = C0A0000000000000000000C1 /* CraCore */; };
+		C0A0000000000000000000E1 /* CloudSidebarZone.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A0000000000000000000E2 /* CloudSidebarZone.swift */; };
+		C0A0000000000000000000E3 /* SidebarBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A0000000000000000000E4 /* SidebarBundle.swift */; };
+		C0A0000000000000000000E7 /* SharePinZone.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A0000000000000000000E8 /* SharePinZone.swift */; };
+		C0A0000000000000000000E9 /* SharePinSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A0000000000000000000EA /* SharePinSession.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -80,6 +84,10 @@
 		C0A0000000000000000000A0 /* CraWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CraWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		C0A0000000000000000000C4 /* MobileWidgetLook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MobileWidgetLook.swift; path = ../Packages/CraCore/Sources/CraCore/Mobile/MobileWidgetLook.swift; sourceTree = "<group>"; };
 		C0A0000000000000000000B0 /* CraShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CraShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		C0A0000000000000000000E2 /* CloudSidebarZone.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CloudSidebarZone.swift; path = Cra/Spaces/CloudSidebarZone.swift; sourceTree = SOURCE_ROOT; };
+		C0A0000000000000000000E4 /* SidebarBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SidebarBundle.swift; path = Cra/Spaces/SidebarBundle.swift; sourceTree = SOURCE_ROOT; };
+		C0A0000000000000000000E8 /* SharePinZone.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SharePinZone.swift; path = Cra/Spaces/SharePinZone.swift; sourceTree = SOURCE_ROOT; };
+		C0A0000000000000000000EA /* SharePinSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SharePinSession.swift; path = Cra/Spaces/SharePinSession.swift; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -165,6 +173,10 @@
 				C0A000000000000000000055 /* filters.txt */,
 				C0A0000000000000000001F0 /* Ionicons.ttf */,
 				C0A0000000000000000001F1 /* Ionicons.txt */,
+				C0A0000000000000000000E2 /* CloudSidebarZone.swift */,
+				C0A0000000000000000000E4 /* SidebarBundle.swift */,
+				C0A0000000000000000000E8 /* SharePinZone.swift */,
+				C0A0000000000000000000EA /* SharePinSession.swift */,
 				C0A0000000000000000000C4 /* MobileWidgetLook.swift */,
 			);
 			name = Blocklist;
@@ -414,6 +426,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C0A0000000000000000000E1 /* CloudSidebarZone.swift in Sources */,
+				C0A0000000000000000000E3 /* SidebarBundle.swift in Sources */,
+				C0A0000000000000000000E7 /* SharePinZone.swift in Sources */,
+				C0A0000000000000000000E9 /* SharePinSession.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -459,7 +475,9 @@
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				CRA_SHARE_CLOUDKIT = NO;
+				CRA_SHARE_FLAG_YES = CRA_SHARE_CLOUDKIT;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited) $(CRA_SHARE_FLAG_$(CRA_SHARE_CLOUDKIT))";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
 			};
@@ -622,7 +640,9 @@
 		C0A0000000000000000000BC /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = Support/Share.entitlements;
+				CODE_SIGN_ENTITLEMENTS = "Support/$(CRA_SHARE_FILE_$(CRA_SHARE_CLOUDKIT)).entitlements";
+				CRA_SHARE_FILE_NO = Share;
+				CRA_SHARE_FILE_YES = ShareCloudKit;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 673A7J2J54;
 				CURRENT_PROJECT_VERSION = 1;

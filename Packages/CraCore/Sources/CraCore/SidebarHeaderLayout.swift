@@ -48,6 +48,11 @@ public enum SidebarHeaderLayout {
         public static let toggleX = SidebarHeaderLayout.toggleAfterLights + 4
         /// Full screen hides the traffic lights, and the toggle takes their place (#3056).
         public static func toggleX(fullscreen: Bool) -> Double { fullscreen ? SidebarHeaderLayout.toggleInFullscreen : toggleX }
+        /// The same on the way into full screen: the toggle waits beside the lights' place (WindowFullscreenLayout.toggleInLightsPlace,
+        /// #3111) unless the row is too narrow to have it there.
+        public static func toggleX(fullscreen: Bool, inLightsPlace: Bool, width: Double, developer: Bool = false) -> Double {
+            toggleX(fullscreen: inLightsPlace || (fullscreen && isNarrow(width: width, fullscreen: false, developer: developer)))
+        }
         public static let centre = inset + size / 2
         public static let height = 2 * centre
 
@@ -132,6 +137,9 @@ public enum SidebarHeaderLayout {
     public static let toggleAfterLights: Double = 77
     /// The toggle's box in full screen, where the lights are gone (#315).
     public static let toggleInFullscreen: Double = 13
+
+    /// How long the toggle takes into the lights' place once a window is in full screen (#3111).
+    public static let toggleSlide: TimeInterval = 0.25
 
     /// How far the toggle's glyph drops in its raised box (`titleRowBox`): half a point, so its ink centres on the
     /// lights as Arc's does (Arc's glyph ink y 16.5–30.5 at 2x beside lights centred at 23.75; with the full 1 pt drop

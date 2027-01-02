@@ -83,6 +83,9 @@ final class SidebarUIState {
     /// The window is in macOS fullscreen (no traffic lights), not a page's element fullscreen.
     var windowFullscreen = false
 
+    /// The header's toggle stands in the traffic lights' place (WindowFullscreenLayout.toggleInLightsPlace).
+    var toggleInLightsPlace = false
+
     /// Cra is the frontmost app (Arc darkens the sidebar header's glyphs then).
     var appActive = true
 

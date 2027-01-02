@@ -1944,9 +1944,16 @@ extension SettingsSyncService {
                 try? FileManager.default.startDownloadingUbiquitousItem(at: url)
                 continue
             }
-            guard let data = Self.coordinatedRead(name, in: folder), let file = try? Self.decoder.decode(PhonePins.self, from: data),
-                  file.version <= PhonePins.currentVersion else { continue }
-            requests += file.requests
+            guard let data = Self.coordinatedRead(name, in: folder), let file = try? Self.decoder.decode(PhonePins.self, from: data) else { continue }
+            if name.hasPrefix(PhonePins.filePrefix + "share-") {
+                guard file.version == PhonePins.shareVersion else { continue }
+                for pin in file.requests where pin.action == .pin {
+                    guard let id = pin.spaceID, store.space(id) != nil, !store.isLocked(space: id) else { continue }
+                    requests.append(pin)
+                }
+            } else if file.version <= PhonePins.currentVersion {
+                requests += file.requests
+            }
         }
         return requests
     }

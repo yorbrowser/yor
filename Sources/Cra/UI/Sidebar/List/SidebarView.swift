@@ -979,6 +979,9 @@ final class SidebarTopBarView: NSView {
     private var morePanel: SidebarMorePanel?
     private var devNav = false
     private var fullscreen = false
+    /// The toggle stands in the lights' place, and has just been sent there: the next layout slides it.
+    private var toggleInLightsPlace = false
+    private var slidesToggle = false
     private var buttons: [String: SidebarGlyphButton] = [:]
     private var rowButtons: [SidebarGlyphButton] = []
     private var chevron: DevMenuChevron?
@@ -1240,6 +1243,11 @@ final class SidebarTopBarView: NSView {
         lastReloadSymbol = reloadSymbol
         recheckReload(after: refresh.recheck)
         fullscreen = ui.windowFullscreen
+        if toggleInLightsPlace != ui.toggleInLightsPlace {
+            toggleInLightsPlace = ui.toggleInLightsPlace
+            slidesToggle = toggleInLightsPlace
+            needsLayout = true
+        }
         // Arc 1.171: the header always carries the sidebar toggle; the toolbar has one only while the
         // sidebar is hidden (PaneToolbarView), so a floating sidebar shows both.
         let help = store.window(ui.windowID).sidebarVisible ? L10n.tr("Hide Sidebar (⌘S)") : L10n.tr("Show Sidebar (⌘S)")
@@ -1392,11 +1400,12 @@ final class SidebarTopBarView: NSView {
 
     func sidebarToggleFrame(_ toggle: SidebarGlyphButton) -> NSRect {
         // With the traffic lights hidden in fullscreen, the toggle takes their place.
-        let afterLights: CGFloat = CGFloat(fullscreen ? SidebarHeaderLayout.toggleInFullscreen : SidebarHeaderLayout.toggleAfterLights)
+        let afterLights: CGFloat = CGFloat(toggleInLightsPlace ? SidebarHeaderLayout.toggleInFullscreen : SidebarHeaderLayout.toggleAfterLights)
         let size = glassNavigation ? CGFloat(SidebarHeaderLayout.Glass.size) : toggle.size.width
         if glassNavigation {
             toggle.glyphDrop = 0
-            let x = CGFloat(SidebarHeaderLayout.Glass.toggleX(fullscreen: fullscreen))
+            let x = CGFloat(SidebarHeaderLayout.Glass.toggleX(fullscreen: fullscreen, inLightsPlace: toggleInLightsPlace,
+                                                              width: Double(bounds.width), developer: devNav))
             return NSRect(x: x, y: rowCenter - size / 2, width: size, height: size)
         }
         // Leave 2 pt before the navigation buttons when they are also in the header.
@@ -1421,6 +1430,7 @@ final class SidebarTopBarView: NSView {
         // It moves left to stay 2 pt clear of ← when the sidebar is just wide enough for both.
         // Every glyph in the row is centred on the lights, as in Arc (#876: Cra drew them 1 pt higher).
         let nav = toggleShown ? Array(rowButtons.dropFirst()) : rowButtons
+        let toggleWasAt = sidebarToggleX
         if let t = sidebarToggleButton, t.superview === self { t.frame = sidebarToggleFrame(t) }
         let hasHistory = nav.count == 3
         let paired = hasHistory && !nav[1].isHidden
@@ -1471,7 +1481,28 @@ final class SidebarTopBarView: NSView {
                                     width: SidebarHeaderLayout.Glass.menuWidth, height: reload.frame.height)
         }
         layoutGlass(toggleGlass, behind: sidebarToggleButton)
+        if slidesToggle {
+            slidesToggle = false
+            if let from = toggleWasAt { slideToggle(from: from) }
+        }
         layoutGlass(reloadGlass, behind: nav.last, pairedWith: chevron)
+    }
+
+    /// The window is in full screen: the toggle, with its glass, slides from beside the lights into their place (#3111).
+    private func slideToggle(from: CGFloat) {
+        guard let toggle = sidebarToggleButton, let to = sidebarToggleX, from != to else { return }
+        let slides = window != nil && !ReduceMotion.isOn
+        CraLog.note("full screen: sidebar toggle \(slides ? "slides" : "moves") \(Int(from)) to \(Int(to))")
+        guard slides else { return }
+        for view in [toggle, toggleGlass.background, toggleGlass.fill].compactMap({ $0 }) {
+            let slide = CABasicAnimation(keyPath: "position.x")
+            slide.isAdditive = true
+            slide.fromValue = from - to
+            slide.toValue = 0
+            slide.duration = SidebarHeaderLayout.toggleSlide
+            slide.timingFunction = CAMediaTimingFunction(controlPoints: 0.25, 0.7, 0.3, 1)
+            view.layer?.add(slide, forKey: "toggleSlide")
+        }
     }
 
     private func layoutGlass(_ glass: SidebarControlGlass, behind button: SidebarGlyphButton?, pairedWith other: (any SidebarGlassButton)? = nil) {

@@ -184,7 +184,7 @@ A scenario that opens a panel macOS gives the keyboard to, such as a Little Wind
 <why>`: what you type in another app would land in the test copy. It runs with the screen ones, with
 `CRA_SCENARIO_KEYBOARD=1`, in `web-features`, and always on GitHub's Macs, where nobody types.
 Every other copy runs with `scripts/keyboard-stays`: macOS leaves the keyboard with the app in front, and Cra still sees its
-panel as key. A scenario that needs the real keys has to say so, and one that opens a panel can hold the copy to it with
+panel as key. Nor does it come to the front as it starts, which AppKit asks for at every launch. A scenario that needs the real keys has to say so, and one that opens a panel can hold the copy to it with
 `keyboard-stays`. A test program that opens panels starts the same way (`scripts/test-capture-overlay.sh`).
 
 `fullscreen` takes over a Space and runs only with `CRA_SCENARIO_SCREEN=1` (the Nightly does).

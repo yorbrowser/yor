@@ -71,6 +71,11 @@ why=$(unset CRA_SCENARIO_SCREEN CRA_SCENARIO_KEYBOARD GITHUB_ACTIONS; keyboard_r
 # macOS gives the keyboard only to a copy whose scenario says it takes the screen or the keyboard (scripts/keyboard-stays).
 takes_keyboard "$work/keyboard.scenario" && takes_keyboard "$work/screen.scenario" || { echo 'Expected one that takes the keyboard to get it' >&2; exit 1; }
 ! takes_keyboard "$work/vm.scenario" || { echo "a scenario nobody tagged could take the keyboard" >&2; exit 1; }
+# A copy that starts as an ordinary app (CRA_TEST_BACKGROUND=0) comes in front of the one in use, and what it shows of that
+# would be scripts/keyboard-stays' doing with the library loaded.
+for file in "$(dirname "$0")"/../Tests/Scenarios/*.scenario; do
+  ! grep -q '^env CRA_TEST_BACKGROUND=0' "$file" || takes_keyboard "$file" || { echo "$(basename "$file") starts as an ordinary app: it needs \"requires screen\" or \"requires keyboard <why>\"" >&2; exit 1; }
+done
 ! runs_in_lane "$work/keyboard.scenario" || { echo 'Expected one that takes the keyboard to run alone' >&2; exit 1; }
 grep -A3 'web-features.py --scenarios' "$(dirname "$0")/scenario.sh" | grep -q 'export CRA_SCENARIO_KEYBOARD=1' || { echo "a release's web features would skip those that take the keyboard" >&2; exit 1; }
 # "requires layer-backdrop <why>": skipped on the NSVisualEffectView path (CRA_FLAGS=backdrop=material), run on the layer one.

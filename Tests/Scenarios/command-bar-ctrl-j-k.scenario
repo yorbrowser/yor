@@ -2,6 +2,7 @@
 # an offline copy: with "page" typed, ⌃J, ⌃J, ⌃K went to the second row, the third, then the second again; #1102).
 # In the field ⌃K deleted to the end of the line and ⌃J did nothing. commandBarKey posts the key to the app's event queue, the bar's window in front.
 # promise: #1102
+requires keyboard it starts as an ordinary app, in front of the one in use
 env CRA_TEST_BACKGROUND=0
 budget rss=900 stalls50=40
 cra://open?url=${PAGE}?n=alpha

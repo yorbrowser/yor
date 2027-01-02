@@ -10,6 +10,8 @@ import Foundation
 /// `lifetime` old. An older Cra ignores the file and the manifest's key.
 public struct PhonePins: Codable, Equatable {
     public static let currentVersion = 1
+    /// Macs that don't check the Space's lock must skip the share extension's file.
+    public static let shareVersion = 2
     /// How long a request waits for a Mac. Older ones are dropped by the phone and ignored by a Mac.
     public static let lifetime: TimeInterval = 30 * 24 * 3600
     /// How long a Mac remembers a request it handled: longer than `lifetime`, so a request it handled never comes back.

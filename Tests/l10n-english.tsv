@@ -103,6 +103,7 @@ iOS/Cra/Settings/SettingsViews.swift	Cra %@ (%@)	a product name
 iOS/Cra/Settings/SettingsViews.swift	Ionicons	a product name
 iOS/Cra/Settings/SettingsViews.swift	NOTICE	a file's name
 iOS/Cra/Spaces/ShareGuidePictures.swift	Cra	a product name
+iOS/Cra/Spaces/SharePinZone.swift	Production	the CloudKit environment in the account key
 iOS/Cra/Spaces/SharePromptView.swift	 from other	where the English sentence is broken in two lines; a translation isn't split
 iOS/Cra/Spaces/SharePromptView.swift	 links from	where the English sentence is broken in two lines; a translation isn't split
 iOS/Cra/Spaces/SpacesView.swift	%@ inside	only a UI test reads it (a trace or readout behind a -Cra launch option)

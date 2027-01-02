@@ -1,0 +1,18 @@
+# promise: #3320
+# Apple's store answered its guest checkout with a 541 in Cra: the page saw that navigator.requestMediaKeySystemAccess
+# wasn't the browser's own. Cra replaced it in every page, to hear a request for Widevine that only YouTube and Fandango
+# at Home act on. Any other page keeps the browser's own, in Chromium and in Safari's engine (localhost is WebKit's here).
+# The store itself needs the network: docs/protected-media.md has what was measured there.
+env CRA_WIDEVINE_ASK_HOSTS=none.invalid
+budget rss=900 stalls50=40
+pace 0.5
+
+cra://open?url=${PAGE}?n=main
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+cra://debug?cdp=Runtime.evaluate&params={"expression":"['chromium',navigator.requestMediaKeySystemAccess.toString().includes('[native code]')].join(' ')"}
+expect-log Cra cdp Runtime.evaluate .*"value":"chromium true"
+
+cra://open?url=${WEBKIT}?n=safari
+expect-log loaded localhost \(HTTP 200\)
+cra://debug?cdp=Runtime.evaluate&params={"expression":"['webkit',navigator.requestMediaKeySystemAccess.toString().includes('[native code]'),Reflect.has(navigator,'userAgentData')].join(' ')"}
+expect-log Cra cdp Runtime.evaluate .*"value":"webkit true false"

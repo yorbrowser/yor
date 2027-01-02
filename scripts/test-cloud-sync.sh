@@ -17,6 +17,7 @@ xcrun swiftc "${swift_flags[@]}" "${CRACORE[@]}" \
   Sources/Cra/Services/CloudSyncMirror.swift \
   Sources/Cra/Services/CloudKitSyncTransport.swift \
   iOS/Cra/Spaces/CloudSidebarZone.swift iOS/Cra/Spaces/SidebarBundle.swift \
+  iOS/Cra/Spaces/SharePinZone.swift iOS/Cra/Spaces/SharePinSession.swift \
   Tests/CloudSyncMirrorTests.swift \
   -o "$TEST_DIR/cloud-sync-tests"
 

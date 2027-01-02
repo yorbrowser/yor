@@ -19,10 +19,10 @@ import Foundation
 ///   elements it never added to the document (Spotify's track), from the same wrapper, so the sidebar player
 ///   reads and moves the track, not the muted clip Spotify loops in the page. Empty in Chromium.
 /// - `drm`, `drmNext()`: the page asked for Widevine (navigator.requestMediaKeySystemAccess), in
-///   any of its frames: the Site Control Center then offers to play the site in Safari's engine,
-///   and a mixed site's page (YouTube) is asked about its protected video
-///   (docs/protected-media.md). The scripts and how a frame's request reaches the top frame are
-///   CraCore's `WidevineSignal`, on the same per-launch event name.
+///   any of its frames: a mixed site's page (YouTube) is then asked about its protected video
+///   (docs/protected-media.md). Only those sites' pages are listened to (#3320). The scripts and
+///   how a frame's request reaches the top frame are CraCore's `WidevineSignal`, on the same
+///   per-launch event name.
 /// - `drmFailed`, `drmFailNext()`: Widevine failed to play in any of the page's frames (a licence
 ///   refused, keys that can't play, a licence request no one answered): the site moves to
 ///   Safari's engine (`WidevineSignal`, docs/protected-media.md).
@@ -111,12 +111,16 @@ enum PageScript {
 
     /// Both engines notify the isolated world of open shadow roots, Widevine requests and
     /// Widevine failures. CRA_WIDEVINE_KEY_SYSTEMS=<prefix,prefix> watches more key systems
-    /// (a scenario's Clear Key) and CRA_WIDEVINE_ANSWER_MS shortens the wait for a licence.
+    /// (a scenario's Clear Key) and CRA_WIDEVINE_ANSWER_MS shortens the wait for a licence. The requests are heard on
+    /// the mixed sites, which act on them, and on CRA_WIDEVINE_ASK_HOSTS (#3320).
     static let mainWorld: String = {
         let env = ProcessInfo.processInfo.environment
         let extra = (env["CRA_WIDEVINE_KEY_SYSTEMS"] ?? "").split(separator: ",").map(String.init)
         let wait = env["CRA_WIDEVINE_ANSWER_MS"].flatMap(Int.init) ?? WidevineSignal.answerWithin
-        return videoShadowRoots + "\n" + WidevineSignal.pageWorld(channel: channel, keySystems: WidevineSignal.failingKeySystems + extra, answerWithin: wait)
+        let asked = ProtectedMediaSites.defaultMixedSites.map(\.host)
+            + ["CRA_MIXED_HOSTS", "CRA_WIDEVINE_ASK_HOSTS"].flatMap { (env[$0] ?? "").split(separator: ",").map(String.init) }
+        return videoShadowRoots + "\n" + WidevineSignal.pageWorld(channel: channel, keySystems: WidevineSignal.failingKeySystems + extra,
+                                                                  answerWithin: wait, askedOn: asked)
     }()
 
     /// Asked in Cra's isolated world of a mixed site's Chromium page, and left waiting: it answers

@@ -6,7 +6,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; source="$ROOT/scripts/keyboard-stay
 out="$ROOT/build/scenario-helpers/stays-$(shasum "$source" | cut -c1-16).dylib"
 if [ ! -f "$out" ]; then
   mkdir -p "${out%/*}"
-  clang -dynamiclib -arch arm64 -arch x86_64 -framework CoreGraphics "$source" -o "$out.$$"
+  clang -dynamiclib -arch arm64 -arch x86_64 -framework CoreGraphics -Wl,-U,_SLSSetFrontProcessWithInfo "$source" -o "$out.$$"
   mv -f "$out.$$" "$out"
 fi
 echo "$out"

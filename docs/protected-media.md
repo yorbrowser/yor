@@ -395,7 +395,15 @@ The Safari's Engine choices and the closed toasts are in the data folder's `prot
 Always, written only once it has an entry), so each test instance (`CRA_DATA_DIR`) keeps
 its own and never writes the daily Cra's. They are read at launch. A test instance takes `CRA_WEBKIT_DRM=0|1`,
 `CRA_WEBKIT_HOSTS=<host,host>` (the scenarios list `localhost`) and `CRA_MIXED_HOSTS=<host,host>`
-(its own mixed sites; `protected-video-prompt` lists `127.0.0.1`).
+(its own mixed sites; `protected-video-prompt` lists `127.0.0.1`). `CRA_WIDEVINE_ASK_HOSTS=<host,host>` are more hosts
+whose requests for Widevine are heard without being mixed; `scripts/scenario.sh` lists `127.0.0.1`.
+
+Hearing a request means replacing `navigator.requestMediaKeySystemAccess` in the page, which the page can see. Until
+#3320 every page got that, and Apple's store answered its guest checkout with a 541 for it. Only the mixed sites act on
+a request, so only their pages (and the frames in them) get it. Measured 2 Jan 2027 on Apple's US store, the same build
+with parts of the page script left out: the whole script was refused (2 of 2), no script passed (2 of 2), and with this
+change the whole script passes (3 of 3, in Chromium; the store wasn't tried in Safari's engine). The functions that tell when
+Widevine fails (`createMediaKeys`, `setMediaKeys`, `createSession`, `update`) are still replaced everywhere.
 
 **Settings ▸ System ▸ Environment ▸ Web engine** (not in Arc; in General until 11 Dec 2026) is a menu with each engine's logo: Chromium, the
 default, is everything above; WebKit opens every http(s) page in WebKit

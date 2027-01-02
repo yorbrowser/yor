@@ -4,6 +4,7 @@
 # window is see-through. Power saving draws it flat, active too (#2955): opaque, with its shadow.
 # promise: #1068
 requires layer-backdrop the window goes opaque on the flat fill the CABackdropLayer path draws (WindowOpacity); the material path has no drawn backdrop (9 Dec 2026)
+requires keyboard it starts as an ordinary app, in front of the one in use
 env CRA_TEST_BACKGROUND=0
 budget rss=900 stalls50=40
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}

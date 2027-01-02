@@ -4,8 +4,8 @@ import UniformTypeIdentifiers
 
 /// "Cra" in other apps' share sheets: Arc Search's "Saved" screen, measured from TidBITS'
 /// April 2024 screenshot. A heart with a check, "Saved", a picker of where the link goes (it
-/// remembers the last place): the phone's tabs and favorites, and the Mac's Spaces the app last read (#829), and Done. Done keeps the link in the App Group's inbox for the app;
-/// swiping the sheet down leaves without saving, as in Arc Search.
+/// remembers the last place): the phone's tabs and favorites, and the Mac's Spaces the app last read (#829), and Done.
+/// Swiping the sheet down leaves without saving, as in Arc Search.
 final class ShareViewController: UIViewController, UIAdaptivePresentationControllerDelegate {
     private let backdrop = SavedBackdropView()
     private let heart = UIImageView()
@@ -19,12 +19,20 @@ final class ShareViewController: UIViewController, UIAdaptivePresentationControl
     private var inboxFolder: URL?
     private var link: URL?
     private var linkTitle = ""
-    private var place: MobileShareInbox.Place = .phone(.tabs)
+    private var place: MobileShareInbox.Place?
+    private var direct: SharePinSession.Menu?
+    private var suspended = false
+    /// Try Again reads the Spaces again first, then saves without another tap on Done.
+    private var savesOnceReady = false
     /// The Mac's Spaces as the app last read them.
     private var spaces: [MobileShareInbox.MacSpace] = []
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        #if DEBUG && CRA_SHARE_CLOUDKIT
+        NotificationCenter.default.addObserver(self, selector: #selector(suspend), name: .NSExtensionHostWillResignActive, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(resume), name: .NSExtensionHostDidBecomeActive, object: nil)
+        #endif
         // Cra's own text in the iPhone's language (Discussion #240): the extension carries the app's tables.
         if let folder = Bundle.main.resourceURL?.appendingPathComponent("l10n", isDirectory: true) {
             L10n.install(L10nLaunch.catalog(folder: folder, platform: "ios", preferred: Locale.preferredLanguages,
@@ -73,15 +81,20 @@ final class ShareViewController: UIViewController, UIAdaptivePresentationControl
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let folder = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: MobileShareInbox.appGroup)
             let inbox = folder.flatMap(MobileShareInbox.read(in:))
+            let menu = folder.flatMap { group in
+                inbox.flatMap { SharePinZone.enabled ? SharePinSession(group: group).menu($0) : nil }
+            }
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.state == .loading else { return }
                 guard let folder, let inbox else { return saveFailed() }
                 inboxFolder = folder
-                place = inbox.lastPlace
-                spaces = inbox.macSpaces
+                direct = menu
+                spaces = inbox.availableSpaces
+                place = inbox.place(keeping: place)
                 updatePicker()
                 picker.isEnabled = true
-                loadLink()
+                if suspended { suspend() }
+                if link == nil { loadLink() } else { ready() }
             }
         }
     }
@@ -110,6 +123,9 @@ final class ShareViewController: UIViewController, UIAdaptivePresentationControl
         let label: String
         let image: UIImage?
         switch place {
+        case nil:
+            label = L10n.tr("Choose a Destination")
+            image = nil
         case .phone(let destination):
             label = destination.label
             image = UIImage(systemName: destination.symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold))
@@ -152,10 +168,40 @@ final class ShareViewController: UIViewController, UIAdaptivePresentationControl
         picker.menu = UIMenu(children: children)
     }
 
+    @objc private func suspend() {
+        suspended = true
+        guard let direct else { return }
+        direct.session.cancel()
+        picker.isEnabled = false
+        doneButton.isEnabled = false
+    }
+
+    @objc private func resume() {
+        suspended = false
+        if direct != nil, state == .ready { ready() }
+    }
+
+    private func ready() {
+        state = .ready
+        if let direct {
+            guard !suspended else { return }
+            if !direct.session.current {
+                state = .loading
+                return loadPicker()
+            }
+        }
+        doneButton.isEnabled = place != nil
+        if savesOnceReady {
+            savesOnceReady = false
+            doneTapped()
+        }
+    }
+
     private func action(_ title: String, _ image: UIImage?, _ choice: MobileShareInbox.Place) -> UIAction {
         UIAction(title: title, image: image, state: choice == place ? .on : .off) { [weak self] _ in
             guard let self, self.picker.isEnabled, self.state != .finished else { return }
             place = choice
+            doneButton.isEnabled = state == .ready
             updatePicker()
         }
     }
@@ -185,19 +231,32 @@ final class ShareViewController: UIViewController, UIAdaptivePresentationControl
                 guard let self, self.state == .loading else { return }
                 guard error == nil, let url else { return cancel(error ?? CocoaError(.fileReadCorruptFile)) }
                 link = url
-                state = .ready
-                doneButton.isEnabled = true
+                ready()
             }
         }
     }
 
     @objc private func doneTapped() {
-        guard state == .ready, let link, let folder = inboxFolder else { return }
+        guard state == .ready, let link, let folder = inboxFolder, let place else { return }
         state = .saving
-        let title = linkTitle, place = place
+        let title = linkTitle
         isModalInPresentation = true
         doneButton.isEnabled = false
         picker.isEnabled = false
+        if case .space(let id) = place, let menu = direct {
+            guard PhonePins.isPinnable(link.absoluteString) else { return cancel(CocoaError(.fileReadUnsupportedScheme)) }
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                let saved = menu.save(url: link.absoluteString, title: title, to: id)
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, state == .saving else { return }
+                    guard saved else { return saveFailed() }
+                    direct = nil
+                    menu.session.sendInBackground()
+                    finish()
+                }
+            }
+            return
+        }
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let saved = MobileShareInbox.update(in: folder, wait: 5) { inbox in
                 inbox.saveFromSheet(url: link.absoluteString, title: title, to: place, at: Date())
@@ -206,10 +265,14 @@ final class ShareViewController: UIViewController, UIAdaptivePresentationControl
                 guard let self, self.state == .saving else { return }
                 guard let saved else { return saveFailed() }
                 guard saved else { return cancel(CocoaError(.fileReadUnsupportedScheme)) }
-                state = .finished
-                extensionContext?.completeRequest(returningItems: nil)
+                finish()
             }
         }
+    }
+
+    private func finish() {
+        state = .finished
+        extensionContext?.completeRequest(returningItems: nil)
     }
 
     private func saveFailed() {
@@ -219,12 +282,13 @@ final class ShareViewController: UIViewController, UIAdaptivePresentationControl
         let alert = UIAlertController(title: L10n.tr("Couldn’t Save the Page"), message: nil, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: L10n.tr("Try Again"), style: .default) { [weak self] _ in
             guard let self, self.state == .failed else { return }
-            if link == nil {
-                state = .loading
-                loadPicker()
-            } else {
+            if link != nil, case .phone = place {
                 state = .ready
                 doneTapped()
+            } else {
+                savesOnceReady = link != nil
+                state = .loading
+                loadPicker()
             }
         })
         alert.addAction(UIAlertAction(title: L10n.tr("Cancel"), style: .cancel) { [weak self] _ in
@@ -240,7 +304,28 @@ final class ShareViewController: UIViewController, UIAdaptivePresentationControl
     private func cancel(_ error: Error = CocoaError(.userCancelled)) {
         guard state != .finished else { return }
         state = .finished
+        direct?.session.cancel()
         extensionContext?.cancelRequest(withError: error)
+    }
+}
+
+private extension SharePinSession {
+    func sendInBackground() {
+        let finished = DispatchSemaphore(value: 0)
+        ProcessInfo.processInfo.performExpiringActivity(withReason: "share-pins") { [self] expired in
+            if expired {
+                cancel()
+                finished.signal()
+                return
+            }
+            let upload = Task {
+                try? await send()
+                finished.signal()
+            }
+            // The activity lasts only until its block returns.
+            if finished.wait(timeout: .now() + 2) == .timedOut { cancel() }
+            upload.cancel()
+        }
     }
 }
 

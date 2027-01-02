@@ -32,6 +32,7 @@ enum CloudSyncMirrorTests {
         try aRecordsPathAndHashAreEncrypted()
         try theIPhoneAndTheMacReadEachOthersRecords()
         try await unreadableManifestKeepsThePhonesCopy()
+        try await aShareReachesTheMacBeforeThePhoneAppRuns()
         print("CloudKit sync mirror: \(checks) checks passed")
     }
 
@@ -612,5 +613,139 @@ enum CloudSyncMirrorTests {
         let read = CloudKitSyncTransport.payload(phones)
         check(read?.record == CloudSyncRecord(kind: .file, path: pins, hash: hash, hashing: CloudSyncMirror.hash) && read?.data == data,
               "the Mac reads the phone's")
+    }
+
+    // promise: #829
+    private static func aShareReachesTheMacBeforeThePhoneAppRuns() async throws {
+        let server = InMemoryCloudSyncTransport.Server()
+        let mac = try Mac(server)
+        let group = mac.folder.appendingPathComponent("Group")
+        var doc = SidebarDocument.fresh()
+        let space = doc.spaces[0]
+        let page = "https://example.org/page"
+        var sidebar = try SharePins.bytes(doc)
+        let hash = SidebarBundle.hash(sidebar)
+        var files = bundle
+        files[SettingsSync.sidebarName] = String(decoding: sidebar, as: UTF8.self)
+        try mac.writeBundle(files)
+        _ = try await mac.mirror.sync()
+        var manifest = try SharePins.decode(SyncManifest.self, server.data(path: SettingsSync.manifestName)!)
+        MobileShareInbox.update(in: group) { inbox in
+            inbox.macSpaces = [.init(id: space.id, title: space.title, emoji: space.emoji, symbol: space.symbol)]
+            inbox.sidebar = .init(hash: hash, unlocked: SharePins.unlocked(in: doc))
+        }
+
+        var account = "first", attempts = 0, reads = 0
+        var tags: [String: String] = [:]
+        func open() -> SharePinZone {
+            SharePinZone(account: account) { name in
+                reads += 1
+                return SharePinZone.Read(manifest: manifest, prior: name.flatMap { server.data(path: $0) }) { data, current in
+                    guard let name, current() else { throw SharePinZone.Failure.unavailable }
+                    attempts += 1
+                    if attempts == 1 { throw SharePinZone.Failure.changed }
+                    let record = CloudSyncRecord(kind: .file, path: name, hash: SidebarBundle.hash(data), hashing: SidebarBundle.hash)
+                    let transport = InMemoryCloudSyncTransport(server: server)
+                    tags = try await transport.save([.init(record: record, data: data)], tags: tags, delete: [], atomically: true)
+                    if attempts == 2 { throw URLError(.networkConnectionLost) }
+                }
+            }
+        }
+        let sheet = SharePinSession(group: group, connect: open)
+        try await sheet.send()
+        check(reads == 0, "an empty queue makes no request")
+        check(sheet.menu(MobileShareInbox.read(in: group)!) == nil, "the Drive copy alone stays in the inbox")
+        try await sheet.remember(.changed)
+        let menu = sheet.menu(MobileShareInbox.read(in: group)!)!
+        check(reads == 1, "the picker uses the cached Spaces when Drive and CloudKit agree")
+        MobileShareInbox.update(in: group) { inbox in
+            inbox.sidebar = .init(hash: "newer", unlocked: [space.id])
+        }
+        check(menu.save(url: page, title: "Page", to: space.id), "an unrelated sidebar edit leaves the chosen Space available")
+        let waiting = MobileShareInbox.read(in: group)!.sharePins!
+        check(waiting.entries.count == 1 && !MobileShareInbox.hasLinks(in: group), "only the share sheet sends it")
+        check(MobileShareInbox.read(in: group)?.lastPlace == .space(space.id), "the next share starts in the same Space")
+        let pin = waiting.entries[0].pin
+        MobileShareInbox.update(in: group) { inbox in
+            inbox.save(url: page, title: "Page", to: .tabs, at: .now)
+            check(inbox.take().map(\.place) == [.phone(.tabs)], "opening a tab on the phone leaves the Mac's pin alone")
+        }
+        check(menu.save(url: page, title: "Page", to: space.id), "another share of the same page")
+        let repeated = MobileShareInbox.read(in: group)!.sharePins!
+        check(repeated.entries.map(\.pin.id) == [pin.id], "both shares use the same request ID")
+        doc.spaces[0].title = "Renamed"
+        sidebar = try SharePins.bytes(doc)
+        manifest.files[SettingsSync.sidebarName] = SidebarBundle.hash(sidebar)
+        do {
+            try await sheet.send()
+            check(false, "the reply was lost")
+        } catch URLError.networkConnectionLost {}
+        check(attempts == 2 && PhonePins.isFileName(waiting.name), "one conflict retry, in the Mac's format")
+        _ = try await mac.mirror.sync()
+        let data = try Data(contentsOf: mac.mirror.bundle.appendingPathComponent(waiting.name))
+        let pins = try SharePins.decode(PhonePins.self, data)
+        check(pins.version > PhonePins.currentVersion && pins.requests == [pin], "a Mac without the lock check skips this file")
+        let plan = PhonePins.plan(pins.requests, in: doc, handled: [], now: Date())
+        check(plan.handled == [pin.id] && plan.steps.count == 1, "one pin on the Mac")
+
+        let app = SharePinSession(group: group, connect: open)
+        account = "second"
+        try await app.send()
+        check(MobileShareInbox.read(in: group)?.sharePins == repeated, "another account can't take the request")
+        account = "first"
+        try await app.send()
+        check(MobileShareInbox.read(in: group)?.sharePins == repeated && attempts == 2, "a lost reply leaves the same pin waiting for the Mac")
+
+        let drive = mac.folder.appendingPathComponent("Documents", isDirectory: true)
+        try FileManager.default.createDirectory(at: drive, withIntermediateDirectories: true)
+        try sidebar.write(to: drive.appendingPathComponent(SettingsSync.sidebarName))
+        let listing = drive.appendingPathComponent(SettingsSync.manifestName)
+        try SharePins.bytes(manifest).write(to: listing)
+        check(menu.save(url: page, title: "Page", to: space.id), "share again before the Mac replies")
+        try await app.remember(.nothing)
+        let fallback = SharePinSession(group: group, connect: { open().documents(in: drive) { true } })
+        try await fallback.send()
+        let copy = try Data(contentsOf: drive.appendingPathComponent(waiting.name))
+        check(try SharePins.decode(PhonePins.self, copy) == pins, "the Mac on Drive gets the same request id")
+        let handled = Date().addingTimeInterval(5)
+        var acknowledgement = manifest
+        acknowledgement.phonePins = [pin.id.uuidString: handled]
+        try SharePins.bytes(acknowledgement).write(to: listing)
+        try await fallback.send()
+        manifest.phonePins = acknowledgement.phonePins
+        try await app.remember(.changed)
+        try await app.send()
+        let covered = MobileShareInbox.read(in: group)!.sharePins!.entries
+        check(covered.count == 1 && covered[0].handledAt != nil && attempts == 2, "one pin covers both shares")
+        let before = reads
+        try await app.send()
+        check(reads == before, "returning to the app leaves an acknowledged pin alone")
+
+        var later = repeated
+        let now = handled.addingTimeInterval(5)
+        let next = PhonePins.Request.pin(url: page, title: "Page", spaceID: space.id, at: now)
+        check(later.add(next, account: account, now: now), "share after the pin was removed")
+        let reply = now.addingTimeInterval(5)
+        later.retire([pin.id: reply], account: account, now: reply)
+
+        check(menu.save(url: "https://example.org/another", title: "Another", to: space.id), "choose another page")
+        doc.spaces[0].locked = true
+        sidebar = try SharePins.bytes(doc)
+        manifest.files[SettingsSync.sidebarName] = SidebarBundle.hash(sidebar)
+        MobileShareInbox.update(in: group) { $0.sidebar = .init(hash: "locked", unlocked: []) }
+        try await app.send()
+        let sent = try SharePins.decode(PhonePins.self, server.data(path: waiting.name)!)
+        check(sent.version == PhonePins.shareVersion && sent.requests.map(\.url) == ["https://example.org/another"],
+              "a Space locked after Done can still take the pin when the Mac unlocks it")
+        MobileShareInbox.update(in: group) { $0.sharePins = later }
+        var late = manifest
+        late.phonePins = [pin.id.uuidString: reply]
+        try SharePins.bytes(late).write(to: listing)
+        try await fallback.send()
+        try SharePins.bytes(manifest).write(to: listing)
+        try await app.send(kept: drive)
+        check(MobileShareInbox.read(in: group)?.sharePins?.entries.map(\.pin.id) == [next.id], "the other Mac handled the pin before the second share")
+        MobileShareInbox.update(in: group) { $0.cloud = nil }
+        check(!menu.save(url: page, title: "Page", to: space.id), "the phone stopped using this copy while the sheet was open")
     }
 }

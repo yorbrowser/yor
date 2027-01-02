@@ -828,10 +828,11 @@ MOTIONS="$OUT/motions.log"; rm -f "$MOTIONS"
 # A hardened build (a release) ignores the library, and runs as it is. In app_env, the env right before Cra: one before
 # that loses it, as macOS takes DYLD_ variables from its own programs.
 if ! takes_keyboard "$FILE"; then
-  helper stays.dylib stays-build.log "$ROOT/scripts/keyboard-stays/stays.c" clang -dynamiclib -arch arm64 -arch x86_64 -framework CoreGraphics \
+  helper stays.dylib stays-build.log "$ROOT/scripts/keyboard-stays/stays.c" clang -dynamiclib -arch arm64 -arch x86_64 -framework CoreGraphics -Wl,-U,_SLSSetFrontProcessWithInfo \
     && app_env+=(DYLD_INSERT_LIBRARIES="$OUT/stays.dylib") || problem "stays.dylib did not build (stays-build.log)"
 fi
 CRA_DATA_DIR="$APP_DATA" CRA_COMMAND_FILE="$CMD" CRA_HITCH_LOG="$HITCH" CRA_MOTION_LOG="$MOTIONS" CRA_TEST_BACKGROUND=1 CRA_WEBKIT_HOSTS=localhost \
+  CRA_WIDEVINE_ASK_HOSTS=127.0.0.1 \
   CRA_ARC_DIR="$FIXTURES/Arc" CRA_FLAGS="${CRA_FLAGS:-}" \
   "${app_env[@]}" "$EXE" ${app_args[@]+"${app_args[@]}"} >"$OUT/stdout.log" 2>&1 &
 PID=$!

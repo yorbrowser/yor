@@ -467,6 +467,8 @@ extension MainWindowController {
         fullscreenLayout.window(event, styleMaskFullscreen: window?.styleMask.contains(.fullScreen) ?? false)
         let fullscreen = fullscreenLayout.fullscreen
         if sidebarUI.windowFullscreen != fullscreen { sidebarUI.windowFullscreen = fullscreen }
+        let inLightsPlace = fullscreenLayout.toggleInLightsPlace
+        if sidebarUI.toggleInLightsPlace != inLightsPlace { sidebarUI.toggleInLightsPlace = inLightsPlace }
         if shell.windowFullscreen != fullscreen { shell.windowFullscreen = fullscreen }
         if WindowFullscreenLayout.laysOutAtOnce(event), let sidebar = shell.sidebarHost as? SidebarView {
             sidebar.layOutHeaderAtOnce()

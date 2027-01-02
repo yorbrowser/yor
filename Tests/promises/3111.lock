@@ -1,2 +1,6 @@
+#3111  Packages/CraCore/Tests/CraCoreTests/WindowFullscreenLayoutTests.swift::aFailedEntryOrExitLeavesTheToggleWhereTheWindowIs  db9ce166847c
+#3111  Packages/CraCore/Tests/CraCoreTests/WindowFullscreenLayoutTests.swift::aRowWithoutRoomForTheLightsDoesNotWait  0c48c48a02bc
 #3111  Packages/CraCore/Tests/CraCoreTests/WindowFullscreenLayoutTests.swift::theHeaderIsLaidOutBeforeTheWayOutStarts  28c0e23956c6
+#3111  Packages/CraCore/Tests/CraCoreTests/WindowFullscreenLayoutTests.swift::theToggleWaitsBesideTheLightsUntilTheWindowIsIn  57a283764ae7
+#3111  Tests/Scenarios/fullscreen-entry-toggle.scenario  180b82df75a7
 #3111  Tests/Scenarios/fullscreen-exit-toggle.scenario  eb613a16800a

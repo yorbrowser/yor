@@ -625,6 +625,7 @@ motion	SidebarHoverFade.animation	scenarios sidebar-hover-fade,sidebar-toggle-sp
 motion	SidebarHoverFade.fill	scenarios sidebar-hover-fade,sidebar-toggle-space-press
 motion	SidebarPlusMark.spring	scenarios plus-menu-inside-window
 motion	SidebarTopBarView.layoutHistory	scenarios sidebar-navigation-glass
+motion	SidebarTopBarView.slideToggle	scenarios fullscreen-entry-toggle
 motion	SidebarTopBarView.updateForwardButton	scenarios sidebar-navigation-glass
 motion	SidebarURLPill.showAccessoryStrip	scenarios sidebar-empty-held-open
 motion	SidebarURLPill.slideText	scenarios sidebar-toggle-lights-slide
