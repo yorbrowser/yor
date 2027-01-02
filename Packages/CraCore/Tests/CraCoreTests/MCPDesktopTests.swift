@@ -105,7 +105,7 @@ import Testing
         #expect(DesktopAgents.setting("agentScripts", to: "yes", in: start) == nil)
         #expect(DesktopAgents.setting("agentLinger", to: "7", in: start) == nil)
         #expect(DesktopAgents.setting("tabHeight", to: "on", in: start) == nil && !DesktopAgents.has("tabHeight"))
-        #expect(DesktopSettings.tabs().contains { $0.first == .agents })
+        #expect(DesktopSettings.tabs().contains { $0.pages.contains { $0.id == .agents } })
     }
 
     @Test func theProfilesLineNamesThem() {

@@ -476,9 +476,11 @@ extension Shell {
 
     /// The tabs of the space it may tell of.
     private var resumable: [(id: UUID, title: String, url: String)] {
-        store.listedTabIDs(in: store.focusedSpaceID, window: window).compactMap { id in
-            guard let item = store.item(id), let url = item.tab?.url, maxRefusal(id) == nil else { return nil }
-            return (id, item.displayTitle, url)
+        guard let space = store.spaces[store.focusedSpaceID], !store.isLocked(space: space.id) else { return [] }
+        // A split's panes and what is in closed folders too, unlike the rows one picks; today's first.
+        return [space.todayContainerID, space.pinnedContainerID].flatMap(store.tabs(under:)).compactMap { item in
+            guard let url = item.tab?.url, maxRefusal(item.id) == nil else { return nil }
+            return (item.id, item.displayTitle, url)
         }
     }
     var canResume: Bool { yorMax.offers(.resume) && little == nil && !incognito && resumable.count >= 2 }

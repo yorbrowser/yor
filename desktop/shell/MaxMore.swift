@@ -191,7 +191,7 @@ extension Shell {
         agreeing(to: .boost, on: page) { [weak self] in
             self?.maxBoost = Task { [weak self] in
                 defer { self?.maxBoost = nil }
-                guard let self, let outline = await shared.answer(page, DesktopMax.outlineScript), !outline.isEmpty, let call = DesktopMax.boost(sentence, outline: outline) else { return }
+                guard let self, let outline = await shared.answer(page, DesktopMax.outlineScript), !outline.isEmpty, maxRefusal(page) == nil, let call = DesktopMax.boost(sentence, outline: outline) else { return }
                 let answer = await yorMax.ask(call)
                 guard boost?.boost.id == id, store.selectedTabID(window: window) == page, !Task.isCancelled else { return }
                 switch answer {

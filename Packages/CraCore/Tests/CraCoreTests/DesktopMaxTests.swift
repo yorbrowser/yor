@@ -316,7 +316,7 @@ private func ready(_ provider: DesktopMax.Provider = .anthropic) -> DesktopMax.S
         ("http://192.168.1.1/", .localNetwork), ("http://localhost:3000", .localNetwork), ("http://nas.local/", .localNetwork), ("https://www.ameli.fr/x", .sensitiveSite),
         ("https://particuliers.sg.fr", .sensitiveSite), ("https://www.impots.gouv.fr", .sensitiveSite), ("https://www.gov.uk/tax", .sensitiveSite), ("https://www.irs.gov", .sensitiveSite),
         ("https://mabanque.exemple.fr", .sensitiveSite), ("https://online-banking.exemple.com", .sensitiveSite), ("https://riverbanks.org", nil), ("https://notameli.fr", nil),
-        ("https://mail.prive.fr/1", .excluded), ("https://prive.fr", .excluded), ("https://deprive.fr", nil),
+        ("https://mail.prive.fr/1", .excluded), ("https://prive.fr", .excluded), ("https://prive.fr./x", .excluded), ("https://ameli.fr./", .sensitiveSite), ("https://deprive.fr", nil),
     ] as [(String?, DesktopMax.Refusal?)]) func whereAPageIs(_ url: String?, _ refusal: DesktopMax.Refusal?) {
         #expect(DesktopMax.refusal(url: url, incognito: false, locked: false, excluded: ["prive.fr"]) == refusal)
         #expect(DesktopMax.refusal(url: url, incognito: true, locked: false, excluded: []) == .incognito)

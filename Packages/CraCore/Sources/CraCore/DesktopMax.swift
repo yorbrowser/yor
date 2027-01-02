@@ -217,7 +217,9 @@ extension DesktopMax {
     public static func refusal(url: String?, incognito: Bool, locked: Bool, excluded: [String]) -> Refusal? {
         if incognito { return .incognito }
         if locked { return .locked }
-        guard let url = url.flatMap(URL.init(string:)), ["http", "https"].contains(url.scheme?.lowercased()), let host = url.host()?.lowercased() else { return .notAWebPage }
+        guard let url = url.flatMap(URL.init(string:)), ["http", "https"].contains(url.scheme?.lowercased()), var host = url.host()?.lowercased() else { return .notAWebPage }
+        // "exemple.fr." is the same site.
+        if host.hasSuffix(".") { host.removeLast() }
         guard LinkSummaryPolicy.isPublicHost(host) else { return .localNetwork }
         if isSensitive(host: host) { return .sensitiveSite }
         return excluded.contains { host == $0 || host.hasSuffix("." + $0) } ? .excluded : nil
@@ -270,15 +272,14 @@ extension DesktopMax {
       const named = /(passw|mot_?de_?passe|cvv|cvc|card_?-?number|cardnumber|numero_?carte|\botp\b|one_?-?time_?-?code|2fa|totp)/i;
       let work = 0;
       const look = root => {
-        for (const e of root.querySelectorAll('input, *')) {
-          if (++work > 60000) return false;
-          if (e.shadowRoot && look(e.shadowRoot)) return true;
-          if (e.tagName !== 'INPUT') continue;
+        for (const e of root.querySelectorAll('input')) {
           if (e.type === 'password') return true;
           if (e.type === 'hidden' || e.type === 'submit' || e.type === 'button' || e.type === 'checkbox' || e.type === 'radio') continue;
           if ((e.getAttribute('autocomplete') || '').toLowerCase().split(/\s+/).some(t => secret.test(t))) return true;
           if (named.test(e.name || '') || named.test(e.id || '')) return true;
         }
+        // A page too large to be looked at whole isn't read.
+        for (const e of root.querySelectorAll('*')) if (++work > 200000 || (e.shadowRoot && look(e.shadowRoot))) return true;
         return false;
       };
       return look(document) ? 'sensitive' : 'plain';

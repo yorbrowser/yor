@@ -199,6 +199,34 @@ void YorMax(const std::string& log) {
   Done("gives no passage");
   Expect(Has("\"problem\":"), "in words");
 
+  Expect(Max("close"), "closed");
+
+  // The words a page's own translation was asked for, told again by the model.
+  Clear();
+  Expect(Do("translateText", tab, Quoted("text", "Guten Tag") + Quoted("title", "de") + ",\"x\":100,\"y\":50,\"width\":80,\"height\":20,\"screen\":[900,600]"), "a selection is translated here");
+  const size_t here = Questions();
+  Expect(Do("translate", "", Quoted("title", "selection:askMax")) && Has("\"dialog\":{") && Questions() == here, "Max is asked only then");
+  Answer(0);
+  Expect(PageAnswers("plainGuten Tag"), "the same words");
+  Done("translated");
+  Expect(Has("\"title\":\"Translate\"") && Logged().rfind("Guten Tag") != std::string::npos && Max("close"), "in the card");
+
+  // Two pages side by side.
+  Do("selectTab", tab);
+  Clear();
+  Send(R"({"do":"paneArea","x":1010,"y":610})");
+  Expect(Runs("addRightSplit") && Send(R"({"do":"barQuery","title":"https://pots.test/two"})") && Send(R"({"do":"barReturn"})"), "a second pane");
+  const std::string beside = Selected();
+  Expect(Do("pageCommitted", beside, Quoted("url", "https://pots.test/two")), "with its page");
+  Runs("maxCompare");
+  Expect(Has("\"title\":\"Compare\"") || Has("\"dialog\":{"), "comparing asks the first time");
+  Answer(0);
+  Expect(Has("What do you want to compare?") && Max("ask", Quoted("text", "Which is cheaper?")), "a question about both");
+  Expect(PageAnswers(PageSays(shop)) && PageAnswers(PageSays("https://pots.test/two", "The red pot costs 55 euros and comes on Friday, with a lid that fits well.")), "each is read");
+  Done("compared");
+  Expect(Has("\"table\":{\"left\":\"kettles.test\",\"right\":\"pots.test\",\"rows\":[[\"Price\",\"40\",\"55\"]]}") && Logged().find("The red pot costs 55 euros") != std::string::npos, "line by line");
+  Expect(Max("close"), "closed");
+
   // The command bar's answer, with sources one can open.
   Runs("newTab");
   Send("{\"do\":\"barQuery\",\"title\":\"what boils water\"}");
@@ -210,7 +238,7 @@ void YorMax(const std::string& log) {
   Expect(Max("source", ",\"n\":1,\"x\":0") && Has("https://kettles.example/a") && !Max("source", ",\"n\":1,\"x\":3"), "which opens, as the service said it");
   Max("close");
 
-  // Where was I?
+  // Where was I? The space has only a split by now: its panes are tabs too.
   Runs("maxResume");
   Answer(0);
   Done("the tabs are told of");
@@ -248,6 +276,25 @@ void YorMax(const std::string& log) {
   Expect(Logged().find("secret inside") == std::string::npos && Logged().find("token=abc") == std::string::npos, "nothing of what is in it, nor its address, went out");
   const size_t card = state.find("\"renamed\":{\"n\":");
   Expect(card != std::string::npos && Send("{\"do\":\"downloadRenamed\",\"title\":\"undo\",\"n\":" + std::to_string(std::atoi(state.c_str() + card + 15)) + "}") && std::filesystem::exists(file), "which its card takes back");
+
+  // From the download's own menu.
+  Expect(Send("{\"do\":\"library\",\"title\":\"show\",\"url\":\"downloads\"}") && Has("\"title\":\"Suggest a Name\"") && Has("\"title\":\"Ask Max\u2026\""), "a file's menu has both");
+  const auto entry = [&] { const size_t at = state.rfind("\"id\":\"", state.find("e-ticket_8839201.pdf", state.find("\"library\":{"))); return state.substr(at + 6, 36); };
+  Expect(Do("downloadAct", "", Quoted("title", "nameByMax") + Quoted("url", entry())), "a name is asked for");
+  Until([&] { return std::filesystem::exists(folder + "/Train ticket.pdf"); }, "and given");
+  Expect(Has("Train ticket.pdf") && Send("{\"do\":\"library\",\"title\":\"leave\"}"), "in the list too");
+
+  // The folder links make, named for what is in it.
+  Runs("maxSettings");
+  Expect(MaxRow("groupNames", "on") && Send("{\"do\":\"openSettings\",\"title\":\"newTabs\"}"), "turned on");
+  Send("{\"do\":\"setSetting\",\"title\":\"groupCommandClickedLinks\",\"url\":\"on\"}");
+  Expect(Send("{\"do\":\"closeSettings\"}"), "with the links' folders");
+  const std::string from = MaxPage("https://group.test/", "Kettles compared");
+  char opened_by[37];
+  Expect(cra_shell_open(window.c_str(), "https://group.test/second", from.c_str(), 0, opened_by) == 1, "a link opens beside it");
+  Settle();
+  Expect(Do("pageChanged", opened_by, Quoted("url", "https://group.test/second") + Quoted("title", "Kettles and their prices")), "and says its title");
+  Until([] { return Has("\"title\":\"Kitchen\""); }, "their folder has a name");
 
   // 5-Second Previews: Shift over a link for a second.
   Clear();
@@ -321,12 +368,15 @@ void YorMax(const std::string& log) {
   const std::string folded = MaxPage("https://fold.test/a", "Folded");
   Expect(Act(folded, "newFolderWith"), "a folder");
   const std::string shelf = IdOf("New Folder");
+  Expect(Send(R"({"do":"openTab","url":"https://fold.test/b","title":"Asleep"})") && Do("moveItem", IdOf("Asleep"), Quoted("url", shelf)), "with a tab that has no page");
   Expect(Act(shelf, "maxEasel"), "its menu makes notes of it");
   Answer(0);
   Expect(PageAnswers(PageSays("https://fold.test/a")), "its page is read");
+  Until([] { return Ordered("\"do\":\"readPage\""); }, "the other where no one sees it");
+  Expect(AnswerTo("readPage", "", Escaped(PageSays("https://fold.test/b", "What only the sleeping page says, in a sentence long enough to be read."))), "once");
   Done("the notes are written");
   Until([] { return Has("\"The easel with these notes\""); }, "on an easel");
-  Expect(Ordered("\"do\":") || true, "drawn");
+  Expect(In("today", "words") && !Has("Some pages couldn") && Logged().find("What only the sleeping page says") != std::string::npos, "of its own, from both");
   Expect(Max("close"), "closed");
 
   // A Boost from a sentence: what calls an address isn't in it.
@@ -346,7 +396,7 @@ void YorMax(const std::string& log) {
   // Notify Me: the words judge until Max is told to.
   const std::string shoes = MaxPage("https://shoes.test/", "Shoes");
   Runs("maxSettings");
-  Expect(Send("{\"do\":\"setSetting\",\"title\":\"notifyMe\",\"url\":\"on\"}") || true, "Notify Me is on");
+  Expect(Send("{\"do\":\"setSetting\",\"title\":\"notifyMe\",\"url\":\"on\"}"), "Notify Me is on");
   Expect(MaxRow("notify", "on") && Send("{\"do\":\"closeSettings\"}"), "and Max judges");
   Clear();
   const size_t unread = Questions();
