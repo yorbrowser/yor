@@ -40,20 +40,60 @@ Something breaks? Tell us [here](https://github.com/yorbrowser/yor/issues), not 
 
 ## Install
 
-Files are on the [releases page](https://github.com/yorbrowser/yor/releases), under the names `desktop-v…`. 64-bit
-Intel and AMD computers only.
+64-bit Intel and AMD computers only.
 
-| System | File | How |
-|---|---|---|
-| Windows 10 and 11 | `Yor-Setup-….exe` | Open it. It isn't signed yet, so Windows warns: *More info ▸ Run anyway* |
-| Debian, Ubuntu, Mint | `.deb` | `sudo apt install ./yor-browser_*.deb` |
-| Fedora, openSUSE | `.rpm` | `sudo dnf install ./yor-browser-*.rpm` |
-| Arch, Manjaro | `.pkg.tar.zst` | `sudo pacman -U yor-browser-*.pkg.tar.zst` |
-| Any other Linux | `.AppImage` | Make it executable, then open it |
-| Linux, for you only | `yor-linux-x64.tar.zst` | Unpack it and run `yor/install.sh` |
+### Windows 10 and 11
 
-From alpha 3 on, the Windows installer's copy, the AppImage and the folder update themselves, and check each update's signature. With
-a `.deb`, `.rpm` or Arch package, Yor tells you when a version is out, and installs it on a click.
+Open `Yor-Setup-….exe`, from the [releases page](https://github.com/yorbrowser/yor/releases). It isn't signed yet, so Windows warns:
+*More info ▸ Run anyway*. Or `winget install YorBrowser.Yor`, which can be a few days behind.
+
+### Linux
+
+Add Yor's repository once, and new versions come with your system's updates.
+
+Debian, Ubuntu, Mint:
+
+```
+sudo curl -fsSo /etc/apt/sources.list.d/yor.sources https://packages.yorbrowser.com/apt/yor.sources
+sudo apt update && sudo apt install yor-browser
+```
+
+Fedora:
+
+```
+sudo curl -fsSo /etc/yum.repos.d/yor.repo https://packages.yorbrowser.com/rpm/yor.repo
+sudo dnf install yor-browser
+```
+
+openSUSE:
+
+```
+sudo curl -fsSo /etc/zypp/repos.d/yor.repo https://packages.yorbrowser.com/rpm/yor.repo
+sudo zypper install yor-browser
+```
+
+Arch, Manjaro:
+
+```
+curl -fsS https://packages.yorbrowser.com/yor.asc | sudo pacman-key --add -
+sudo pacman-key --lsign-key 96943AFB28639A326D091321D624D49C121E1A14
+curl -fsS https://packages.yorbrowser.com/arch/yor.conf | sudo tee -a /etc/pacman.conf
+sudo pacman -Syu yor-browser
+```
+
+Another distribution, or a file rather than a repository, from the [releases page](https://github.com/yorbrowser/yor/releases):
+
+| File | How |
+|---|---|
+| `.AppImage` | Make it executable, then open it |
+| `yor-linux-x64.tar.zst`, for you only | Unpack it and run `yor/install.sh` |
+| `.deb` | `sudo apt install ./yor-browser_*.deb` |
+| `.rpm` | `sudo dnf install ./yor-browser-*.rpm` |
+| `.pkg.tar.zst` | `sudo pacman -U yor-browser-*.pkg.tar.zst` |
+
+The Windows installer's copy, the AppImage and the folder update themselves, and check each update's signature. The repositories bring
+new versions with your system's updates. With a `.deb`, `.rpm` or Arch package downloaded by hand, Yor tells you when a version is out,
+and installs it on a click.
 
 ## Arc, Cra and Yor
 
@@ -143,7 +183,7 @@ The whole list, line by line against the Mac's, is in [docs/desktop-parity.md](d
 
 ## Max: AI with your own key
 
-Yor sends nothing to an AI until you connect one. In **Settings ▸ Max**, paste a key from Claude, OpenAI, Mistral or OpenRouter, or pick a model
+Yor sends nothing to an AI until you connect one. In **Settings ▸ AI ▸ Max**, paste a key from Claude, OpenAI, Mistral or OpenRouter, or pick a model
 that runs on your computer (Ollama, LM Studio, or anything that speaks OpenAI's format). Then you can:
 
 - ask about a page, two pages side by side, a selected passage or a file, and have a page summarized

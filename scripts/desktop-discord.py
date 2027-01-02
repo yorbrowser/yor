@@ -14,6 +14,7 @@ def message(tag: str, notes: str) -> dict:
     """The version and the start of its notes, cut between two paragraphs or list items: Discord takes 4096 characters,
     and shows no table."""
     number = tag.removeprefix("desktop-v")
+    notes = notes.split("\n## Install\n")[0]  # the download page says it
     notes = re.sub(r"^#+ +(.*)$", r"**\1**", re.sub(r"<!--.*?-->", "", notes, flags=re.S), flags=re.M).strip()
     notes = re.sub(r"\n{3,}", "\n\n", re.sub(r"^\|.*\n?", "", notes, flags=re.M)).strip()
     if len(notes) > 1800:

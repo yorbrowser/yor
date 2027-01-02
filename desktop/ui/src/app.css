@@ -20,7 +20,9 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .presses.forward:active > svg { translate: 2.8px 0; }
 /* [NSImageView.pressTurn] A quarter turn about the arrow's circle while it is held. */
 .turns svg { transform-origin: 51% 57.5%; transition: rotate 0.41s linear(0, 0.128, 0.388, 0.652, 0.857, 0.988, 1.054, 1.073, 1.065, 1.047, 1.027, 1.012, 1.002, 0.996, 0.995, 0.995, 1); }
-.turns:active svg { rotate: 90deg; }
+/* [ToolbarGlyphButton.pressTurn] The page's bar turns it without the spring. */
+.nav.turns svg { transition: rotate 0.15s ease-in-out; }
+.turns:not(:disabled):active svg { rotate: 90deg; }
 .presses:disabled { pointer-events: none; }
 /* The tabs under the open downloads list, for its fade to ease. */
 @property --shade { syntax: "<number>"; inherits: false; initial-value: 0; }

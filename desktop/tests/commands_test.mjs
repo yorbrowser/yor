@@ -101,6 +101,19 @@ test("commands_test", async () => {
   await real("tap Escape");
   await until("Escape closes that too", async () => !(await has(".bar.toolbar")));
 
+  // Held, its arrow turns a quarter; let go outside the button, it comes back and nothing reloads.
+  const arrow = await ui.eval(`(() => { const r = document.querySelector("header[data-bar] [aria-label=Reload]").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+  const turned = () => ui.eval(`getComputedStyle(document.querySelector("header[data-bar] [aria-label=Reload] svg")).rotate`);
+  const mouse = (type, at, more = {}) => ui.send("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1, ...more });
+  if ((await turned()) !== "none") throw new Error("the arrow of Refresh is turned before it is pressed");
+  await mouse("mouseMoved", arrow, { button: "none" });
+  await mouse("mousePressed", arrow);
+  await until("the arrow of Refresh turns a quarter while it is held", async () => (await turned()) === "90deg");
+  picture("refresh-held");
+  await mouse("mouseMoved", { x: arrow.x + 200, y: arrow.y + 200 }, { buttons: 1 });
+  await mouse("mouseReleased", { x: arrow.x + 200, y: arrow.y + 200 });
+  await until("and comes back", async () => ["none", "0deg"].includes(await turned()));
+
   await ui.click("header[data-bar] [aria-label=Reload]", "right");
   await until("Refresh has its menu", () => ui.eval(`!!${row("Refresh (Ignore Cache)")} && !!${row("Clear Cookies and Refresh")}`));
   picture("refresh");

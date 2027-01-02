@@ -85,7 +85,7 @@ rm "$new/architectures"; echo "$VERSION" > "$new/version"
 sed "s|@VERSION@|$VERSION|g; s|@SITE@|$SITE|g; s|@KEY@|$mine|g" "$REPO/desktop/repositories/index.html" > "$new/index.html"
 
 # A computer that read the last list a moment ago still finds what it names.
-if [ -d "$TO/site" ]; then
+if [ -f "$TO/site/version" ]; then  # Not the page that waits for the first ones.
   (cd "$TO/site" && find apt -path '*/by-hash/*' -type f; cd "$TO/site" && find rpm/repodata -type f ! -name 'repomd.xml*') | while read -r each; do
     [ -e "$new/$each" ] || install -Dm644 "$TO/site/$each" "$new/$each"
   done

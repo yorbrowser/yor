@@ -193,11 +193,11 @@ public enum DesktopUpdate {
 
     private struct Listed: Decodable { var tag_name: String; var draft: Bool?; var prerelease: Bool?; var body: String? }
 
-    /// The newest release above `current`, nil when there is none; throws when the answer isn't a list of releases.
-    public static func newest(in data: Data, above current: DesktopVersion) throws -> Release? {
+    /// The newest release above `current`, nil when there is none; alphas and betas only with `betas`. Throws when the answer isn't a list of releases.
+    public static func newest(in data: Data, above current: DesktopVersion, betas: Bool) throws -> Release? {
         try JSONDecoder().decode([Listed].self, from: data).compactMap { each -> Release? in
             guard each.draft != true, each.tag_name.hasPrefix("desktop-v"), let version = DesktopVersion(String(each.tag_name.dropFirst(9))), version > current,
-                  current.isPrerelease || !(version.isPrerelease || each.prerelease == true) else { return nil }
+                  betas || !(version.isPrerelease || each.prerelease == true) else { return nil }
             return Release(version: version, notes: UpdateChangelog.changes(in: each.body ?? "").map(plain))
         }.max { $0.version < $1.version }
     }
@@ -260,6 +260,8 @@ public enum DesktopUpdate {
         public var away: Bool
         /// Its installation didn't work: not downloaded again by itself.
         public var failed: DesktopVersion?
+        /// Settings' switch for beta versions; nil until it is touched.
+        public var betas: Bool?
 
         public init(mode: Mode = .automatic) { (self.mode, restarts, away) = (mode, false, false) }
         public init(from decoder: Decoder) throws {
@@ -271,6 +273,7 @@ public enum DesktopUpdate {
             restarts = (try? c.decodeIfPresent(Bool.self, forKey: .restarts)) ?? false
             away = (try? c.decodeIfPresent(Bool.self, forKey: .away)) ?? false
             failed = try? c.decodeIfPresent(DesktopVersion.self, forKey: .failed)
+            betas = try? c.decodeIfPresent(Bool.self, forKey: .betas)
         }
 
         public struct Start: Equatable, Sendable {
@@ -287,6 +290,9 @@ public enum DesktopUpdate {
             (ran, installing, restarts, away) = (version, nil, false, false)
             return start
         }
+
+        /// Whether betas are offered to who runs `version`: once asked for, or on a beta put in by hand until the switch says no.
+        public func takesBetas(running version: DesktopVersion?) -> Bool { betas ?? (version?.isPrerelease == true) }
 
         /// Whether to look now, by itself. A clock set back doesn't stop it.
         public func isDue(now: Date) -> Bool {

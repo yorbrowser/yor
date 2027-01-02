@@ -2660,6 +2660,19 @@ void Update(const std::string& what) {
     Expect(!Has("updateCard"), "turned off, nothing is looked for");
     return;
   }
+  if (what == "betas") {
+    // A stable Yor, and a beta above it.
+    const auto betas = [](const std::string& value) { return Send("{\"do\":\"setSetting\",\"title\":\"betaVersions\",\"url\":\"" + value + "\"}"); };
+    Expect(Send("{\"do\":\"openSettings\",\"title\":\"about\"}"), "Settings");
+    Until([] { return Has("Last checked today at"); }, "it looked");
+    Expect(Has("\"title\":\"Beta versions\",\"value\":\"off\"") && !Has("New Yor Version Available"), "a beta isn't offered to who hasn't asked");
+    Expect(!betas("maybe") && betas("on") && Has("\"title\":\"Beta versions\",\"value\":\"on\""), "the switch");
+    Until([] { return Has("New Yor Version Available"); }, "the beta is offered at once");
+    Expect(betas("off") && !Has("New Yor Version Available"), "turned off, it is gone");
+    for (int i = 0; i < 5; ++i) Settle();
+    Expect(!Has("New Yor Version Available"), "and stays so");
+    return;
+  }
   if (what == "package") {
     Until([] { return Has("New Yor Version Available"); }, "a package is told");
     Expect(Send("{\"do\":\"update\",\"title\":\"banner\"}") && Has("update Yor the way you installed it"), "how to update");
