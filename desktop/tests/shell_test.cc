@@ -2659,7 +2659,8 @@ void Update(const std::string& what) {
     Expect(Send("{\"do\":\"update\",\"title\":\"download\"}"), "a click downloads it");
     Until([] { return Has("Your computer asks for your password"); }, "checked, it says what comes");
     orders.clear();
-    Expect(Send("{\"do\":\"update\",\"title\":\"restart\"}") && Has("Installing update…"), "the system asks for the password");
+    Expect(Send("{\"do\":\"update\",\"title\":\"restart\"}"), "installed");
+    Until([] { return Has("Installing update…"); }, "the system asks for the password");
     Until([] { return Has("Your computer asks for your password"); }, "its question closed, the update is still there");
     Expect(orders.find("\"do\":\"quit\"") == std::string::npos, "and Cra too");
     Expect(Send("{\"do\":\"update\",\"title\":\"restart\"}"), "again");
@@ -2703,7 +2704,7 @@ void Update(const std::string& what) {
     Expect(AnswerTo("evaluate", plays, "") && quits(), "nobody there and nothing to lose, Cra restarts by itself");
     return;
   }
-  if (what != "good") {
+  if (what != "good" && what != "newer") {
     Until([] { return Has("The update wasn’t installed"); }, "a refused update is told");
     Expect(Send("{\"do\":\"update\",\"title\":\"banner\"}"), "and why");
     Expect(Has(what == "unsigned" ? "This update isn’t signed" : what == "forged" ? "signature isn’t Yor’s" : what == "old" ? "signature is another version’s" : "isn’t the file that was signed"), "the reason");
@@ -2711,10 +2712,13 @@ void Update(const std::string& what) {
     return;
   }
   Until([] { return Has("An update is ready!"); }, "downloaded and checked by itself");
-  Expect(Send("{\"do\":\"perform\",\"title\":\"checkForUpdates\"}") && Has("Would you like to install v0.1.0-alpha.3 now?") && Has("\"notes\":[\"What is new\"]"), "its window, with what is new");
-  Expect(Send("{\"do\":\"update\",\"title\":\"later\"}") && !Has("Would you like to install") && Has("An update is ready!"), "Remind me Later leaves the card");
+  if (what == "good") Expect(Send("{\"do\":\"perform\",\"title\":\"checkForUpdates\"}") && Has("Would you like to install v0.1.0-alpha.3 now?") && Has("\"notes\":[\"What is new\"]"), "its window, with what is new");
+  if (what == "good") Expect(Send("{\"do\":\"update\",\"title\":\"later\"}") && !Has("Would you like to install") && Has("An update is ready!"), "Remind me Later leaves the card");
   orders.clear();
-  Expect(Send("{\"do\":\"update\",\"title\":\"banner\"}") && orders.find("\"do\":\"quit\"") != std::string::npos, "a click quits Cra");
+  Expect(Send("{\"do\":\"update\",\"title\":\"banner\"}"), "a click");
+  // The releases are read once more first, and a newer one is downloaded, with the window.
+  if (what == "newer") Until([] { return Has("0.1.0-alpha.4") && Has("\"notes\":[\"The next\"]"); }, "gets the newer one");
+  Until([] { return orders.find("\"do\":\"quit\"") != std::string::npos; }, "quits Cra");
 }
 
 #include "reading_checks.inc"

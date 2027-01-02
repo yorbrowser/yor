@@ -168,6 +168,11 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
       updates after good 0.1.0-alpha.3 $each "$target"
       updates off good 0.1.0-alpha.2 $each "$target"
     done
+    # A newer one that came out while this one waited goes in instead of it, on the same click.
+    rm -f "$test_dir/update-folder/update.json"; sed -i s/alpha.3/alpha.2/ "$UPDATES/installed/yor/version"
+    updates newer newer 0.1.0-alpha.2 folder "$UPDATES/installed"
+    for n in $(seq 100); do [ ! -e "$UPDATES/opened" ] || break; sleep 0.1; done
+    [ "$(cat "$UPDATES/opened")" = 0.1.0-alpha.4 ] || { echo "FAILED: the newer version did not take the place of the one that waited"; exit 1; }; rm "$UPDATES/opened"; sed -i s/alpha.4/alpha.2/ "$UPDATES/installed/yor/version"
     # By itself with nobody there, after a download the network ended twice.
     rm -f "$test_dir/update-folder/update.json"; sed -i s/alpha.3/alpha.2/ "$UPDATES/installed/yor/version"
     CRA_TEST_STAYS=1 CRA_UPDATE_IDLE_SECONDS=1 updates away good 0.1.0-alpha.2 folder "$UPDATES/installed"

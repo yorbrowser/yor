@@ -12,7 +12,7 @@ import sys
 
 at = pathlib.Path(sys.argv[1])
 at.mkdir()
-OLD, NEW = "0.1.0-alpha.2", "0.1.0-alpha.3"
+OLD, NEW, NEXT = "0.1.0-alpha.2", "0.1.0-alpha.3", "0.1.0-alpha.4"
 
 
 def run(*command):
@@ -77,6 +77,14 @@ def sums(folder, named=NEW):
 
 sums(good)
 sign(good, "key")
+# One that comes out while the good one waits (updates-newer).
+later = at / "updates-next"
+later.mkdir()
+package(at / "next/yor", NEXT)
+run("tar", "-C", at / "next", "--zstd", "-cf", later / "yor-linux-x64.tar.zst", "yor")
+(later / "releases").write_text(json.dumps([{"tag_name": f"desktop-v{NEXT}", "draft": False, "prerelease": True, "body": "- The next\n"}] + listed))
+sums(later)
+sign(later, "key")
 for kind in ["unsigned", "forged", "old", "damaged"]:
     shutil.copytree(good, at / f"updates-{kind}")
 (at / "updates-unsigned/SHA256SUMS.sig").unlink()

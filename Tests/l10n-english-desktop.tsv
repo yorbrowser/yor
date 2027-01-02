@@ -212,3 +212,6 @@ Packages/CraCore/Sources/CraCore/DesktopTiling.swift	dispatch movewindowpixel ex
 desktop/shell/Shell+History.swift	Runtime.evaluate	a method of Chrome's debugging protocol
 desktop/shell/Shell+SpaceLock.swift	Yor	the app's name
 desktop/shell/Shell+Sleep.swift	unload other tabs: asks %@ pages	a line of the log
+desktop/shell/Secrets.swift	*	names in the computer's store for secrets, and a log line
+desktop/shell/Updates.swift	update: %@ is out while %@ waits, and takes its place	a log line
+Packages/CraCore/Sources/CraCore/DesktopSecrets.swift	*	patterns of keys
