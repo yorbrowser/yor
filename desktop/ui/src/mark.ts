@@ -4,3 +4,5 @@ export const pieces = ["M32 21C37 23.2 40 27.1 40 32.5V53A8 8 0 0 1 24 53V32.5C2
   "M32 37C47 37 57.6 26.3 58.96 11.8A8 8 0 0 0 43.04 10.2C42.3 16.8 38.3 21 32 21Z"];
 /** The order they are drawn in, the foot over the arms. */
 export const order = [1, 2, 0];
+/** The white outline round the three, drawn under them; its thin violet line (`edge`) keeps it visible on white. */
+export const outline = "M22 37.5C11.3 33.9 3.9 24.7 3.05 12A10 10 0 0 1 22.95 10C23.5 15.3 26.8 19 32 19S40.5 15.3 41.05 10A10 10 0 0 1 60.95 12C60.1 24.7 52.7 33.9 42 37.5V53A10 10 0 0 1 22 53Z", edge = "#7269a1";

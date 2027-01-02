@@ -13,7 +13,7 @@
   import { toneIn, type Tone } from "./tone";
   import Favicon from "./Favicon.svelte";
   import { cornerMenu, home, homeMenu, landed, pictureOf, siteMenu, springs, tabsOrFile } from "./home";
-  import { order, pieces } from "./mark";
+  import { edge, order, outline, pieces } from "./mark";
   import HomeLight from "./HomeLight.svelte";
   import HomeBackground from "./HomeBackground.svelte";
   import type { Bar, BarRow, Command, HomeSite, HomeState } from "./host";
@@ -124,6 +124,7 @@
       <button class="mark" tabindex="-1" aria-label="Yor" style:left="{x + wide / 2 - 42}px" style:top="{y - 98}px" onclick={() => turn++}>
         <svg width="96" height="96" viewBox="0 0 64 64" aria-hidden="true">
           <!-- The arms come in from their sides, then the foot from under them. Its tones are the space's, the foot the deepest (HomeMark.tones). -->
+          <path class="outline" d={outline} fill="#fff" stroke={edge} stroke-width="0.55" stroke-linejoin="round" />
           {#each order as i (i)}<path d={pieces[i]} fill={page.look.mark[[0, 1, 3][i]!]} style:--from={["0 14px", "-14px -8px", "14px -8px"][i]} style:animation-delay="{[230, 50, 90][i]}ms" />{/each}
         </svg>
       </button>
@@ -202,6 +203,8 @@
   .home.light { --lightGlyph: brightness(0) opacity(0.8); --k: 0 0 0; color-scheme: light; --box: #fff; --line: rgb(0 0 0 / 0.17); --quiet: rgb(0 0 0 / 0.4); --picked: rgb(0 0 0 / 0.09); }
   .mark { position: absolute; display: block; }
   .plays .mark path { animation: join var(--swing) backwards, show 0.22s ease-out backwards; }
+  /* Once the three have joined. */
+  .plays .mark .outline { animation: show 0.3s 0.55s ease-out backwards; }
   .plays .in { animation: rise var(--smooth) calc(var(--after) + var(--n) * 50ms) backwards; }
   .plays .site { animation: land var(--bouncy) backwards; }
   @keyframes join { from { translate: var(--from); } }
