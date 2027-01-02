@@ -87,10 +87,12 @@ class Icon(unittest.TestCase):
             # Nothing behind it: the corners, and between its arms.
             self.assertTrue(all(at[n][3] == 0 for n in (0, size - 1, size * (size - 1), size * size - 1, size * (size // 8) + size // 2)), logo.name)
             self.assertTrue([p for p in at if p[3] > 200 and min(p[:3]) > 225], logo.name)   # its white outline
-            # Its stem shows on a dark task bar.
+            # Its stem shows on a dark task bar: the outline runs down both its sides.
             stem = at[size * (size * 3 // 4) + size // 2]
             self.assertGreater(stem[3], 250, logo.name)
-            self.assertGreater(0.2126 * stem[0] + 0.7152 * stem[1] + 0.0722 * stem[2], 60, logo.name)
+            row = at[size * (size * 3 // 4):][:size]
+            for side in (row[:size // 2], row[size // 2 + 1:]):
+                self.assertTrue([p for p in side if p[3] > 200 and min(p[:3]) > 190], logo.name)
 
     def test_chromes_own_logos_are_yors(self):
         for name, data in icon.product_logos().items():
