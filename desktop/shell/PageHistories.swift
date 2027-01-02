@@ -42,6 +42,18 @@ extension Shared {
         pinnedCloses.formUnion(store.paneTabIDs(for: id).filter { pages[$0] != nil })
     }
 
+    /// Delete browsing data, in a page of `container` or of the profile itself: the lists of its tabs with no page, and of the
+    /// tabs that left the archive with it (`unlisted`). Chromium empties those of its open pages.
+    func forgetLists(_ range: BrowsingDataClear.Range, profilePath: String?, container: TabContainer?, unlisted: Set<UUID>) {
+        let profile = store.profileID(path: profilePath)
+        unlisted.forEach(PageHistoryStore.shared.forget)
+        guard container != nil || profile != nil || profilePath == nil else { return }
+        for tab in store.allTabs() where pages[tab.id] == nil && store.container(ofItem: tab.id)?.id == container?.id && !store.isIncognito(item: tab.id) {
+            guard container != nil || store.profileID(item: tab.id) == profile, PageHistoryStore.shared.load(tab.id)?.isCleared(by: range) == true else { continue }
+            PageHistoryStore.shared.forget(tab.id)
+        }
+    }
+
     func historyRests(_ id: UUID) {
         // Back on its pinned page, it loads from the server when clicked again, as in Arc (#1476).
         if pinnedCloses.remove(id) != nil, let home = store.item(id)?.tab?.url, PageHistoryStore.shared.load(id)?.goesWithPinnedClose(home: home) == true {

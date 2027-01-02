@@ -49,7 +49,10 @@ extension Shared {
                 guard let self, let browser else { return }
                 switch DesktopHistoryDeletion.heard(result, on: what, now: Date()) {
                 // In a container's tab it is the container's own history that goes.
-                case .cleared(let range): if TabContainerRule.clearsCommandBarHistory(inContainer: from.container) { self.store.clearHistory(range, profilePath: from.path) }
+                case .cleared(let range):
+                    let archived = Set(self.store.archive.map(\.id))
+                    if TabContainerRule.clearsCommandBarHistory(inContainer: from.container) { self.store.clearHistory(range, profilePath: from.path) }
+                    self.forgetLists(range, profilePath: from.path, container: from.container, unlisted: archived.subtracting(self.store.archive.map(\.id)))
                 case .deleted(let urls): self.store.forgetPagesDeletedInHistory(urls, profilePath: from.path)
                 case .nothing: break
                 }

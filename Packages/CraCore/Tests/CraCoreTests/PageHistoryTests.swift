@@ -93,4 +93,12 @@ struct PageHistoryTests {
         scrolled.scrollY = 42
         #expect(try d.decode(PageHistory.self, from: e.encode(scrolled)) == scrolled)
     }
+
+    /// Yor's Delete browsing data: the list of a tab with no page goes when it grew in the time that is deleted.
+    @Test func aListGoesWithTheHistoryOfItsTime() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let list = PageHistory(engine: .chromium, url: "https://a.example/", state: Data([1]), savedAt: now.addingTimeInterval(-3600))
+        #expect(list.isCleared(by: .allTime) && list.isCleared(by: .since(now.addingTimeInterval(-7200))) && list.isCleared(by: .before(now)))
+        #expect(!list.isCleared(by: .since(now.addingTimeInterval(-60))) && !list.isCleared(by: .before(now.addingTimeInterval(-7200))))
+    }
 }

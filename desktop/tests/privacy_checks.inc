@@ -67,9 +67,14 @@ void DeletedHistory() {
   n = Asked(tab, "clearBrowsingData");
   orders.clear();
   Expect(Answers(tab, n, "[['browser.clear_data.cookies'],4]") && Suggests("narwhal.example"), "the cookies alone take no history");
+  // An unloaded tab's Back and Forward list goes with it; a live page's is Chromium's to empty.
+  const std::string asleep = Tab("Petrel"), awake = Tab("Auk"), puffin = "https://side.test/Petrel", auk = "https://side.test/Auk";
+  Expect(Commits(asleep, puffin) && TellsList(asleep, puffin, "c3RhdGU=", 1) && Goes(asleep) && Commits(awake, auk) && TellsList(awake, auk, "c3RhdGU=", 1) && !Listed(asleep).empty(), "a tab with no page has its list");
   n = Asked(tab, "clearBrowsingData");
   Expect(!n.empty() && Answers(tab, n, "[['browser.clear_data.browsing_history'],4]"), "the next press is heard too, with the history");
   Settle();
+  Expect(Listed(asleep).empty() && !std::filesystem::exists(std::string(getenv("CRA_DATA_DIR")) + "/PageHistory/" + asleep + ".json") && !Listed(awake).empty(), "its list and the file are gone");
+  Expect(Act(asleep, "archive") && Act(awake, "archive") && Send("{\"do\":\"selectTab\",\"id\":\"" + tab + "\"}"), "both put away");
   Expect(!Suggests("narwhal.example") && !Suggests("beluga.example"), "nothing is left to suggest");
   Expect(Send(R"({"do":"library","title":"show","url":"archive"})") && !Has("narwhal.example") && Send(R"({"do":"library","title":"leave"})"), "nor in the archive");
 
@@ -225,17 +230,17 @@ void BehindTheLock() {
   Turn(main);
   Send(R"({"do":"activateWindow"})");
 
-  // The watched page changes.
-  orders.clear();
-  Expect(Do("notifyMe", watch, Quoted("title", "checkNow")), "looked at again");
-  Settle();
-  Expect(reads("$279.99"), "with news");
   // Another application's link for the space in use, or routed to it, would be hidden: a Little Window shows it (#2850).
   Expect(Send(R"({"do":"routes","title":"opens","url":"recent"})") && Send(R"({"do":"outsideLink","url":"https://small.test/meanwhile"})") && NewWindow(false) == 1 && Has("small.test/meanwhile"), "another application's link is shown outside the lock");
   cra_shell_window_closed(window.c_str());
   Turn(main);
   Expect(Send(R"({"do":"routes","title":"opens","url":"little"})") && Send(R"({"do":"activateWindow"})") && !Has("small.test/meanwhile"), "not in it");
 
+  // The watched page changes.
+  orders.clear();
+  Expect(Do("notifyMe", watch, Quoted("title", "checkNow")), "looked at again");
+  Settle();
+  Expect(reads("$279.99"), "with news");
   Settle();
   Expect(!Ordered("\"do\":\"notify\"") && !Has("Secret"), "which the computer doesn't tell");
 

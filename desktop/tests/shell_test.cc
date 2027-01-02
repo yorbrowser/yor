@@ -2728,7 +2728,6 @@ void Update(const std::string& what) {
 #include "library_checks.inc"
 #include "bar_checks.inc"
 #include "follow_more_checks.inc"
-#include "privacy_checks.inc"
 #include "page_history_checks.inc"
 #include "opening_checks.inc"
 #include "newer_checks.inc"
@@ -2753,6 +2752,7 @@ int main(int argc, char** argv) {
          "usage: shell_test make|check|fresh|live|live-again|archive|import|kept|sleep|sidebar|library|opening|privacy|locked|behind|released|easels|translate|translate-again|histories|histories-again|reading|places <ids>|onboarding|french|other|chosen");
   if (mode == "sidebar") std::ofstream(std::string(getenv("CRA_DATA_DIR")) + "/settings.json") << R"({"hasSeenImportPrompt": true, "nowPlayingArtworkGradient": true})";
   if (mode == "sidebar") std::ofstream(std::string(getenv("CRA_DATA_DIR")) + "/quick-action-scripts.json") << R"({"hop": "return 'https://example.org/hop/' + args[0];"})";
+#include "privacy_checks.inc"
   Expect(!Send("{\"do\":\"reopenTab\"}"), "no command before the start");
   if (mode == "french" || mode == "other" || mode == "chosen") {
     // Before the start, as the engine asks. The locales are beside the shell's folder, as in a package.
