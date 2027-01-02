@@ -1,5 +1,5 @@
 #!/bin/bash
-# test-package-repositories.sh <older version> <its folder> <newer version> <its folder> [debian] [debian12] [ubuntu] [ubuntu22] [fedora] [opensuse]: the
+# test-package-repositories.sh <older version> <its folder> <newer version> <its folder> [debian] [debian12] [ubuntu] [ubuntu22] [fedora] [opensuse] [arch]: the
 # repositories of scripts/package-repositories.sh, made of two published releases downloaded already and signed with a key made for the
 # run, served by their own Dockerfile. In a container of each distribution: Yor installed by apt, dnf or zypper, updated to the newer
 # release, and refused when the lists or the package aren't those signed. A second server stands for GitHub; GITHUB=1: GitHub itself, without the
@@ -8,7 +8,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 [ $# -ge 4 ] || { sed -n '2,5p' "$0" >&2; exit 2; }
 OLD="$1" OLD_AT="$(cd "$2" && pwd)" NEW="$3" NEW_AT="$(cd "$4" && pwd)"; shift 4
-[ $# != 0 ] || set -- debian ubuntu fedora opensuse
+[ $# != 0 ] || set -- debian ubuntu fedora opensuse arch
 WORK="$(mktemp -d "${TMPDIR:-/var/tmp}/yor-test-repositories.XXXXXX")"; POD="yor-repositories-$$"
 end() { podman pod rm -f "$POD" >/dev/null 2>&1 || true; podman rmi -f "$POD" >/dev/null 2>&1 || true; gpgconf --homedir "$WORK/gpg" --kill all 2>/dev/null || true; rm -rf "$WORK"; }
 trap end EXIT
@@ -30,8 +30,8 @@ if make "$NEW" "$NEW_AT" "$WORK/new" other 2>/dev/null; then fail "another key s
 echo "ok: made, with the last list kept, and an older version and another key refused"
 # The same lists over another package.
 mkdir -p "$WORK/github/desktop-v$OLD" "$WORK/github/desktop-v$NEW"
-for each in "$OLD_AT"/yor-browser*.{deb,rpm}; do cp --reflink=auto "$each" "$WORK/github/desktop-v$OLD/"; done
-for each in "$NEW_AT"/yor-browser*.{deb,rpm}; do cp --reflink=auto "$each" "$WORK/github/desktop-v$NEW/"; done
+for each in "$OLD_AT"/yor-browser*.{deb,rpm,pkg.tar.zst}; do cp --reflink=auto "$each" "$WORK/github/desktop-v$OLD/"; done
+for each in "$NEW_AT"/yor-browser*.{deb,rpm,pkg.tar.zst}; do cp --reflink=auto "$each" "$WORK/github/desktop-v$NEW/"; done
 cp -r --reflink=auto "$WORK/github" "$WORK/tampered"
 for each in "$WORK"/tampered/*/*; do printf x | dd of="$each" bs=1 seek=100000000 conv=notrunc status=none; done
 
@@ -56,6 +56,7 @@ for each in "$@"; do
     ubuntu22) image=ubuntu:22.04 kind=apt ;;
     fedora) image=fedora:latest kind=dnf ;;
     opensuse) image=opensuse/tumbleweed:latest kind=zypper ;;
+    arch) image=archlinux:latest kind=pacman ;;
     *) fail "no $each" ;;
   esac
   case "$image" in opensuse/*) from="registry.opensuse.org/$image" ;; *) from="docker.io/library/$image" ;; esac
@@ -70,6 +71,10 @@ for each in "$@"; do
     zypper) add='curl -fsSo /etc/zypp/repos.d/yor.repo http://localhost:8080/rpm/yor.repo'
       install='zypper --non-interactive --gpg-auto-import-keys refresh --force 2>&1 && zypper --non-interactive install -y yor-browser 2>&1' update='zypper --non-interactive refresh 2>&1 && zypper --non-interactive update -y yor-browser 2>&1'
       installed='rpm -q --qf "%{VERSION}" yor-browser' remove='zypper --non-interactive remove yor-browser && zypper clean --all' ;;
+    pacman) fingerprint="$(key test)"
+      add="pacman-key --init 2>&1; curl -fsS http://localhost:8080/yor.asc | pacman-key --add - 2>&1; pacman-key --lsign-key $fingerprint 2>&1; curl -fsS http://localhost:8080/arch/yor.conf >> /etc/pacman.conf"
+      install='pacman -Syyu --noconfirm yor-browser 2>&1' update='pacman -Syu --noconfirm 2>&1'
+      installed='pacman -Q yor-browser | sed "s/.* //; s/-[0-9]*$//"' remove='pacman -Rns --noconfirm yor-browser && rm -f /var/cache/pacman/pkg/yor-browser* /var/lib/pacman/sync/yor*' ;;
   esac
   must() { inside "$each" "$1" > "$WORK/log" 2>&1 || { tail -40 "$WORK/log"; fail "$each: $2"; }; }
   has() { [ "$(inside "$each" "$installed" 2>/dev/null || true)" = "${1/-/\~}" ] || fail "$each has $(inside "$each" "$installed" 2>&1 || true) and not $1"; }
@@ -87,10 +92,10 @@ for each in "$@"; do
   must "$remove" "does not remove"
   serve "$WORK/new" "$WORK/tampered"
   if inside "$each" "$install" > "$WORK/log" 2>&1 || inside "$each" "$installed" 2>/dev/null | grep -q "^[0-9]"; then tail -20 "$WORK/log"; fail "$each installed a package that isn't the signed list's"; fi
-  grep -qiE "hash sum mismatch|checksum|digest" "$WORK/log" || { tail -20 "$WORK/log"; fail "$each refused another package for another reason"; }
+  grep -qiE "hash sum mismatch|checksum|digest|corrupted" "$WORK/log" || { tail -20 "$WORK/log"; fail "$each refused another package for another reason"; }
   serve "$WORK/other" "$WORK/github"
   if inside "$each" "$install" > "$WORK/log" 2>&1 || inside "$each" "$installed" 2>/dev/null | grep -q "^[0-9]"; then tail -20 "$WORK/log"; fail "$each took lists signed with another key"; fi
-  grep -qiE "missing key|NO_PUBKEY|signature|signing key" "$WORK/log" || { tail -20 "$WORK/log"; fail "$each refused another key for another reason"; }
+  grep -qiE "missing key|NO_PUBKEY|signature|signing key|unknown trust" "$WORK/log" || { tail -20 "$WORK/log"; fail "$each refused another key for another reason"; }
   echo "ok: $each refuses another package and another key"
   podman rm -f -t 0 "$POD-$each" > /dev/null
 done
