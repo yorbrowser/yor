@@ -4,7 +4,7 @@ import Foundation
 /// holds it to, but for what names the Mac.
 public enum DesktopShortcuts {
     /// Commands whose words are this app's own.
-    static let own: Set<String> = ["connectAgent", "importData", "installApp", "recentTab"]
+    static let own: Set<String> = ["connectAgent", "importData", "installApp", "recentTab", "maxAsk", "maxCompare", "maxExplain", "maxFile", "maxResume", "maxSettings"]
 
     public static func description(of id: String, name: String) -> String {
         if let text = table[id] { return L10n.lookup(text) }
@@ -35,6 +35,12 @@ public enum DesktopShortcuts {
         "copyURL": L10n.key("Copy the page’s URL."),
         "copyURLMarkdown": L10n.key("Copy the page’s title and URL as a Markdown link."),
         "pasteAndGo": L10n.key("Open the copied link as a new tab, or search the copied text. In a text field it just pastes."),
+        "maxAsk": L10n.desktopKey("Ask your own AI model a question about the page."),
+        "maxCompare": L10n.desktopKey("Ask your own AI model to compare the two pages side by side."),
+        "maxExplain": L10n.desktopKey("Have your own AI model explain the text selected on the page."),
+        "maxFile": L10n.desktopKey("Ask your own AI model about the PDF or picture in the tab."),
+        "maxResume": L10n.desktopKey("Have your own AI model tell what this space’s tabs were about, and which to take up first."),
+        "maxSettings": L10n.desktopKey("Add your key or a local model, and choose what Max does."),
         "find": L10n.key("Search for text on the page."),
         "findNext": L10n.key("Jump to the next match."),
         "findPrevious": L10n.key("Jump to the previous match."),

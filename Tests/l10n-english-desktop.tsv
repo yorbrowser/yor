@@ -229,3 +229,11 @@ Packages/CraCore/Sources/CraCore/DesktopMaxWire.swift	Content-Type	an HTTP heade
 Packages/CraCore/Sources/CraCore/DesktopMaxWire.swift	Accept	an HTTP header
 Packages/CraCore/Sources/CraCore/DesktopMaxWire.swift	\n\nAnswer with one JSON object and nothing else, following this JSON schema:\n	asked of a model
 Packages/CraCore/Sources/CraCore/DesktopMaxWire.swift	HTTP %@	the protocol's own number
+desktop/shell/MaxTransfer.swift	GET	the request's method
+desktop/shell/MaxTransfer.swift	POST	the request's method
+desktop/shell/MaxTransfer.swift	Yor	the request's User-Agent
+desktop/shell/Shell+Bar.swift	Web	a row's id
+desktop/shell/Shell+Max.swift	English	the language's name, said to the model
+desktop/shell/Shell+Max.swift	(s=>s==='plain'?'plain'+(getSelection()?.toString()||'').slice(0,%@):s)(%@)	a script
+desktop/shell/Shell+MaxSettings.swift	Ollama	a program's name
+desktop/shell/Shell+MaxSettings.swift	LM Studio	a program's name

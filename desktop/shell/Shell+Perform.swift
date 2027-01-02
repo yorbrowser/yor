@@ -27,12 +27,13 @@ extension Shell {
     /// Whether this app has the command yet: one that would do nothing isn't listed and leaves its keys to the page.
     static func has(_ id: String) -> Bool {
         if id == "checkForUpdates" { return Shared.running?.updates.version != nil }
+        if maxCommands.contains(id) { return true }
         return engineCommands.contains(id) || own.contains(id) || moreCommands.contains(id) || splitCommands.contains(id) || findCommands.contains(id) || captureCommands.contains(id) || LiveFolderPluginStore.shared.entry(forCommand: id) != nil
             || ["item", "space", "moveTabToSpace", "splitPane"].contains { id.hasPrefix($0) && Int(id.dropFirst($0.count)) != nil }
     }
 
     static func offers(_ id: String, store: SidebarStore) -> Bool { has(id) && TabGroupEdits.offers(action: id, cards: store.settings.folderCards) }
-    func offers(_ id: String) -> Bool { Self.offers(id, store: store) && (id != "stayOnTop" || shared.windowsFloat) && (id != "setDefaultBrowser" || !shared.isDefaultBrowser) }
+    func offers(_ id: String) -> Bool { Self.offers(id, store: store) && (!Self.maxCommands.contains(id) || offersMax(id)) && (id != "stayOnTop" || shared.windowsFloat) && (id != "setDefaultBrowser" || !shared.isDefaultBrowser) }
 
     /// Whether this window has what a command needs (AppDelegate.meets): the command bar leaves out one without it.
     func meets(_ need: CommandNeed) -> Bool {
@@ -151,6 +152,7 @@ extension Shell {
             }
         }
         if Self.findCommands.contains(id) { return perform(find: id) }
+        if Self.maxCommands.contains(id) { return perform(max: id) }
         if let peek = shownPeek, perform(peek: id, on: peek, held: held) { return }
         if Self.engineCommands.contains(id) { return order(id == "reload" && refreshesWithoutCache(tabBefore) ? "hardReload" : id, id: tabBefore) }
         if addLiveFolder(command: id) { return }

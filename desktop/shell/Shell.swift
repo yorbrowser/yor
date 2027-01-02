@@ -195,6 +195,8 @@ struct ShellCommand: Decodable {
         /// Shell+Agents.swift: `title` pressed on an agent's pill, card or banner, or in its settings. From the engine: what a page an
         /// agent drives says.
         case agents, agentPage
+        /// Yor Max (Shell+Max.swift): `title` done on its card, about the turn `n` and what is at `x` in it, or in its settings.
+        case max
         /// Settings ▸ System ▸ Environment ▸ Sites…: `title` done to the site `id`.
         case keepActive
         /// From the engine (Shell+System.swift): `title`, what it tells of the computer: the shortcut everywhere, the power, the idle time.
@@ -597,6 +599,9 @@ struct ShellState: Encodable {
     var agents: AgentsState?
     var headers: [HeaderBannerState]?
     var handoff: HandoffBannerState?
+    /// Yor Max's card over the pages (Shell+Max.swift), and whether a menu has its rows.
+    var max: MaxCardState?
+    var maxOffers: [String]?
     /// DesktopIconTurns: the icons that came, by tab, host and profile.
     var icons: [String: Int]?
 
@@ -692,6 +697,10 @@ final class Shell {
     var translateSelection: TranslateSelection?
     @ObservationIgnored var selections = 0
     var notifyMe: NotifyMe?
+    /// Yor Max's card (Shell+Max.swift), how many there were, and the question on its way.
+    var maxCard: MaxCard?
+    @ObservationIgnored var maxCards = 0
+    @ObservationIgnored var maxTask: Task<Void, Never>?
     /// The import window, while it is open.
     var importFlow: ImportFlow?
     var asking: Asking?
@@ -981,7 +990,7 @@ final class Shell {
            newTabBelow: store.settings.newTabButtonAtTop ? nil : true, newTabPaste: newTabPaste, look: appearance, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
             stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, swipeOff: store.settings.swipeBetweenSpaces ? nil : true, tabCards: store.settings.tabHoverCard ? true : nil, tipKeys: tipKeys, tip: tip, picks: picksState, held: heldOverList, extensionLook: DesktopExtensionLook(store.settings, offset: shared.extensionLook.offset ?? .init(), corner: shared.extensionLook.corner ?? .init()), sidePanel: sidePanel, sidePanels: sidePanelPages, groups: groupsState, player: playerState, fullScreen: store.window(window).fullScreen ? true : nil, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true, refreshMenu: top.refreshMenu ? true : nil,
            appMenu: appMenu, reloadMenu: reloadMenu, editAddress: editAddress, update: updateWindow, updateCard: incognito ? nil : shared.updates.banner, essentials: essentials, capture: captureState, shutter: shutters == 0 ? nil : shutters, portrait: portraitState, shares: sharesState, shareCra: elsewhere ? nil : shareCraState, launches: launches ? true : nil, loadingSince: store.selectedTabID.flatMap { pageNavs[$0]?.since }, loadingStill: LoadingIndicator.animates(isKey: false, isMain: inFront, powerSaving: shared.savesPower) ? nil : true,
-           flat: FlatLook.draws(reduceTransparency: false, powerSaving: shared.savesPower) ? true : nil, agents: agents.pills.state, headers: headerBanners, icons: shared.icons.turns)
+           flat: FlatLook.draws(reduceTransparency: false, powerSaving: shared.savesPower) ? true : nil, agents: agents.pills.state, headers: headerBanners, max: maxCardState, maxOffers: maxOffers, icons: shared.icons.turns)
     }
 
     /// A Little Window's: no tabs, and the space "Open in" names for its colours.
@@ -1354,6 +1363,7 @@ final class Shell {
         case .hiddenPage: return HiddenPage.told(command)
         case .agentPage: return shared.agentPage(command)
         case .agents: return run(agents: command)
+        case .max: return run(max: command)
         case .reopenTab:
             return reopenClosed()
         // A Peek's card in the player: it comes back with its tab (#3323).

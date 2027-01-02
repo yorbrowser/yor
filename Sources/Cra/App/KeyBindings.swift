@@ -557,6 +557,17 @@ extension KeyBindingRegistry {
             list.append(KeyAction(id: "moveTabToSpace\(n)", name: L10n.key("Move Tab to Space \(n)"), section: .spaces,
                                   shortcuts: [Shortcut("\(n)", [.command, .control])], inCommandBar: false))
         }
+        #if !canImport(Darwin)
+        // Yor Max, by the person's own model (desktop/shell/Shell+Max.swift). Listed once there is one.
+        list += [
+            KeyAction(id: "maxAsk", name: L10n.desktopKey("Ask Max About This Page…"), section: .none, shortcuts: [], triggers: ["ask", "ai", "summarize", "question"]),
+            KeyAction(id: "maxCompare", name: L10n.desktopKey("Compare Two Panes with Max…"), section: .none, shortcuts: [], triggers: ["compare", "ai"]),
+            KeyAction(id: "maxExplain", name: L10n.desktopKey("Explain the Selection with Max"), section: .none, shortcuts: [], triggers: ["explain", "ai"]),
+            KeyAction(id: "maxFile", name: L10n.desktopKey("Ask Max About This File…"), section: .none, shortcuts: [], triggers: ["pdf", "ai"]),
+            KeyAction(id: "maxResume", name: L10n.desktopKey("Where Was I?"), section: .none, shortcuts: [], triggers: ["resume", "ai"]),
+            KeyAction(id: "maxSettings", name: L10n.desktopKey("Yor Max Settings"), section: .none, shortcuts: [], triggers: ["max", "ai", "api key"]),
+        ]
+        #endif
         return list
     }()
 }

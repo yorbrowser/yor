@@ -4,7 +4,7 @@ import Foundation
 /// the desktop app does is listed: a switch with no effect would be a lie.
 public enum DesktopSettings {
     public enum Page: String, CaseIterable, Codable, Sendable {
-        case sync, general, profiles, addressBar, sidebar, pages, appIcon, commandBar, previews, behavior, newTabs, views, containers, extensions, shortcuts, about, environment, reports, privacy, agents
+        case sync, general, profiles, addressBar, sidebar, pages, appIcon, commandBar, previews, behavior, newTabs, views, containers, extensions, shortcuts, about, environment, reports, privacy, max, agents
 
         /// The tab it is, or is listed in.
         public var tab: SettingsTab {
@@ -18,7 +18,7 @@ public enum DesktopSettings {
             case .shortcuts: .shortcuts
             case .about, .environment, .reports: .system
             case .privacy: .privacy
-            case .agents: .ai
+            case .max, .agents: .ai
             }
         }
 
@@ -27,7 +27,7 @@ public enum DesktopSettings {
             case .sync, .general, .profiles: tab.title
             // The Mac's page is Reports; there are none here but this.
             case .reports: L10n.tr("Performance")
-            case .addressBar, .sidebar, .pages, .appIcon, .about, .environment, .commandBar, .previews, .behavior, .newTabs, .views, .containers, .agents: listed?.title ?? tab.title
+            case .addressBar, .sidebar, .pages, .appIcon, .about, .environment, .commandBar, .previews, .behavior, .newTabs, .views, .containers, .max, .agents: listed?.title ?? tab.title
             case .privacy, .extensions, .shortcuts: tab.title
             }
         }
@@ -361,7 +361,7 @@ public enum DesktopSettings {
         // DesktopProfiles, DesktopExtensionList and DesktopAppIcon have their cards.
         // Under the list (Extensions.svelte), as the Mac's pane has them.
         case .extensions: [(L10n.tr("Popups"), ["extensionPopupsAttachedToIcon"]), (L10n.tr("Side panels"), ["sidePanelHeaderAbove"])]
-        case .profiles, .shortcuts, .appIcon, .agents: []
+        case .profiles, .shortcuts, .appIcon, .max, .agents: []
         // DesktopPerformance's.
         case .reports: []
         }

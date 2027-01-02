@@ -145,7 +145,16 @@ extension Shell {
         let words = s.pillName == nil ? nil : CommandBarSpaceRow.words
         return BarState.Row(id: s.id, kind: kind, title: words?.lead ?? s.title, detail: detail, url: s.url,
                             symbol: s.symbol, trailing: trailing, pill: s.pillName, tail: words.flatMap { $0.tail.isEmpty ? nil : $0.tail }, space: named.map { .init(emoji: $0.emoji, symbol: $0.symbol, image: Self.picture($0.iconImage), tinted: $0.tintsIconImage ? true : nil) }, icon: icon(ofCommand: s.kind),
-                            arrow: s.tabID != nil || s.id == "askChatGPT", deletable: deletable && s.tabID == nil)
+                            arrow: s.tabID != nil || s.id == "askChatGPT" || s.id.hasPrefix(Self.maxRow), deletable: deletable && s.tabID == nil)
+    }
+
+    /// "Ask Max" for what is typed, and with a model that searches the web, that as well: where "Ask ChatGPT" is on the Mac.
+    static let maxRow = "askMax"
+    func maxRows(_ query: String) -> [Suggestion] {
+        guard little == nil, !incognito, commandBar.scope == nil else { return [] }
+        return [(DesktopMax.Feature.answer, Self.maxRow, L10n.desktop("Ask Max")), (.webSearch, Self.maxRow + "Web", L10n.desktop("Ask Max on the web"))].compactMap { feature, id, words in
+            yorMax.offers(feature) ? Suggestion(id: id, kind: .search, title: query, subtitle: "", url: nil, faviconKey: nil, symbol: "sparkles", trailing: words, score: 0) : nil
+        }
     }
 
     func makeBar() {
@@ -244,6 +253,7 @@ extension Shell {
     /// MainWindowController.handleCommit, for one window.
     private func commit(_ s: Suggestion?, typed: String, mode: CommandBarMode) {
         if little != nil { return commit(little: s, typed: typed) }
+        if let s, s.id.hasPrefix(Self.maxRow) { return answerWithMax(s.title, web: s.id == Self.maxRow + "Web") }
         let query = commandBar.query, before = shownNow
         // The open tab this pick chose, or the empty one its page filled.
         var picked: UUID?

@@ -149,6 +149,12 @@ final class Shared {
     let performance = PerformanceRecorder()
     /// The person's keys, in the computer's own store.
     let secrets = SecretStore(keeper: ComputerSecrets.keeper)
+    /// Yor Max (Max.swift), by one of them.
+    @ObservationIgnored private(set) lazy var yorMax: Max = {
+        let max = Max(secrets: secrets)
+        max.tells = { [weak self] in self?.current?.toast($0, stays: Shell.newsToastTime) }
+        return max
+    }()
     /// What the menu of the icon asked for before there was a window.
     @ObservationIgnored var launchAsked: ShellCommand?
     /// One of Cra's windows is in front of the other applications'.
@@ -221,6 +227,7 @@ final class Shared {
         sync = SettingsSyncService(store: store, clock: LiveScheduler.shared)
         suggestions = SuggestionEngine(store: store, bindings: bindings)
         suggestions.extensionCommands = { [weak self] in self?.current?.extensions.commands ?? [] }
+        suggestions.maxRows = { [weak self] in self?.current?.maxRows($0) ?? [] }
         suggestions.commandNeedMet = { [weak self] in self?.current?.meets($0) ?? true }
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         encoder.dateEncodingStrategy = .iso8601

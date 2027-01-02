@@ -41,6 +41,7 @@
   import { settling, settlingSpeed, underAlpha } from "./swipe";
   import Switcher from "./Switcher.svelte";
   import Capture from "./Capture.svelte";
+  import MaxCard from "./MaxCard.svelte";
   import PageOver from "./PageOver.svelte";
   import Portrait from "./Portrait.svelte";
   import { over as pageOver } from "./pages.svelte";
@@ -807,6 +808,8 @@
     {/if}
     {#if shell.boost}{#key shell.boost.editor.id}<BoostEditor above={shell.caption ? buttonsEnd + 6 : 0} editor={shell.boost.editor} width={around} height={tall} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}{/if}
     <PageOver extras={shell.page} {spot} {hung} float={shell.floatBar} {cover} {send} />
+    {const answers = $derived(shell.max && ((shell.max.page ? spot(shell.max.page) : undefined) ?? whole))}
+    {#if shell.max && answers}{#key shell.max.n}<MaxCard card={shell.max} at={answers} {cover} {send} />{/key}{/if}
     <Agents agents={shell.agents} headers={shell.headers} {spot} {whole} {round} {cover} {send} />
     {@render captures()}
     {#if shell.bar && !shell.home?.searching}<CommandBar bar={shell.bar} dark={shell.incognito} {send} />{/if}

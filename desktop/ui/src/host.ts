@@ -244,7 +244,19 @@ export interface TranslationSettings { installed: TranslationRow[]; always: Tran
 export interface NotifyMeState { page: string; lookFor: string; interval: string; often: { id: string; title: string }[]; watched: boolean; problem?: string }
 export interface WatchesState { rows: { id: string; name: string; lookFor: string; interval: string; what: string; status: string; checking?: boolean }[]; often: { id: string; title: string }[] }
 export interface LinkHandlersState { groups: { id: string; name?: string; rows: { n: number; host: string; detail: string; scheme: string; tip: string }[] }[] }
-export interface SettingsState { agents?: AgentSettings;
+/** Settings ▸ AI ▸ Max (Shell+MaxSettings.swift). Of the key only its last letters are told. */
+export interface MaxSettings {
+  title: string; line: string; on: boolean; connected: boolean; paused: boolean; provider?: string; name: string; key?: string; note?: string;
+  providers: { id: string; name: string; note: string; key: boolean; page: boolean }[]; local: { value: string; title: string }[];
+  connecting: boolean; notice?: string; failed: boolean; spent: string; uses: { title: string; model: string; detail: string }[]; excluded: string[];
+}
+/** Yor Max's card (Shell+Max.swift). What a model wrote is only ever text. `page`: none when it is the window's. */
+export interface MaxTurn {
+  n: number; question: string; note?: string; text: string; /** From, and how many. */ bold?: number[]; quotes: { text: string; state: "verified" | "missing" | "waiting"; site?: string }[];
+  table?: { left: string; right: string; rows: string[][] }; sources: { title: string; site: string }[]; steps: { title: string; why: string }[]; problem?: string; settings?: boolean; again?: boolean; busy: boolean;
+}
+export interface MaxCard { n: number; page?: string; title: string; turns: MaxTurn[]; placeholder?: string; strong?: boolean; busy: boolean; by: string; /** On a pale card, and a dark one. */ tone: string[] }
+export interface SettingsState { agents?: AgentSettings; max?: MaxSettings;
   /** What the search finds, once something is typed; and the row a pick went to, lit for a moment. */
   found?: FoundSetting[]; lit?: { row: string; n: number };
   /** Block lists ▸ Advanced…, while it is open. */
@@ -282,7 +294,7 @@ export interface UpdateState {
   progress?: number; label?: string; notes?: string[];
 }
 export interface ShellState {
-  agents?: AgentsState; headers?: HeaderBanner[]; handoff?: HandoffBanner;
+  agents?: AgentsState; headers?: HeaderBanner[]; handoff?: HandoffBanner; max?: MaxCard; maxOffers?: string[];
   /** The language Cra is in, none for English; and once, when asked (`texts`), its translations (l10n.ts). */
   language?: string; texts?: Record<string, string>;
   window: string; incognito: boolean;
@@ -534,7 +546,7 @@ export interface PermissionState { n: number; question: string; message: string;
 export interface PageExtras {
   link?: { page: string; address: string; lead: string; emphasis: string; trail: string; fill: string };
   /** `matches`: "2/7"; `none`: nothing found. `focus` goes up as the field takes the keys. */
-  find?: { page: string; query: string; matches?: string; none?: boolean; focus: number };
+  find?: { page: string; query: string; matches?: string; none?: boolean; focus: number; /** Max can be asked. */ ask?: boolean };
   popups?: { page: string; title: string; heading: string; rows: { n: number; title: string; url: string }[]; all?: string; allow?: string; allowed?: boolean }[];
   history?: { n: number; page: string; forward: boolean; rows: { n: number; title: string; url: string }[]; fill: string; hover: string; ink: string };
   /** A page's own dialog, over it. */
@@ -562,6 +574,7 @@ export type Command =
   /** `title` done over the page `id`, or the one shown. */
   | { do: "page"; title: string; id?: string; n?: number; on?: boolean; text?: string }
   /** Pressed on an agent's pill, card or line, of the page `id`; or in Settings ▸ AI ▸ Agents, for the agent `name` or the profile `id`. */
+  | { do: "max"; title: string; name?: string; text?: string; url?: string; on?: boolean; n?: number; x?: number }
   | { do: "agents"; title: string; id?: string; name?: string; on?: boolean }
   /** "close", "menu", "menuClosed" or a pick of the Aa menu's, on the Reader over the page `id`. */
   | { do: "reader"; id: string; title: string }

@@ -3,6 +3,7 @@
   import { t } from "./l10n";
   import type { Command, PinShortcut, SettingRow, SettingsState, ShortcutRow } from "./host";
   import AgentSettings from "./AgentSettings.svelte";
+  import MaxSettings from "./MaxSettings.svelte";
   import AppIcons from "./AppIcons.svelte";
   import BlockLists from "./BlockLists.svelte";
   import MemberCard from "./MemberCard.svelte";
@@ -315,6 +316,8 @@
       <Extensions list={settings.extensions} plugins={settings.plugins} {send} {cards} />
     {:else if settings.agents}
       <AgentSettings agents={settings.agents} {send} {cards} />
+    {:else if settings.max}
+      <MaxSettings max={settings.max} {send} {cards} />
     {:else if settings.containers}
       <Containers page={settings.containers} {send} {cards} />
     {:else if settings.profiles}

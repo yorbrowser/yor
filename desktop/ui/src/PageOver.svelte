@@ -61,6 +61,8 @@
 
   const find = $derived(extras?.find), at = $derived(find && spot(find.page));
   // [MainWindowController.refitFindPanel] It is under that bar, and moves as it does.
+  /** With Ask, room for its button. */
+  const finds = $derived(Math.min(look.find.width + (find?.ask ? 62 : 0), at ? at.w - 2 * look.find.inset : Infinity));
   const below = $derived(find ? (hung?.(find.page) ?? 0) : 0);
   let moved = $state(0);
   let field = $state<HTMLInputElement>();
@@ -133,16 +135,17 @@
 {/each}
 
 {#if find && at}
-  <div class="find" role="search" style:left="{at.x + at.w - look.find.width - look.find.inset}px" style:top="{at.y + look.find.inset}px" style:width="{look.find.width}px" style:height="{look.find.height}px"
+  <div class="find" role="search" style:left="{at.x + at.w - finds - look.find.inset}px" style:top="{at.y + look.find.inset}px" style:width="{finds}px" style:height="{look.find.height}px"
     style:padding-right="{look.find.trailing}px" style:translate="0 {below}px" style:transition={float && moves() ? `translate ${float.ms[float.out ? 0 : 1]}ms ${float.out ? "ease-out" : "ease-in"}` : undefined} ontransitionend={(e) => { if (e.target === e.currentTarget) moved++; }}
-    {@attach cover(at.x, at.y, at.w, below, moved)}>
+    {@attach cover(at.x, at.y, at.w, below, moved, finds)}>
     <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M11.400 7.200a4.200 4.200 0 1 1-8.400 0 4.200 4.200 0 0 1 8.400 0ZM10.300 10.300l3 3" /></svg>
-    <input bind:this={field} bind:value={typed} oninput={() => { told.push(typed); act("find", { text: typed }); }} onkeydown={key} placeholder={t("Find in page...")} aria-label={t("Find in page")} spellcheck="false" autocomplete="off" />
+    <input bind:this={field} bind:value={typed} oninput={() => { told.push(typed); act("find", { text: typed }); }} onkeydown={key} placeholder={find.ask ? t("Find or ask…") : t("Find in page...")} aria-label={find.ask ? t("Find or ask…") : t("Find in page")} spellcheck="false" autocomplete="off" />
     {#if find.matches}<span class="count">{find.matches}</span>
       {#each [[t("Previous"), look.find.up, "findPrevious"], [t("Next"), look.find.down, "findNext"]] as [name, path, verb]}
         <button aria-label={name} onclick={() => act(verb!)}><svg width={look.find.arrowBox[0]} height={look.find.arrowBox[1]} fill="none" stroke="currentColor" stroke-width={look.find.arrowLine} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={path} /></svg></button>
       {/each}
     {:else if find.none}<span class="none" style:color={look.find.red}>{t("NOT FOUND")}</span>{/if}
+    {#if find.ask}<button class="ask" disabled={!typed.trim()} onclick={() => act("findAsk", { text: typed })}>{t("Ask")}</button>{/if}
     <button class="close" aria-label={t("Close")} onclick={() => act("findClose")}><svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M1.500 1.500l7 7M8.500 1.500l-7 7" /></svg></button>
   </div>
 {/if}
@@ -179,6 +182,9 @@
   .none { margin-right: 8px; font-size: 10px; font-weight: 500; letter-spacing: 0.6px; white-space: nowrap; }
   .find button { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: 6px; }
   .find button:hover { background: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.1)); }
+  .find .ask { width: auto; height: 24px; margin: 0 4px; padding: 0 10px; border-radius: 6px; color: #fff; font-size: 12px; font-weight: 600; background: var(--accent); }
+  .find .ask:hover { background: var(--accent); filter: brightness(1.08); }
+  .find .ask:disabled { opacity: 0.55; }
   .count ~ .close { margin-left: 6px; }
   .veil { position: absolute; inset: 0; z-index: 5; }
   .history { --blank: 0.35; position: absolute; box-sizing: border-box; outline: 0; color: var(--ink); background: var(--fill); filter: drop-shadow(0 1.5px 3px rgb(0 0 0 / 0.2)); }

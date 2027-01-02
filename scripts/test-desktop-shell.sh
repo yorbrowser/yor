@@ -110,6 +110,10 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
   (cd "$test_dir/agents"; export CRA_DATA_DIR="$test_dir/agents" CRA_RESOURCES="$test_dir/with-mcp" CRA_AGENT_CONFIG_HOME="$test_dir/agents-home"
    PORTS_BEFORE="$(cat /proc/net/tcp /proc/net/tcp6 2>/dev/null | awk "\$4 == \"0A\" {print \$2}" | tr "\n" " ")" python3 /src/desktop/tests/agents_client.py "$test_dir/with-mcp/yor-mcp" "$test_dir/agents" "$test_dir/control" & client=$!
    "$test_dir/shell_test" agents "$test_dir/control"; wait $client)
+  # Yor Max, on services of its own that speak as the real ones.
+  mkdir "$test_dir/max"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/max/settings.json"
+  python3 desktop/tests/max_server.py "$test_dir/max-asked" 8098 Packages/CraCore/Sources/CraCore/DesktopMaxProviders.swift & max=$!; : > "$test_dir/max-asked"
+  CRA_DATA_DIR="$test_dir/max" CRA_TEST_NO_KEYRING=1 CRA_TEST_MAX_BASE=http://127.0.0.1:8098 CRA_TEST_MAX_QUIET=3 "$test_dir/shell_test" max "$test_dir/max-asked"; kill $max
   # The computer in a language Cra has, and in one it does not.
   mkdir -p "$test_dir/package/yor" "$test_dir/package/locales"; ln -s /src/resources/* "$test_dir/package/yor"; touch "$test_dir/package/locales"/{en-US,fr,fr_FEMININE,nl}.pak
   cp desktop/linux/update.sh "$test_dir/package/yor/"; mkdir "$test_dir/reopened"; printf "#!/bin/sh\ntouch \"\${0%%/*}/open\"\n" > "$test_dir/reopened/yor-browser"; chmod 755 "$test_dir/reopened/yor-browser"

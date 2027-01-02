@@ -2,14 +2,18 @@
 <script lang="ts">
   import AgentFace from "./AgentFace.svelte";
   import { t } from "./l10n";
-  let { name }: { name: "little" | "agents" } = $props();
+  let { name }: { name: "little" | "agents" | "max" } = $props();
   /** How far from the middle, how large and how turned. */
   const faces = [[-300, -14, 34, -12], [-238, 30, 22, 8], [-190, -34, 18, -20], [-150, 22, 40, 14], [170, -26, 26, 10], [222, 26, 38, -10], [290, -20, 22, 18], [340, 30, 30, -6]] as const;
+  const star = "M12 0c1.100 7.200 4.800 10.900 12 12-7.200 1.100-10.900 4.800-12 12-1.100-7.200-4.800-10.900-12-12C7.200 10.900 10.900 7.200 12 0Z";
 </script>
 
 <div class={["band", name]} aria-hidden="true">
   {#if name === "little"}
     <div><div><i></i><i></i><i></i><em>{t("Work")}</em><span><svg width="5" height="6" viewBox="0 0 5 6"><path d="M1.300 2.500V1.700a1.200 1.200 0 0 1 2.400 0v.8M.5 2.500h4V6h-4Z" fill="currentColor" stroke="currentColor" stroke-width=".5" /></svg>yorbrowser.com</span><b>{t("Open in Work ⌘O").replace("⌘", `${t("Ctrl")}+`)}</b></div><p></p></div>
+  {:else if name === "max"}
+    {#each faces as [x, y, size, turn] (x)}<span class="face" style:translate="{x}px {y}px" style:rotate="{turn}deg"><svg width={size} height={size} viewBox="0 0 24 24" fill="#fff" fill-opacity="0.28"><path d={star} /></svg></span>{/each}
+    <strong><svg width="50" height="50" viewBox="0 0 24 24" fill="#fff"><path d={star} /></svg>{t("Max")}</strong>
   {:else}
     {#each faces as [x, y, size, turn] (x)}<span class="face" style:translate="{x}px {y}px" style:rotate="{turn}deg"><AgentFace side={size} fill="#1c1c1f" outline="#fff" still /></span>{/each}
     <strong><AgentFace side={54} fill="#1c1c1f" outline="#fff" still />{t("Agents")}</strong>
@@ -23,6 +27,7 @@
   :global(.body):has(> .band) { scrollbar-gutter: auto !important; padding-inline: 64px !important; }
   .band.little { height: 135px; background: light-dark(rgb(255 161 163), rgb(222 125 133)); }
   .band.agents { height: 125px; margin-bottom: 20px; background: rgb(97 79 219); }
+  .band.max { height: 125px; margin-bottom: 20px; background: linear-gradient(100deg, rgb(56 61 255), rgb(150 72 232) 60%, rgb(236 92 160)); }
   .band > * { grid-area: 1 / 1; }
   .little > div { align-self: end; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; width: min(562px, 100% - 64px); height: 88px; margin-bottom: -8px; border-radius: 6px; overflow: hidden; background: rgb(255 255 255 / 0.4); }
   .little > div > div { display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; font-size: 7.5px; color: rgb(0 0 0 / 0.55); }

@@ -91,6 +91,10 @@ final class SuggestionEngine {
     var safariEngineCommand: () -> String? = { nil }
     /// The extensions of the browser window's page in front, as Arc's "Extension: <name>" rows (ExtensionCommand, #1580).
     var extensionCommands: () -> [ExtensionCommand.Item] = { [] }
+    #if !canImport(Darwin)
+    /// Yor Max's rows for what is typed, which is no address (desktop/shell/Shell+Bar.swift).
+    var maxRows: (String) -> [Suggestion] = { _ in [] }
+    #endif
     /// Whether the window in front has what a command needs to do anything; one without it isn't listed (CommandNeed, #3207).
     var commandNeedMet: (CommandNeed) -> Bool = { _ in true }
     /// Whether the icon of an extension that made a tab group is on hand for that group's row, by the group (GroupIcon).
@@ -275,6 +279,11 @@ final class SuggestionEngine {
                                     faviconKey: site.host, symbol: "magnifyingglass", trailing: ChatGPTCommandBar.ask, score: 0),
                          at: ChatGPTCommandBar.askRowIndex(rowCount: items.count))
         }
+        #if !canImport(Darwin)
+        if query.trimmingCharacters(in: .whitespaces).count > 2, !isAddress(query) {
+            items.insert(contentsOf: maxRows(query), at: ChatGPTCommandBar.askRowIndex(rowCount: items.count))
+        }
+        #endif
         // Rows are scored without their subtitles; only the ones listed get them (#617). The bar holds
         // Arc's MaxSuggestions and shows five, the rest a scroll away (#805).
         result.items = items.prefix(maxListedRows).map(finished)

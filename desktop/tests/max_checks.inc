@@ -1,0 +1,252 @@
+// Yor Max (shell_test max <log>), against max_server.py, which writes down all it is asked. The pages are as little as what their
+// scripts answer. A part of shell_test.cc.
+
+std::string max_log;
+std::string Logged() { std::ifstream in(max_log); return {std::istreambuf_iterator<char>(in), {}}; }
+size_t Times(const std::string& text, const std::string& of) {
+  size_t n = 0;
+  for (size_t at = 0; (at = text.find(of, at)) != std::string::npos; at += of.size()) ++n;
+  return n;
+}
+// How many questions reached a model.
+size_t Questions() { return Times(Logged(), "\"stream\": true"); }
+
+bool Max(const std::string& title, const std::string& more = "") { return Send("{\"do\":\"max\"" + Quoted("title", title) + more + "}"); }
+bool MaxRow(const std::string& row, const std::string& value) { return Send("{\"do\":\"setSetting\"" + Quoted("title", "max." + row) + Quoted("url", value) + "}"); }
+bool Runs(const std::string& id) { return Send("{\"do\":\"perform\"" + Quoted("title", id) + "}"); }
+
+std::string Escaped(const std::string& text) {
+  std::string out;
+  for (char c : text) { if (c == '"' || c == '\\') out += '\\'; out += c; }
+  return out;
+}
+const std::string kettle = "The blue kettle costs 40 euros. It is delivered on Tuesday, and the shop takes it back for thirty days.";
+std::string PageSays(const std::string& url, const std::string& text = kettle) {
+  return R"({"result":{"value":{"url":")" + url + R"(","title":"Kettles","text":")" + text + R"(","contentType":"text/html","truncated":false}}})";
+}
+// The engine's answer to the last question to a page that looked for fields first: every reading of a page does.
+size_t read_from = 0;
+bool PageAnswers(const std::string& said) {
+  size_t at = std::string::npos;
+  Until([&] { at = orders.find("one-time-code", read_from); return at != std::string::npos; }, "the page is read, after a look for its fields");
+  const size_t end = orders.find("{\"run\":", at), title = orders.find("\"title\":\"", at);
+  Expect(title != std::string::npos && (end == std::string::npos || title < end), "with a number to answer");
+  read_from = at + 1;
+  return Send("{\"do\":\"evaluated\",\"title\":\"" + orders.substr(title + 9, orders.find('"', title + 9) - title - 9) + "\",\"text\":\"" + Escaped(said) + "\"}");
+}
+void Clear() { orders.clear(); read_from = 0; }
+// Ctrl+F: the bar opens once the page has said what is selected.
+void FindBar(const std::string& page, bool asks) {
+  orders.clear();
+  Expect(Runs("find") && AnswerTo("evaluate", page, "") && Has("\"find\":{") && Has("\"ask\":true") == asks, asks ? "the find bar has Ask" : "the find bar has no Ask");
+  read_from = 0;
+}
+void Done(const char* what) { Until([] { return Has("\"max\":{") && !Has("\"busy\":true"); }, what); }
+std::string MaxPage(const std::string& url, const std::string& title) {
+  Expect(Send("{\"do\":\"openTab\"" + Quoted("url", url) + Quoted("title", title) + "}"), "opens a tab");
+  const std::string id = IdOf(title);
+  Expect(Do("pageCommitted", id, Quoted("url", url)), "its page is there");
+  Settle();
+  return id;
+}
+void Connects(const std::string& who, const std::string& more, const char* what) {
+  Expect(Max("set connect", Quoted("name", who) + more), what);
+  Until([] { return Has("\"notice\":\"Max is on."); }, what);
+}
+// Nothing of a key anywhere but at the service it is for.
+void NoKey(const std::string& key) {
+  for (const auto& [id, told] : states) Expect(told.find(key) == std::string::npos, "the key isn't in what the interface is told");
+  Expect(orders.find(key) == std::string::npos, "nor the engine");
+  for (const auto& each : std::filesystem::recursive_directory_iterator(getenv("CRA_DATA_DIR"))) {
+    if (!each.is_regular_file()) continue;
+    std::ifstream in(each.path(), std::ios::binary);
+    const std::string all{std::istreambuf_iterator<char>(in), {}};
+    Expect(all.find(key) == std::string::npos, ("nor in a file: " + each.path().string()).c_str());
+  }
+}
+
+void YorMax(const std::string& log) {
+  max_log = log;
+  const std::string key = "sk-ant-api03-made-up-0123456789-wxyz", wrong = "sk-ant-api03-wrong-0123456789-abcd", shop = "https://kettles.test/blue";
+  const std::string tab = MaxPage(shop, "Kettles");
+
+  // Before a key.
+  Runs("maxAsk"); Runs("maxResume"); Runs("maxExplain");
+  Expect(!Has("\"max\":{") && !Has("\"dialog\":{") && !Has("\"maxOffers\""), "without a key there is no Max");
+  FindBar(tab, false);
+  Expect(Do("page", "", Quoted("title", "findClose")) && !Has("\"find\":{"), "which closes");
+  Expect(Runs("maxSettings") && Has("\"page\":\"max\"") && Has("Nothing is sent before that."), "its settings say so");
+  Expect(!MaxRow("ask", "off") && !Max("set on", ",\"on\":true"), "and switch nothing on");
+  Settle();
+  Expect(Logged().empty(), "nothing was sent to anyone");
+
+  // A key.
+  Expect(Max("set connect", Quoted("name", "anthropic") + Quoted("text", "hello")) && Has("like a key"), "what isn't a key is refused here");
+  Expect(Max("set connect", Quoted("name", "openai") + Quoted("text", key)) && Has("isn’t from"), "and another service's");
+  Expect(Logged().empty(), "without being sent");
+  Max("set connect", Quoted("name", "anthropic") + Quoted("text", wrong));
+  Until([] { return Has("\"failed\":true") && Has("\"connecting\":false"); }, "one the service refuses");
+  Expect(Has("\"connected\":false"), "isn't kept");
+  NoKey(wrong);
+  Connects("anthropic", Quoted("text", key), "a good one is");
+  Expect(Has("\"connected\":true") && Has("…wxyz") && Has("\"id\":\"max.fast\""), "its last letters are shown, and the models there are");
+  Expect(Questions() == 0, "a key is tried without a question, which would cost");
+  Expect(Logged().find("\"anthropic-version\": \"2026-10-21\"") != std::string::npos && Logged().find("ookie") == std::string::npos, "as the service asks, with no cookie");
+  Expect(!MaxRow("limit", "much") && MaxRow("titles", "on") && MaxRow("titles", "off"), "rows take what they can");
+  Expect(Send("{\"do\":\"closeSettings\"}"), "closes them");
+
+  // The first question.
+  Clear();
+  Expect(Runs("maxAsk") && Has("\"title\":\"Ask about the page with Max?\"") && Has("Not on kettles.test"), "the first time it asks, and says what goes where");
+  Answer(1);
+  Expect(!Has("\"max\":{") && Questions() == 0, "no is no");
+  Runs("maxAsk");
+  Answer(0);
+  Expect(Has("\"max\":{") && Has("Ask about this page"), "yes opens the card");
+  Expect(Max("ask", Quoted("text", "How much is the kettle?")) && Has("\"busy\":true"), "asked");
+  Expect(!Max("ask", Quoted("text", "Twice")), "one at a time");
+  Expect(PageAnswers(PageSays(shop)), "the page says its text");
+  Done("the answer comes");
+  Expect(Has("It costs 40 euros.") && Has("\"state\":\"verified\",\"text\":\"The blue kettle costs 40 euros.\"") && Has("\"state\":\"missing\""), "with a quote that is there, and one that isn't said to be");
+  Expect(Questions() == 1 && Logged().find("The blue kettle costs") != std::string::npos, "sent once");
+  Expect(Logged().find(shop) == std::string::npos && Logged().find("\"tools\"") == std::string::npos, "without the page's address, and with no tool a page could have used");
+  Expect(orders.find("evil.example") == std::string::npos && Times(state, "evil.example") == 1, "what a model writes is text, and opens nothing");
+
+  // Its quote.
+  Clear();
+  Expect(Max("quote", ",\"n\":1,\"x\":0") && !Max("quote", ",\"n\":1,\"x\":7"), "Find on Page looks for it in the page");
+
+  // What goes wrong, each in words.
+  const auto asks = [&](const std::string& word, const std::string& says, const char* what) {
+    Clear();
+    Expect(Max("ask", Quoted("text", "zz-" + word + " how much?")) && PageAnswers(PageSays(shop)), what);
+    Done(what);
+    if (!Has(says)) std::fprintf(stderr, "%s: no \"%s\"\n", word.c_str(), says.c_str());
+    Expect(Has(says), what);
+  };
+  asks("cut", "The answer was cut off.", "a line that went keeps what came");
+  asks("refuse", "The model declined to answer.", "a refusal");
+  asks("long", "stops here.", "one at its limit");
+  asks("broken", "\"problem\":", "an answer that is none");
+  asks("limit", "\"problem\":", "too many questions");
+  asks("credit", "\"problem\":", "no credit");
+  asks("busy ", "\"problem\":", "a service that is full");
+  const size_t before = Questions();
+  asks("busy-once", "It costs 40 euros.", "one that was, a moment");
+  Expect(Questions() == before + 2, "asked twice then, and no more");
+  asks("redirect", "\"problem\":", "the key follows no redirection");
+  asks("silent", "\"problem\":", "a service that says nothing");
+  asks("echo", "\"problem\":", "a service that says the key back");
+  NoKey(key);
+
+  // Stopped.
+  Clear();
+  Expect(Max("ask", Quoted("text", "zz-slow how much?")) && PageAnswers(PageSays(shop)), "a slow one");
+  Until([] { const size_t at = state.find("zz-slow"); return at != std::string::npos && state.find("\"text\":\"It", at) != std::string::npos; }, "shows as it is written");
+  Expect(Has("\"busy\":true"), "before its end");
+  Expect(Max("stop") && !Has("\"busy\":true") && Max("close") && !Has("\"max\":{"), "is stopped");
+  Until([] { return Logged().find("\"path\": \"stopped\"") != std::string::npos; }, "and the service is told, by the line going");
+
+  // What is never sent.
+  const size_t sent = Questions();
+  Clear();
+  Expect(Runs("maxAsk") && !Has("\"dialog\":{") && Max("ask", Quoted("text", "What is here?")) && PageAnswers("sensitive"), "a page with a password field");
+  Done("is refused");
+  Expect(Has("\"problem\":"), "in words");
+  Clear();
+  Expect(Max("ask", Quoted("text", "And now?")) && PageAnswers(PageSays("https://www.impots.gouv.fr/mine")), "a document that is somewhere else than its tab says");
+  Done("is asked about by its own address");
+  Expect(Questions() == sent, "nothing of them was sent");
+  Expect(Do("pageChanged", tab, Quoted("url", "https://kettles.test/red")), "the tab goes on");
+  Expect(!Has("\"max\":{"), "and the card goes with the page it was about");
+  Expect(Runs("maxSettings") && Max("set exclude", Quoted("text", "https://kettles.test/x")) && Has("\"kettles.test\"") && Send("{\"do\":\"closeSettings\"}"), "a site taken out");
+  Runs("maxAsk");
+  Expect(!Has("\"max\":{") && Has("\"toast\":"), "is not asked about");
+  FindBar(tab, false);
+  Expect(Do("page", "", Quoted("title", "findClose")), "nor offered");
+  Expect(Max("set include", Quoted("text", "kettles.test")), "put back");
+  const std::string own = window;
+  Expect(NewWindow(true), "an incognito window");
+  MaxPage("https://private.test/", "Private");
+  Runs("maxAsk"); Runs("maxResume");
+  Expect(!Has("\"max\":{") && !Has("\"dialog\":{") && !Has("\"maxOffers\""), "has no Max");
+  Turn(own);
+
+  // The find bar's Ask.
+  Clear();
+  FindBar(tab, true);
+  Expect(Do("page", "", Quoted("title", "findAsk") + Quoted("text", "How much?")) && Has("\"question\":\"How much?\"") && !Has("\"find\":{"), "its words are the question");
+  PageAnswers(PageSays("https://kettles.test/red"));
+  Done("and the answer comes");
+
+  // The command bar.
+  Runs("newTab");
+  Expect(Send("{\"do\":\"barQuery\",\"title\":\"what boils water\"}"), "typed in the bar");
+  Until([] { return Has("\"Ask Max\""); }, "Ask Max is a row");
+  Expect(Send("{\"do\":\"barClose\"}"), "shut");
+
+  // Money.
+  Runs("maxSettings");
+  Expect(Has("This month: less than $0.01 for ") && Has("\"uses\":[{"), "what was used is counted");
+  Expect(MaxRow("alert", "0.01") && MaxRow("limit", "0.01") && Send("{\"do\":\"closeSettings\"}"), "a limit, once one is set");
+  Clear();
+  Expect(Runs("maxAsk") && Max("ask", ",\"on\":true" + Quoted("text", "And with the other model?")) && PageAnswers(PageSays("https://kettles.test/red")), "a dearer question");
+  const size_t paid = Questions();
+  Done("is stopped by it");
+  Expect(Has("\"problem\":") && Has("\"settings\":true") && Questions() == paid, "before it is sent");
+  Runs("maxSettings");
+  Expect(MaxRow("limit", "") && MaxRow("alert", "") && Send("{\"do\":\"closeSettings\"}"), "and none again");
+
+  // A key that no longer works.
+  asks("key", "\"settings\":true", "a key taken back");
+  Runs("maxSettings");
+  Expect(Has("\"paused\":true") && Has("Max is paused"), "pauses Max");
+  const size_t paused = Questions();
+  Send("{\"do\":\"closeSettings\"}");
+  Runs("maxAsk");
+  Settle();
+  Expect(Questions() == paused, "which asks nothing more");
+  NoKey(key);
+
+  // The other services, each in its own words.
+  for (const auto& [who, typed] : std::map<std::string, std::string>{{"openai", "sk-proj-made-up-0123456789-oooo"}, {"mistral", "made-up-mistral-key-0123456789"}, {"openrouter", "sk-or-v1-made-up-0123456789-rrrr"}}) {
+    Runs("maxSettings");
+    Connects(who, Quoted("text", typed), who.c_str());
+    Send("{\"do\":\"closeSettings\"}");
+    Clear();
+    Runs("maxAsk");
+    Expect(Has("\"dialog\":{"), "another service is asked about again");
+    Answer(0);
+    Expect(Max("ask", Quoted("text", "How much?")) && PageAnswers(PageSays("https://kettles.test/red")), "asked");
+    Done("the answer comes");
+    Expect(Has("It costs 40 euros."), who.c_str());
+    asks("cut", "The answer was cut off.", "cut");
+    asks("refuse", "The model declined to answer.", "refused");
+    NoKey(typed);
+  }
+  // A model of this computer's, without a key.
+  Runs("maxSettings");
+  Expect(Max("set connect", Quoted("name", "local") + Quoted("url", "http://example.com/v1")) && Has("\"failed\":true"), "plain http is for near");
+  Connects("local", Quoted("url", "http://127.0.0.1:8098/local/v1"), "a local model");
+  Expect(Has("answers on this computer."), "says where it runs");
+  Send("{\"do\":\"closeSettings\"}");
+  Clear();
+  Runs("maxAsk");
+  Answer(0);
+  Expect(Max("ask", Quoted("text", "How much?")) && PageAnswers(PageSays("https://kettles.test/red")), "asked");
+  Done("the answer comes");
+  Expect(Has("It costs 40 euros."), "from it");
+  const std::string all = Logged();
+  Expect(all.rfind("\"path\": \"/local/v1/chat/completions\", \"who\": \"\"") != std::string::npos, "with nobody's key");
+
+  // Off.
+  Runs("maxSettings");
+  Max("set disconnect");
+  Expect(Has("\"dialog\":{"), "asks");
+  Answer(0);
+  Expect(Has("\"connected\":false") && Send("{\"do\":\"closeSettings\"}") && !Has("\"max\":{"), "and is as before");
+  const size_t last = Questions();
+  Runs("maxAsk");
+  Settle();
+  Expect(Questions() == last, "nothing more is sent");
+}

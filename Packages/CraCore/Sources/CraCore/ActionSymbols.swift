@@ -37,6 +37,7 @@ public enum ActionSymbols {
         "copyURLMarkdown": "doc.on.doc",
         "copyURLQuote": "quote.bubble",
         "find": "magnifyingglass",
+        "maxAsk": "sparkles", "maxCompare": "sparkles", "maxExplain": "sparkles", "maxFile": "sparkles", "maxResume": "sparkles", "maxSettings": "sparkles",
         "toggleSidebar": "sidebar.left",
         "toggleToolbar": "rectangle.topthird.inset.filled",
         "collapsePinned": "chevron.right",

@@ -27,7 +27,7 @@ struct PageTurn: Equatable {
 struct PageExtras: Encodable {
     /// The link under the pointer, over the page it is in.
     struct Link: Encodable { var page: UUID; var address, lead, emphasis, trail, fill: String }
-    struct Find: Encodable { var page: UUID; var query: String; var matches: String?; var none: Bool?; var focus: Int }
+    struct Find: Encodable { var page: UUID; var query: String; var matches: String?; var none: Bool?; var focus: Int; /** Max can be asked about the page. */ var ask: Bool? }
     struct Popups: Encodable {
         struct Row: Encodable { var n: Int; var title, url: String }
         var page: UUID
@@ -77,7 +77,7 @@ extension Shell {
             guard f.page == shownPage else { return nil }
             var matches: String?
             if case .matches(let text) = f.trailing { matches = text }
-            return .init(page: f.page, query: f.query, matches: matches, none: f.trailing == .notFound ? true : nil, focus: f.focus)
+            return .init(page: f.page, query: f.query, matches: matches, none: f.trailing == .notFound ? true : nil, focus: f.focus, ask: canAsk(f.page) ? true : nil)
         }
         let extras = PageExtras(link: linkState(shown), find: find, popups: popups.isEmpty ? nil : popups, history: pageTurn.history.flatMap { shown.contains($0.page) ? $0 : nil },
                                 asks: asksState(shown), crashes: crashesState(shown), insecure: DeveloperBarAddress.glyph(url: shownURL) == .insecure ? true : nil,
@@ -127,6 +127,7 @@ extension Shell {
     func run(page command: ShellCommand) -> Bool? {
         switch command.do {
         case .pageChanged:
+            if let id = command.id, let url = command.url, !url.isEmpty { maxPageMoved(id, to: url) }
             if let id = command.id, id == pageTurn.find?.page, let url = command.url, !url.isEmpty, pageTurn.find?.moved(to: url) == true { closeFind() }
             return nil
         case .pageNav:
@@ -219,6 +220,11 @@ extension Shell {
         case "find":
             guard let text = command.text, page == pageTurn.find?.page else { return false }
             if pageTurn.find?.types(text) == true { search(forward: true) }
+        // Its Ask, or Return when the words aren't there (AskOnPagePolicy.returnKey).
+        case "findAsk":
+            guard let find = pageTurn.find, find.page == page, canAsk(page) else { return false }
+            askMax(command.text ?? find.query, on: page)
+        case "findNext" where pageTurn.find?.trailing == .notFound && canAsk(page): askMax(pageTurn.find?.query ?? "", on: page)
         case "findNext", "findPrevious": search(forward: command.title == "findNext")
         case "findClose": closeFind()
         // `on`: Forward's.
@@ -411,6 +417,7 @@ extension Shared {
         icons.gone(id)
         for shell in windows.values {
             shell.pageTurn.link.gone(id)
+            shell.maxPageMoved(id, to: nil)
             if shell.pageTurn.find?.page == id { shell.pageTurn.find = nil }
             if shell.pageTurn.history?.page == id { shell.pageTurn.history = nil }
             if shell.capture?.page == id { shell.endCapture() }
