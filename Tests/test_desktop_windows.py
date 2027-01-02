@@ -86,7 +86,7 @@ class Icon(unittest.TestCase):
             self.assertGreaterEqual(max(rows) - min(rows) + 1, size - max(2, size // 32), logo.name)
             # Nothing behind it: the corners, and between its arms.
             self.assertTrue(all(at[n][3] == 0 for n in (0, size - 1, size * (size - 1), size * size - 1, size * (size // 8) + size // 2)), logo.name)
-            self.assertFalse([p for p in at if p[3] > 200 and min(p[:3]) > 225], logo.name)   # no white
+            self.assertTrue([p for p in at if p[3] > 200 and min(p[:3]) > 225], logo.name)   # its white outline
             # Its stem shows on a dark task bar.
             stem = at[size * (size * 3 // 4) + size // 2]
             self.assertGreater(stem[3], 250, logo.name)
