@@ -69,7 +69,10 @@ enum ExtensionImporter {
             let found = StoreExtensions.installed(preferences: ["Preferences", "Secure Preferences"].compactMap { try? Data(contentsOf: profile.dir.appendingPathComponent($0)) }) {
                 try? Data(contentsOf: profile.dir.appendingPathComponent("Extensions/\($0)"))
             }
-            all += found.filter { one in !all.contains { $0.id == one.id } }
+            for var one in found {
+                one.profiles = [profile.dir.lastPathComponent]
+                if let at = all.firstIndex(where: { $0.id == one.id }) { all[at].profiles.formUnion(one.profiles) } else { all.append(one) }
+            }
         }
         return all
     }

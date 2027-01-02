@@ -42,6 +42,8 @@ struct ImportState: Encodable {
     var spaces: [Row]
     var extras: [Extra]
     var extensions: [Extension] = []
+    /// Whether their settings and sign-ins come too; nil when the browser has none.
+    var extensionData: Bool?
     var profiles: [Profile]
     var preview: Preview?
     /// The previewed space's first two colours and its accent, for the picture beside the steps; the interface has its own without them.
@@ -85,6 +87,9 @@ final class ImportFlow {
     /// What it has from the Chrome Web Store.
     var extensions: [ImportableExtension] = []
     var pickedExtensions: Set<String> = []
+    /// Their settings and sign-ins: there are some, and the person asked for them, which nothing does for them.
+    var extensionsHaveData = false
+    var bringsExtensionData = false
     /// The space last pointed at or ticked.
     var preview: Int? { didSet { if preview != oldValue { openFolders = [] } } }
     /// The folders open in its picture.
@@ -127,9 +132,13 @@ final class ImportFlow {
         (source, plan, problem, file) = (next, nil, nil, nil)
         (credentials, credentialProblem, credentialsAttempted, credentialsIn, icons) = (.init(), nil, false, false, [:])
         (unlocked, kept, extensions, pickedExtensions) = (nil, .init(), [], [])
+        (extensionsHaveData, bringsExtensionData) = (false, false)
         Task {
-            let found = await Task.detached(priority: .userInitiated) { next.extensions() }.value
-            if source == next { (extensions, pickedExtensions) = (found, Set(found.map(\.id))) }
+            let (found, hasData) = await Task.detached(priority: .userInitiated) {
+                let found = next.extensions()
+                return (found, ExtensionDataPlacing.has(found, in: next.dataDir))
+            }.value
+            if source == next { (extensions, pickedExtensions, extensionsHaveData) = (found, Set(found.map(\.id)), hasData) }
         }
         if next.needsExportedFile { loader.cancel() } else {
             loader.load({ try next.plan() }) { [weak self] result in
@@ -348,6 +357,9 @@ final class ImportFlow {
         let adding = extensions.filter { pickedExtensions.contains($0.id) }
         if !adding.isEmpty {
             all.insert(.init(id: "extensions", title: L10n.tr("Extensions"), detail: L10n.plural("%lld pages", one: "%lld page", adding.count)), at: all.firstIndex { $0.id == "settings" } ?? all.count)
+            if bringsExtensionData && extensionsHaveData {
+                all.insert(.init(id: "extensionData", title: L10n.tr("Extension Settings"), detail: L10n.tr("Settings and sign-ins")), at: all.firstIndex { $0.id == "extensions" }! + 1)
+            }
             tiles = all
             // Each one's page in the Chrome Web Store, where it is added: a folder below the first space's pinned tabs.
             let pages = adding.map { ImportedItem(customTitle: $0.name, pageTitle: $0.name, url: $0.page) }
@@ -364,6 +376,7 @@ final class ImportFlow {
         }
         shared.takeIcons(of: selection, archive: archive)
         let taken = credentials
+        let userData = source?.dataDir, target = shared.store.profileDirectoryName(space: result.spaceIDs.first ?? shared.store.focusedSpaceID)
         turn += 1
         let now = turn
         Task {
@@ -380,9 +393,16 @@ final class ImportFlow {
                     tiles[i].detail = result.report[kind].summary
                     tiles[i].report = result.report[kind]
                 }
+                var withoutData: [String] = []
+                if tiles[i].id == "extensionData", let userData {
+                    let brought = await Task.detached(priority: .userInitiated) { ExtensionDataPlacing.bring(adding, from: userData, to: target) }.value
+                    withoutData = brought.failed
+                    tiles[i].detail = withoutData.isEmpty ? L10n.plural("%lld extensions", one: "%lld extension", brought.brought)
+                        : L10n.tr("Imported without settings and sign-ins: \(withoutData.joined(separator: ", "))")
+                }
                 try? await Task.sleep(for: Self.tileTime)
                 guard now == turn else { return }
-                tiles[i].state = ["passwords", "cookies"].contains(tiles[i].id) && !credentialsIn ? .failed : .done
+                tiles[i].state = ["passwords", "cookies"].contains(tiles[i].id) && !credentialsIn || !withoutData.isEmpty ? .failed : .done
             }
             // Nothing readable in the profiles picked is still an answer.
             if credentialsAttempted && taken.isEmpty && credentialProblem == nil { credentialsIn = true }
@@ -476,6 +496,7 @@ final class ImportFlow {
             let theme = preview.flatMap { spaces.indices.contains($0) ? spaces[$0].theme : nil } ?? Self.plain(dark: systemDark)
             state.preview = .init(title: "", emoji: "", on: true, palette: DesktopPalette(theme: theme, systemDark: systemDark), favorites: [], pinned: [], today: [])
             state.extensions = extensions.map { .init(id: $0.id, name: $0.name, version: $0.version, icon: $0.icon.flatMap(Self.shown), on: pickedExtensions.contains($0.id)) }
+            state.extensionData = extensionsHaveData && !pickedExtensions.isEmpty ? bringsExtensionData : nil
         case .progress:
             state.tiles = tiles.map { t in
                 .init(id: t.id, title: t.title, detail: t.detail, state: t.state, skipped: (t.report?.skipped ?? []).map { .init(title: $0.title, url: $0.url, reason: $0.reason.text) },
@@ -514,6 +535,9 @@ extension Shell {
         case "extension":
             guard let id = command.url, flow.extensions.contains(where: { $0.id == id }) else { return false }
             if command.on == true { flow.pickedExtensions.insert(id) } else { flow.pickedExtensions.remove(id) }
+        case "extensionData":
+            guard flow.step == .extensions, flow.extensionsHaveData else { return false }
+            flow.bringsExtensionData = command.on == true
         case "folder":
             guard flow.step == .spaces, let at = command.url?.split(separator: ".").map({ Int($0) }), at.count > 1, !at.contains(nil) else { return false }
             flow.openFolders.formSymmetricDifference([at.compactMap { $0 }])

@@ -203,7 +203,7 @@ export interface ImportState {
   spaces: { id: number; title: string; emoji: string; tabs: number; on: boolean }[]; extras: { id: string; title: string; detail: string; on: boolean }[]; profiles: { id: string; name: string; on: boolean }[];
   preview?: { title: string; emoji: string; on: boolean; palette: Palette; favorites: ImportItem[]; pinned: ImportItem[]; today: ImportItem[] }; colours?: string[]; accent?: string;
   tiles: { id: string; title: string; detail: string; state: "waiting" | "working" | "done" | "failed"; skipped: { title: string; url: string; reason: string }[]; text: string }[];
-  onboarding?: OnboardingState; /** What it has from the Chrome Web Store, on their own step. */ extensions?: { id: string; name: string; version: string; icon?: string; on: boolean }[];
+  onboarding?: OnboardingState; /** What it has from the Chrome Web Store, on their own step. */ extensions?: { id: string; name: string; version: string; icon?: string; on: boolean }[]; /** Whether their settings and sign-ins come too; none when the browser has none. */ extensionData?: boolean;
   ready: boolean; busy: boolean; finished: boolean; succeeded: boolean; problem?: string; takes: string; file?: string;
   /** What the browser keeps to itself, in a sentence. */
   kept?: string;

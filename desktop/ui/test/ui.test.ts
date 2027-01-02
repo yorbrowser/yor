@@ -1304,6 +1304,16 @@ describe("the window", () => {
     press("Escape", 27, {}, box());
     expect(box().querySelector("[aria-label='Not imported']")).toBeNull();
     // And out by the button once it can.
+    // Their settings and sign-ins are left there until asked for, and not spoken of when the browser has none.
+    const data = () => document.querySelector<HTMLElement>(".data [role=checkbox]");
+    retell((s) => ({ ...s, importing: { ...s.importing!, step: "extensions", extensionData: undefined } }));
+    await step("Import your extensions");
+    expect(data()).toBeNull();
+    retell((s) => ({ ...s, importing: { ...s.importing!, step: "extensions", extensionData: false } }));
+    flushSync();
+    expect(data()!.getAttribute("aria-checked")).toBe("false");
+    data()!.click();
+    expect(sent.at(-1)).toEqual({ do: "importing", title: "extensionData", on: true });
     retell((s) => ({ ...s, importing: { ...s.importing!, step: "result", succeeded: false, ready: true } }));
     await step("Something went wrong");
     expect(button("Try Again")).toBeTruthy();

@@ -304,7 +304,6 @@ void Menus() {
   Expect(Send("{\"do\":\"moveItem\",\"id\":\"" + tab + "\",\"url\":\"" + folder + "\",\"n\":0}"), "and in again");
   Expect(Act(folder, "newFolderInside"), "a folder in the folder");
   Expect(Act(IdOf("New Folder"), "deleteFolder") && !Has("\"New Folder\"") && !Has("\"renaming\":"), "deleted");
-  Expect(!Act(tab, "deleteFolder") && !Act(folder, "archive") && !Act(folder, "nonsense"), "nothing a row's menu hasn't");
   // Cards in Today only (Discussion #2536): a pinned folder is Arc's, and so is what New Folder makes.
   const auto setting = [](const char* row, const char* to) { return Send(std::string("{\"do\":\"setSetting\",\"title\":\"") + row + "\",\"url\":\"" + to + "\"}"); };
   Expect(setting("folderCards", "on") && Has("\"cards\":true") && !Has("\"cardsToday\":") && Act(folder, "colour:green"), "on cards a pinned folder takes a colour");
@@ -313,6 +312,7 @@ void Menus() {
   Expect(Act(here, "newFolder") && Has("\"New Folder\"") && Act(IdOf("New Folder"), "deleteFolder"), "and New Folder makes a pinned folder, not a group");
   Expect(setting("folderCardsTodayOnly", "off") && setting("folderCards", "off") && !Has("\"cards\":true"), "off again");
   Expect(setting("normalizeSpaceIconSize", "on") && Has("\"evenIcons\":true") && setting("normalizeSpaceIconSize", "off") && !Has("\"evenIcons\""), "the spaces' icons of one size");
+  Expect(!Act(tab, "deleteFolder") && !Act(folder, "archive") && !Act(folder, "nonsense"), "nothing a row's menu hasn't");
   // The space's menu (Shell+SpaceMenu.swift), from another space.
   Expect(Send("{\"do\":\"perform\",\"title\":\"previousSpace\"}"), "to the other space");
   const std::string second = state.substr(state.find("\"focusedSpace\":\"") + 16, 36);
@@ -2070,6 +2070,7 @@ void Places(const std::vector<std::string>& ids, const std::string& home) {
   Expect(open.size() > 3, "as while the browsers run");
 #endif
   int here = 0;
+  std::string first;
   for (const std::string& id : ids) {
     std::printf("  %s\n", id.c_str());
     const bool mozilla = id == "firefox" || id == "zen", store = !mozilla && id != "arc";
@@ -2100,6 +2101,9 @@ void Places(const std::vector<std::string>& ids, const std::string& home) {
       Expect(act("next") && Has("\"step\":\"extensions\"") && Has("\"id\":\"" + one + "\",\"name\":\"" + id + " extension\",\"on\":true") && Has("\"version\":\""), "then its extension");
       Expect(act("extension", ",\"url\":\"" + one + "\",\"on\":false") && Has(" extension\",\"on\":false") && act("extension", ",\"url\":\"" + one + "\",\"on\":true") && !act("extension", ",\"url\":\"none\",\"on\":true"), "off and on");
       Expect(act("back") && Has("\"step\":\"spaces\"") && act("next") && Has("\"step\":\"extensions\""), "back and on");
+      // Their settings and sign-ins, only when asked for.
+      Expect(Has("\"extensionData\":false") && !act("extensionDatas") && act("extensionData", ",\"on\":true") && Has("\"extensionData\":true"), "its settings are there to bring");
+      if (!first.empty()) Expect(act("extensionData", ",\"on\":false") && Has("\"extensionData\":false"), "left there");
     }
     Expect(act("next") && Has("\"step\":\"progress\""), "goes");
     if (!mozilla) {
@@ -2110,6 +2114,20 @@ void Places(const std::vector<std::string>& ids, const std::string& home) {
     }
     Until([] { return Has("\"finished\":true"); }, "done");
     Expect(!Has("\"state\":\"failed\""), "all of it");
+    if (store) {
+      // Copied beside the other profile's files, without what LevelDB keeps for itself; the other browser's stay.
+      const std::string own = "Default/Local Extension Settings/abcdefghijklmnopabcdefghijklmnop/";
+      std::filesystem::path to;
+      for (const auto& entry : std::filesystem::recursive_directory_iterator(getenv("CRA_DATA_DIR"))) if (entry.path().generic_string().ends_with(own + "000003.log")) to = entry.path();
+      const std::string has = to.empty() ? "" : [&] { std::ifstream file(to); return std::string(std::istreambuf_iterator<char>(file), {}); }();
+      if (first.empty()) {
+        Expect(has == "signed in to " + id && !std::filesystem::exists(to.parent_path() / "LOG") && std::filesystem::exists(to.parent_path() / "CURRENT"), "its settings are in the profile");
+        Expect(Has("\"id\":\"extensionData\"") && !std::filesystem::exists(std::filesystem::path(getenv("CRA_DATA_DIR")) / "pending-extension-data"), "and nothing is left on the way");
+        first = id;
+      } else {
+        Expect(!Has("\"id\":\"extensionData\"") && has == "signed in to " + first, "another browser's, not asked for, stay there");
+      }
+    }
     // Zen's fixture has no history.
     if (id != "zen") {
       Until([&] { return !told("importHistory").empty(); }, "the history too");
@@ -2258,6 +2276,24 @@ bool AnswerTo(const std::string& verb, const std::string& id, const std::string&
   return Send("{\"do\":\"evaluated\"" + (id.empty() ? "" : ",\"id\":\"" + id + "\"") + ",\"title\":\"" + Token(verb, id) + "\",\"text\":\"" + text + "\"}");
 }
 
+// Its player's options (#3043): this site's videos stay in their tabs from now on.
+void PictureOffForASite() {
+  const auto told = [](const std::string& what) { return orders.find(what) != std::string::npos; };
+  const auto page = [](const std::string& verb, const std::string& id, const std::string& more) { return Send("{\"do\":\"" + verb + "\",\"id\":\"" + id + "\"" + more + "}"); };
+  Expect(Send("{\"do\":\"openTab\",\"url\":\"https://clips.example/\",\"title\":\"Clips\"}"), "a page with videos");
+  const std::string clips = IdOf("Clips");
+  Expect(page("pageCommitted", clips, ",\"url\":\"https://clips.example/\"") && Send("{\"do\":\"openTab\",\"url\":\"https://example.com/calm\",\"title\":\"Calm\"}"), "and another");
+  const std::string calm = IdOf("Calm");
+  Expect(page("pictureOff", clips, ",\"on\":true") && !Send("{\"do\":\"pictureOff\",\"id\":\"00000000-0000-0000-0000-000000000009\"}"), "off for today, for a tab there is");
+  orders.clear();
+  Expect(page("selectTab", clips, "") && page("selectTab", calm, "") && !told("\"do\":\"pictureLook\",\"id\":\"" + clips), "left, its video is not asked for");
+  Expect(page("selectTab", clips, "") && Send("{\"do\":\"siteAct\",\"title\":\"autoPictureInPicture\"}") && page("selectTab", calm, "") && told("\"do\":\"pictureLook\",\"id\":\"" + clips), "turned on again at its controls, it is");
+  orders.clear();
+  Expect(page("pictureOff", clips, "") && page("selectTab", clips, "") && page("selectTab", calm, "") && !told("\"do\":\"pictureLook\",\"id\":\"" + clips), "off for good");
+  Expect(page("selectTab", clips, "") && Send("{\"do\":\"siteAct\",\"title\":\"autoPictureInPicture\"}") && page("selectTab", calm, ""), "and on");
+  Expect(Act(clips, "archive") && Act(calm, "archive"), "both put away");
+}
+
 void Player() {
   const auto told = [](const std::string& what) { return orders.find(what) != std::string::npos; };
   const auto page = [](const std::string& verb, const std::string& id, const std::string& more) { return Send("{\"do\":\"" + verb + "\",\"id\":\"" + id + "\"" + more + "}"); };
@@ -2285,24 +2321,6 @@ void Player() {
   Expect(!press(song, "togglecamera") && !press(quiet, "toggle") && !press(song, "volume"), "nothing it hasn't");
   Expect(press(song, "pictureInPicture") && told("\"do\":\"pictureLook\"") && page("pictureInPicture", song, ",\"on\":true") && !Has("\"player\":{"), "its video goes out, and the card with it");
   Expect(page("pictureInPicture", song, ",\"on\":false") && page("pictureMinimized", song, "") && Has("\"player\":{"), "Minimize brings it back");
-// Its player's options (#3043): this site's videos stay in their tabs from now on.
-void PictureOffForASite() {
-  const auto told = [](const std::string& what) { return orders.find(what) != std::string::npos; };
-  const auto page = [](const std::string& verb, const std::string& id, const std::string& more) { return Send("{\"do\":\"" + verb + "\",\"id\":\"" + id + "\"" + more + "}"); };
-  Expect(Send("{\"do\":\"openTab\",\"url\":\"https://clips.example/\",\"title\":\"Clips\"}"), "a page with videos");
-  const std::string clips = IdOf("Clips");
-  Expect(page("pageCommitted", clips, ",\"url\":\"https://clips.example/\"") && Send("{\"do\":\"openTab\",\"url\":\"https://example.com/calm\",\"title\":\"Calm\"}"), "and another");
-  const std::string calm = IdOf("Calm");
-  Expect(page("pictureOff", clips, ",\"on\":true") && !Send("{\"do\":\"pictureOff\",\"id\":\"00000000-0000-0000-0000-000000000009\"}"), "off for today, for a tab there is");
-  orders.clear();
-  Expect(page("selectTab", clips, "") && page("selectTab", calm, "") && !told("\"do\":\"pictureLook\",\"id\":\"" + clips), "left, its video is not asked for");
-  Expect(page("selectTab", clips, "") && Send("{\"do\":\"siteAct\",\"title\":\"autoPictureInPicture\"}") && page("selectTab", calm, "") && told("\"do\":\"pictureLook\",\"id\":\"" + clips), "turned on again at its controls, it is");
-  orders.clear();
-  Expect(page("pictureOff", clips, "") && page("selectTab", clips, "") && page("selectTab", calm, "") && !told("\"do\":\"pictureLook\",\"id\":\"" + clips), "off for good");
-  Expect(page("selectTab", clips, "") && Send("{\"do\":\"siteAct\",\"title\":\"autoPictureInPicture\"}") && page("selectTab", calm, ""), "and on");
-  Expect(Act(clips, "archive") && Act(calm, "archive"), "both put away");
-}
-
   Expect(Send("{\"do\":\"setSetting\",\"title\":\"sidebarPlayer\",\"url\":\"off\"}") && !Has("\"player\":{") && Send("{\"do\":\"setSetting\",\"title\":\"sidebarPlayer\",\"url\":\"on\"}"), "the setting");
   orders.clear();
   Expect(press(song, "dismiss") && !Has("\"player\":{") && told("\"text\":\"pause\""), "the cross pauses it");
@@ -2734,8 +2752,10 @@ void Update(const std::string& what) {
 #include "bar_checks.inc"
 #include "follow_more_checks.inc"
 #include "page_history_checks.inc"
+#include "privacy_checks.inc"
 #include "opening_checks.inc"
 #include "newer_checks.inc"
+#include "secrets_checks.inc"
 
 int main(int argc, char** argv) {
   const std::string mode = argc > 1 ? argv[1] : "";
@@ -2755,10 +2775,8 @@ int main(int argc, char** argv) {
   const bool syncs = mode.starts_with("sync-") && argc > 2;
   Expect(syncs || mode == "update" || (mode == "plugins" && argc > 2) || mode == "sidebar" || mode == "privacy" || mode == "locked" || mode == "behind" || mode == "released" || (mode == "secrets" && argc > 2) || mode == "library" || mode == "opening" || mode == "easels" || mode.starts_with("histories") || mode.starts_with("translate") || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || (mode == "agents" && argc > 2) || mode == "system" || mode == "make" || mode == "check" || mode == "fresh" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "sleep" || (mode == "places" && argc > 2) || mode == "onboarding" || mode == "panels" || mode == "french" || mode == "other" || mode == "chosen",
          "usage: shell_test make|check|fresh|live|live-again|archive|import|kept|sleep|sidebar|library|opening|privacy|locked|behind|released|easels|translate|translate-again|histories|histories-again|reading|places <ids>|onboarding|french|other|chosen");
-#include "secrets_checks.inc"
   if (mode == "sidebar") std::ofstream(std::string(getenv("CRA_DATA_DIR")) + "/settings.json") << R"({"hasSeenImportPrompt": true, "nowPlayingArtworkGradient": true})";
   if (mode == "sidebar") std::ofstream(std::string(getenv("CRA_DATA_DIR")) + "/quick-action-scripts.json") << R"({"hop": "return 'https://example.org/hop/' + args[0];"})";
-#include "privacy_checks.inc"
   Expect(!Send("{\"do\":\"reopenTab\"}"), "no command before the start");
   if (mode == "french" || mode == "other" || mode == "chosen") {
     // Before the start, as the engine asks. The locales are beside the shell's folder, as in a package.
@@ -2902,10 +2920,17 @@ int main(int argc, char** argv) {
       Expect(Send("{\"do\":\"barClose\"}"), "the bar is shut");
       Dialogs();
       Pictures();
+      PictureOffForASite();
       Player();
     }
     cra_shell_stop();
     std::printf("shell_test %s: ok\n", mode.c_str());
+    return 0;
+  }
+  if (mode == "secrets") {
+    Secrets(argv[2]);
+    cra_shell_stop();
+    std::printf("shell_test secrets %s: ok\n", argv[2]);
     return 0;
   }
   if (mode == "live" || mode == "live-again") {
@@ -2927,12 +2952,6 @@ int main(int argc, char** argv) {
   }
   if (mode == "check") {
     Expect(Has("\"title\":\"Restore your sidebar?\"") == (getenv("CRA_TEST_DAMAGED") != nullptr), "asked about the sidebar only when it was damaged");
-  if (mode == "secrets") {
-    Secrets(argv[2]);
-    cra_shell_stop();
-    std::printf("shell_test secrets %s: ok\n", argv[2]);
-    return 0;
-  }
     if (getenv("CRA_TEST_DAMAGED")) Answer(0);
     Expect(!Has("\"dialog\":{"), "once");
   }
@@ -2940,7 +2959,6 @@ int main(int argc, char** argv) {
     // The live folders' plugins are read once the window is there, and told then.
     Until([] { return Has("\"liveFolders\":["); }, "the plugins are read");
     const int before = calls;
-      PictureOffForASite();
     Expect(!Send("not json") && !Send("{\"do\":\"openTab\"}"), "refuses what it can't run");
     Expect(Send("{\"do\":\"openTab\",\"url\":\"https://example.com/a\",\"title\":\"First\"}"), "opens a tab");
     Expect(Send("{\"do\":\"openTab\",\"url\":\"https://example.com/b\",\"title\":\"Second\"}"), "opens another");

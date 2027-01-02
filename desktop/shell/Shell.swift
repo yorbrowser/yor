@@ -1453,6 +1453,7 @@ public func craShellStart(_ listener: @escaping ShellListener, _ context: Unsafe
         Shared.running?.startSystem()
         Shared.running?.startAgents()
         Shared.running?.startPageHistories()
+        ExtensionDataPlacing.tidy()
         return 1
     }
 }
