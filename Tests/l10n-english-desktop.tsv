@@ -215,3 +215,17 @@ desktop/shell/Shell+Sleep.swift	unload other tabs: asks %@ pages	a line of the l
 desktop/shell/Secrets.swift	*	names in the computer's store for secrets, and a log line
 desktop/shell/Updates.swift	update: %@ is out while %@ waits, and takes its place	a log line
 Packages/CraCore/Sources/CraCore/DesktopSecrets.swift	*	patterns of keys
+Packages/CraCore/Sources/CraCore/DesktopMaxProviders.swift	Claude	the service's name
+Packages/CraCore/Sources/CraCore/DesktopMaxProviders.swift	GPT	the service's name
+Packages/CraCore/Sources/CraCore/DesktopMaxProviders.swift	Mistral	the service's name
+Packages/CraCore/Sources/CraCore/DesktopMaxProviders.swift	Anthropic	the company's name
+Packages/CraCore/Sources/CraCore/DesktopMaxProviders.swift	Mistral AI	the company's name
+Packages/CraCore/Sources/CraCore/DesktopMaxTasks.swift	*	what a model is asked, in English as Cra's own questions; what people read is in DesktopMax.swift
+Packages/CraCore/Sources/CraCore/DesktopMaxWire.swift	Authorization	an HTTP header
+Packages/CraCore/Sources/CraCore/DesktopMaxWire.swift	Bearer 	an HTTP header
+Packages/CraCore/Sources/CraCore/DesktopMaxWire.swift	X-Title	an HTTP header
+Packages/CraCore/Sources/CraCore/DesktopMaxWire.swift	Yor	the app's name
+Packages/CraCore/Sources/CraCore/DesktopMaxWire.swift	Content-Type	an HTTP header
+Packages/CraCore/Sources/CraCore/DesktopMaxWire.swift	Accept	an HTTP header
+Packages/CraCore/Sources/CraCore/DesktopMaxWire.swift	\n\nAnswer with one JSON object and nothing else, following this JSON schema:\n	asked of a model
+Packages/CraCore/Sources/CraCore/DesktopMaxWire.swift	HTTP %@	the protocol's own number
