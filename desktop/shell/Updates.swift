@@ -566,9 +566,10 @@ enum UpdatePackages {
         guard files.isExecutableFile(atPath: asks), files.fileExists(atPath: "\(folder)/yor/install-package.sh") else { return nil }
         // The last ones are what `dnf config-manager setopt` writes, over the others.
         let folders = ["/etc/apt/sources.list.d", "/etc/yum.repos.d", "/etc/zypp/repos.d", "/etc/dnf/repos.override.d"]
-        let repositories = ["/etc/apt/sources.list"] + folders.flatMap { folder in
-            ((try? files.contentsOfDirectory(atPath: root + folder)) ?? []).filter { [".list", ".sources", ".repo"].contains(where: $0.hasSuffix) }.sorted().map { "\(folder)/\($0)" }
+        func settings(_ folder: String, _ endings: [String]) -> [String] {
+            ((try? files.contentsOfDirectory(atPath: root + folder)) ?? []).filter { endings.contains(where: $0.hasSuffix) }.sorted().map { "\(folder)/\($0)" }
         }
+        let repositories = ["/etc/apt/sources.list"] + folders.flatMap { settings($0, [".list", ".sources", ".repo"]) } + ["/etc/pacman.conf"] + settings("/etc/pacman.d", [".conf"])
         return DesktopUpdate.manager(dpkg: files.fileExists(atPath: "\(root)/var/lib/dpkg/info/yor-browser.list"), pacman: (try? files.contentsOfDirectory(atPath: "\(root)/var/lib/pacman/local")) ?? [],
                                      rpm: ["/usr/bin/dnf", "/usr/bin/zypper"].contains { files.isExecutableFile(atPath: root + $0) },
                                      repositories: repositories.compactMap { try? String(contentsOfFile: root + $0, encoding: .utf8) })

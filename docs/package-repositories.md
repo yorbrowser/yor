@@ -63,8 +63,8 @@ port 80 and there is no compose file. A release is a commit and a push there. To
 A Yor that a repository updates must not download the same package itself. It says that a version is out, and how it was installed is
 how it is updated ([desktop-updates.md](desktop-updates.md)).
 
-- **apt, dnf, zypper**: the package is the same file as the release's, so nothing in it can tell. Yor looks at the computer's own settings:
-  `/etc/apt/sources.list`, `sources.list.d`, `/etc/yum.repos.d`, `/etc/dnf/repos.override.d` and `/etc/zypp/repos.d`. `packages.yorbrowser.com` there and switched on: the repository's. Removed or
+- **apt, dnf, zypper, pacman**: the package is the same file as the release's, so nothing in it can tell. Yor looks at the computer's own settings:
+  `/etc/apt/sources.list`, `sources.list.d`, `/etc/yum.repos.d`, `/etc/dnf/repos.override.d`, `/etc/zypp/repos.d`, `/etc/pacman.conf` and `/etc/pacman.d/*.conf`. `packages.yorbrowser.com` there and switched on: the repository's. Removed or
   switched off: Yor offers its own updates again.
 - **AUR**: the package has another name, and leaves out `yor/install-package.sh`, without which Yor installs no package. This works from beta 2 on.
 - **winget**: Yor goes on updating itself. winget runs the same installer, for the same person, in the same folder, and updates nothing until it is asked; a Yor that waited

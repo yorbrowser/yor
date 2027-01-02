@@ -110,16 +110,27 @@ public enum DesktopUpdate {
         }
     }
 
-    /// Where apt and dnf find Yor (docs/package-repositories.md).
+    /// Where apt, dnf and pacman find Yor (docs/package-repositories.md).
     public static let packages = "packages.yorbrowser.com"
 
     /// Which of our packages Yor updates itself, with the person's password: `dpkg`, dpkg has one; `pacman`, the names of its local
     /// database; `rpm`, there is a program for them. nil when none has it, or when a repository brings the next one: the AUR's
-    /// package has another name, and apt's and dnf's settings, the text of `repositories`, have ours.
+    /// package has another name, and apt's, dnf's and pacman's settings, the text of `repositories`, have ours.
     public static func manager(dpkg: Bool, pacman: [String], rpm: Bool, repositories: [String]) -> Install? {
-        if pacman.contains(where: { $0.range(of: "^yor-browser-[0-9]", options: .regularExpression) != nil }) { return .arch }
+        if pacman.contains(where: { $0.range(of: "^yor-browser-[0-9]", options: .regularExpression) != nil }) { return pacmanKnowsRepository(repositories) ? nil : .arch }
         guard dpkg || rpm, !knowsRepository(repositories) else { return nil }
         return dpkg ? .deb : .rpm
+    }
+
+    /// Whether a `Server` of pacman's is ours, in its own settings or in a file that they include, which may have no section. pacman
+    /// has no switch: a repository that isn't used is commented out.
+    private static func pacmanKnowsRepository(_ files: [String]) -> Bool {
+        files.contains { text in
+            text.split(whereSeparator: \.isNewline).contains { line in
+                let parts = line.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+                return parts.count == 2 && parts[0] == "Server" && parts[1].hasPrefix("https://\(packages)/")
+            }
+        }
     }
 
     /// Whether one of these files has our repository, switched on: apt's .list and .sources, dnf's and zypper's .repo. A later file

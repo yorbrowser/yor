@@ -142,6 +142,15 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
       CRA_DATA_DIR="$test_dir/update-repository" CRA_RESOURCES="$test_dir/resources" CRA_UPDATE_TEST="{\"feed\":\"https://localhost:8099/updates-good\",\"key\":\"$(cat "$UPDATES/key.pub")\",\"version\":\"0.1.0-alpha.2\",\"install\":\"deb\",\"target\":\"$test_dir/packaged\",\"asks\":\"$UPDATES/asks\",\"root\":\"$test_dir/computer\"}" "$test_dir/shell_test" update "$2"
     }
     repository yes package; repository no offered
+    # The same for our Arch package and pacman, whose repository is in its settings or in a file beside them.
+    mkdir -p "$test_dir/arch/etc/pacman.d" "$test_dir/arch/var/lib/pacman/local/yor-browser-0.1.0alpha.2-1"
+    pacman_repository() {  # <before each line> <file> <what>
+      rm -rf "$test_dir/arch/etc/pacman.d/"* "$test_dir/update-pacman"; printf "[options]\nArchitecture = auto\n" > "$test_dir/arch/etc/pacman.conf"
+      printf "$1%s\n" "[yor]" "SigLevel = PackageOptional DatabaseRequired" "Server = https://packages.yorbrowser.com/arch/\$arch" >> "$test_dir/arch/etc/$2"
+      mkdir "$test_dir/update-pacman"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/update-pacman/settings.json"
+      CRA_DATA_DIR="$test_dir/update-pacman" CRA_RESOURCES="$test_dir/resources" CRA_UPDATE_TEST="{\"feed\":\"https://localhost:8099/updates-good\",\"key\":\"$(cat "$UPDATES/key.pub")\",\"version\":\"0.1.0-alpha.2\",\"install\":\"arch\",\"target\":\"$test_dir/packaged\",\"asks\":\"$UPDATES/asks\",\"root\":\"$test_dir/arch\"}" "$test_dir/shell_test" update "$3"
+    }
+    pacman_repository "" pacman.conf package; pacman_repository "" pacman.d/yor.conf package; pacman_repository "#" pacman.conf offered
     # What root runs, on managers that only say what they were given: a copy of the package, and only the one of the list.
     mkdir -p "$test_dir/managers"; for each in apt-get dnf pacman; do printf "#!/bin/sh\necho \"\${0##*/} \$*\"; for last; do :; done; cat \"\$last\"\n" > "$test_dir/managers/$each"; done; chmod 755 "$test_dir"/managers/*
     sed "s|^PATH=|PATH=$test_dir/managers:|" desktop/linux/install-package.sh > "$test_dir/install-package.sh"

@@ -99,6 +99,18 @@ import Testing
         #expect(manager(rpm: true, repo, "[other]\nenabled=0\n") == nil)
 
         #expect(manager(pacman: ["yay-12.0-1", "yor-browser-0.1.0beta.3-1"]) == .arch)
+        let section = "[yor]\nSigLevel = PackageOptional DatabaseRequired\nServer = https://packages.yorbrowser.com/arch/$arch\n"
+        let arch = "[options]\nArchitecture = auto\n\n[core]\nInclude = /etc/pacman.d/mirrorlist\n\n"
+        #expect(manager(pacman: ["yor-browser-1.1.0-1"], arch) == .arch)
+        #expect(manager(pacman: ["yor-browser-1.1.0-1"], arch + section) == nil)
+        // In a file of its own, or one that the section includes.
+        #expect(manager(pacman: ["yor-browser-1.1.0-1"], arch, section) == nil)
+        #expect(manager(pacman: ["yor-browser-1.1.0-1"], arch, "Server=https://packages.yorbrowser.com/arch/$arch") == nil)
+        // Switched off, written about, or another's.
+        #expect(manager(pacman: ["yor-browser-1.1.0-1"], arch + "#" + section.replacingOccurrences(of: "\n", with: "\n#")) == .arch)
+        #expect(manager(pacman: ["yor-browser-1.1.0-1"], arch + section.replacingOccurrences(of: "Server", with: "  # Server")) == .arch)
+        #expect(manager(pacman: ["yor-browser-1.1.0-1"], arch + "[other]\nServer = https://example.com/packages.yorbrowser.com/arch\n") == .arch)
+        #expect(manager(pacman: ["yor-browser-1.1.0-1"], arch + "[other]\nServer = https://packages.yorbrowser.com.example.com/arch\n") == .arch)
         #expect(manager(pacman: ["yor-browser-bin-0.1.0beta.3-1"]) == nil && manager(pacman: ["yor-1.0-1"]) == nil)
         #expect(manager() == nil)
     }
