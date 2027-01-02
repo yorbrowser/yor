@@ -59,13 +59,19 @@
     const over = setTimeout(() => (wash = undefined), 1300);
     return () => clearTimeout(over);
   });
+  /** [DismissingClick] A click outside closes it. On the sidebar's New Tab it is that button's: a second one closes the bar, as a second Ctrl+T does, and over Ctrl+L's it opens its own (#3240). */
+  function pressed(e: PointerEvent) {
+    if (e.target !== e.currentTarget) return;
+    const newTab = !e.button && document.elementsFromPoint?.(e.clientX, e.clientY).some((n) => n.closest("button.new"));
+    send(newTab ? { do: "perform", title: "newTab" } : { do: "barClose" });
+  }
   $effect(() => { list?.children[bar.selected]?.scrollIntoView?.({ block: "nearest" }); });
 </script>
 
 <!-- A page without an icon has the glyph of its kind, not a square [CommandBarRowView, addressImage]. -->
 {#snippet globe()}<RowGlyph symbol="globe" size={14} />{/snippet}
 <svelte:window bind:innerWidth={wide} bind:innerHeight={tall} />
-<div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) send({ do: "barClose" }); }}>
+<div class="veil" role="presentation" onpointerdown={pressed}>
   {#if wash}{#key wash}<i class={["glow", little, at && `at ${bar.over}`, { paned }]} style:left={left === undefined ? undefined : `${left}px`} style:top={top === undefined ? undefined : `${top}px`} style:width={at && `${at.width}px`} style:height="{panelBox?.offsetHeight ?? 0}px" style:--wash={wash.color}></i>{/key}{/if}
   <div class={["bar", little, at && `at ${bar.over}`, { paned, lit: bar.card, developer: at?.developer, dips: turns % 2 === 1, again: turns > 0 && turns % 2 === 0 }]} bind:this={panelBox} {@attach hang} role="dialog" aria-label={t("Command Bar")} style:color-scheme={bar.card ? "light" : dark ? "dark" : undefined} style={lit} style:--selection={bar.selection} style:--fieldSelection={bar.fieldSelection} style:--places={bar.places} style:background-color={bar.scopeLook?.fill} style:--pill={bar.scopeLook?.pill}
     style:left={left === undefined ? undefined : `${left}px`} style:top={top === undefined ? undefined : `${top}px`} style:width={at && `${at.width}px`} style:--field={at && `${at.field}px`} style:--text={at?.text !== undefined ? `${at.text}px` : undefined} style:--rowsTop="{panel.top}px" style:--rowsEnd="{panel.bottom}px" style:--round="{panel.corner}px">
@@ -114,7 +120,7 @@
   /* CommandBarView: the top is 168.5 pt over the window's middle; dark (26,26,26) at 0.85, light white at 0.94. */
   .bar { --darkGlyph: none; --lightGlyph: none; position: absolute; left: 50%; top: max(20px, calc(50% - 168.5px)); width: min(var(--commandBarWidth), 100vw - 80px); translate: -50% 0; border-radius: 12px; overflow: hidden;
          color: light-dark(rgb(0 0 0 / 0.85), #d6d6d6); --dim: light-dark(rgb(0 0 0 / 0.4), #757575); --faint: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.05));
-         background: light-dark(rgb(255 255 255 / 0.94), rgb(26 26 26 / 0.85)); backdrop-filter: blur(30px); box-shadow: 0 24px 88px rgb(0 0 0 / 0.41), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.15), rgb(255 255 255 / 0.18)); }
+         background: light-dark(rgb(255 255 255 / 0.94), rgb(26 26 26 / 0.85)); backdrop-filter: blur(30px); /* [CommandBarTones.rim] */ box-shadow: 0 24px 88px rgb(0 0 0 / 0.41), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.15), transparent), inset 0 0 0 0.5px light-dark(transparent, rgb(0 0 0 / 0.98)), inset 0 0 0 1.5px light-dark(transparent, rgb(255 255 255 / 0.2)); }
   /* An address's: [SidebarAddressPanel], and across the page under its bar [DeveloperBarPanel]. A panel of the system's, with its shadow [hasShadow], not the bar's own. */
   .bar.paned, .glow.paned { translate: none; }
   .bar.at { translate: none; border-radius: var(--round); box-shadow: 0 5px 14px rgb(0 0 0 / 0.22), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.15), rgb(255 255 255 / 0.18)); }

@@ -134,6 +134,7 @@ source_set("cra_desktop") {
     "profile_extensions.h",
     "save_file.cc",
     "save_file.h",
+    "save_start.h",
     "search_engines.cc",
     "search_engines.h",
     "share.cc",

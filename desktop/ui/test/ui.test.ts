@@ -323,6 +323,18 @@ describe("the window", () => {
     expect(sent).toContainEqual({ do: "activateWindow" });
   });
 
+  it("leaves a click on New Tab to that button, which closes the bar as a second Ctrl+T does", () => {
+    retell((s) => ({ ...s, bar: { placeholder: "Search or Enter URL…", query: "", push: { version: 1, text: "", selected: false }, previewVersion: 0, selected: 0, rows: [], places: 0, selection: "#123456", fieldSelection: "#123456" } as unknown as ShellState["bar"] }));
+    const veil = document.querySelector<HTMLElement>(".veil")!, under = (at: string) => { document.elementsFromPoint = () => [veil, ...document.querySelectorAll(at)].slice(0, 2); };
+    const click = (button = 0) => { veil.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button })); flushSync(); return sent.at(-1); };
+    try {
+      under("button.new *");
+      expect(click()).toEqual({ do: "perform", title: "newTab" });
+      expect(click(2)).toEqual({ do: "barClose" });
+      under("h1");
+      expect(click()).toEqual({ do: "barClose" });
+    } finally { delete (document as Partial<Document>).elementsFromPoint; }
+  });
   describe("the home page", () => {
     const home = () => document.querySelector<HTMLElement>("main .home")!;
     beforeEach(() => { shell.send({ do: "openSettings", title: "general" }); shell.send({ do: "setSetting", title: "newTabOpens", url: "homePage" }); shell.send({ do: "closeSettings" }); press("t", 84, { ctrlKey: true }); sent = []; });
