@@ -150,6 +150,7 @@ final class Shared {
     /// The person's keys, in the computer's own store.
     let secrets = SecretStore(keeper: ComputerSecrets.keeper)
     /// Yor Max (Max.swift), by one of them.
+    @ObservationIgnored let maxNames = MaxNames()
     @ObservationIgnored private(set) lazy var yorMax: Max = {
         let max = Max(secrets: secrets)
         max.tells = { [weak self] in self?.current?.toast($0, stays: Shell.newsToastTime) }
@@ -253,6 +254,7 @@ final class Shared {
         startSpaceLocks()
         startSync()
         startAutomaticTidy()
+        startMax()
     }
 
     /// The window in use, else any: for what belongs to none.

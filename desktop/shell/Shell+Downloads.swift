@@ -119,6 +119,8 @@ extension Shell {
             if downloads.report(report, now: now) { saveDownloads() }
             for shell in shared.windows.values where shell.incognito == incognito { shell.downloadBin?.heard(report, ran: ran, now: now) }
             if !known, report.state.hold == nil, let live = downloads.live.first(where: { $0.id == report.id }) { stand(live, now: now) }
+            if !known, !incognito { shared.downloadBegan(report.id, tab: command.id) }
+            if state == .complete, !incognito, !report.path.isEmpty, ran || !known { nameByMax(report) }
             shared.agentsHear(download: report.id, state: command.state ?? "", first: !known, from: command.id)
             if command.on == true, let tab = command.id { closeTabThatOnlyDownloads(tab, placed: !report.path.isEmpty, cancelled: report.state == .cancelled) }
             // Of a Little Window's page: its card there.
@@ -254,6 +256,19 @@ extension Shell {
     private static func name(of path: String) -> String { (path as NSString).lastPathComponent }
 
     /// Renames the file, its rows with it; `tells`: and shows the card.
+    /// The name Max found for a finished file, if that was turned on. The card says so, and takes it back.
+    private func nameByMax(_ report: DesktopDownloads.Report) {
+        guard yorMax.isOpen(.downloads) else { return }
+        let fm = FileManager.default, stamp = { try? fm.attributesOfItem(atPath: report.path)[.modificationDate] as? Date }, made = stamp()
+        Task { @MainActor [weak self] in
+            guard let found = await self?.shared.downloadName(report.id, path: report.path, url: report.url), let self, let made, stamp() == made else { return }
+            let folder = (report.path as NSString).deletingLastPathComponent
+            let at = { folder + (folder.hasSuffix("/") ? "" : "/") + $0 }
+            guard let name = DesktopDownloads.newName(found, for: Self.name(of: report.path)).flatMap({ TidyDownloads.unique($0) { fm.fileExists(atPath: at($0)) } }) else { return }
+            rename(.init(from: report.path, to: at(name)))
+        }
+    }
+
     private func rename(_ files: DesktopDownloads.Renamed, tells: Bool = true) {
         let fm = FileManager.default, new = Self.name(of: files.to)
         // Another file there stays; the same one may only change its letters' case.

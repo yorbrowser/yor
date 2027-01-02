@@ -1,7 +1,7 @@
 import CraCore
 import Foundation
 
-/// Tidy on the line above Today (TidyTabsService.swift), by CraCore's rules: there is no Apple Intelligence here.
+/// Tidy on the line above Today (TidyTabsService.swift), by CraCore's rules, or by the person's own model once there is one (MaxTidy.swift).
 extension Shell {
     /// How the line shows it: "offered" beside Clear, "running" while the broom sweeps.
     func tidyState(of space: UUID) -> String? {
@@ -13,11 +13,21 @@ extension Shell {
     /// The rules answer at once: the groups come after one sweep of the broom, of the tabs that are there then.
     func tidy(_ space: UUID) -> Bool {
         guard tidyState(of: space) == "offered" else { return false }
+        // Asked the first time; "no" tidies nothing.
+        if yorMax.offers(.tidyTabs), !incognito, !yorMax.state.hasAgreed(.tidyTabs) {
+            agreeing(to: .tidyTabs) { [weak self] in _ = self?.tidy(space) }
+            return true
+        }
         let store = store
         store.setTidying(space, true)
         Task { @MainActor in
-            try? await Task.sleep(for: .seconds(TidyTabs.minimumRun))
             defer { store.setTidying(space, false) }
+            if yorMax.isOpen(.tidyTabs), !incognito, let request = TidyTabsService.request(maxTabs(store.tidyCandidates(space)), in: space, store: store) {
+                async let sweep: Void? = try? Task.sleep(for: .seconds(TidyTabs.minimumRun))
+                let plan = await tidyByModel(request)
+                _ = await sweep
+                if let plan, store.settings.tidyTabs, store.space(space) != nil { return store.applyTidy(plan, tabIDs: request.tabIDs, in: space) }
+            } else { try? await Task.sleep(for: .seconds(TidyTabs.minimumRun)) }
             guard store.settings.tidyTabs, store.space(space) != nil, let request = TidyTabsService.request(store.tidyCandidates(space), in: space, store: store) else { return }
             store.applyTidy(TidyTabsService.plan(request), tabIDs: request.tabIDs, in: space)
         }

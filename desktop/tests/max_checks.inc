@@ -185,6 +185,73 @@ void YorMax(const std::string& log) {
   Until([] { return Has("\"Ask Max\""); }, "Ask Max is a row");
   Expect(Send("{\"do\":\"barClose\"}"), "shut");
 
+  // A passage, and its card's other ways.
+  Clear();
+  Expect(Runs("maxExplain") && Has("\"title\":\"Explain"), "explaining asks the first time too");
+  Answer(0);
+  Expect(PageAnswers("plainthe blue kettle"), "what is selected");
+  Done("is explained");
+  Expect(Has("A kettle boils water.") && Has("\"question\":\"the blue kettle\""), "in words");
+  Clear();
+  Expect(Max("copy", ",\"n\":1") && orders.find("A kettle boils water.") != std::string::npos, "and copied");
+  Runs("maxExplain");
+  Expect(PageAnswers("sensitive"), "a page with a secret");
+  Done("gives no passage");
+  Expect(Has("\"problem\":"), "in words");
+
+  // The command bar's answer, with sources one can open.
+  Runs("newTab");
+  Send("{\"do\":\"barQuery\",\"title\":\"what boils water\"}");
+  Until([] { return Has("\"Ask Max on the web\""); }, "a model that searches has its row");
+  Expect(Send("{\"do\":\"barPick\",\"n\":2}"), "the row is taken");
+  Answer(0);
+  Done("answered");
+  Expect(Has("\"sources\":[{\"site\":\"kettles.example\",\"title\":\"Kettles\"}]"), "with where it read it");
+  Expect(Max("source", ",\"n\":1,\"x\":0") && Has("https://kettles.example/a") && !Max("source", ",\"n\":1,\"x\":3"), "which opens, as the service said it");
+  Max("close");
+
+  // Where was I?
+  Runs("maxResume");
+  Answer(0);
+  Done("the tabs are told of");
+  Expect(Has("\"steps\":[{") && Times(state, "\"why\":\"") == 1, "with one to take up, and no tab there isn't");
+  Expect(Max("step", ",\"n\":1,\"x\":0") && Max("close"), "which is gone to");
+
+  // Tidy, by its button: every tab stays.
+  for (const char* each : {"Kettle A", "Kettle B", "Train to Lyon", "Train to Nice", "Trains", "More"}) MaxPage("https://tidy.test/" + std::to_string(Times(state, "tidy.test")), each);
+  const size_t tabs = Times(state, "https://tidy.test/");
+  Expect(Act(Space(), "tidy") && Has("\"dialog\":{"), "tidying with a model asks");
+  Answer(0);
+  Until([] { return Has("\"Kitchen\"") && !Has("\"tidy\":\"running\""); }, "its groups come");
+  Expect(Times(state, "https://tidy.test/") == tabs, "with every tab");
+
+  // By itself, once turned on.
+  const size_t quiet = Questions();
+  const std::string pinned = MaxPage("https://pin.test/", "A long title about a blue kettle | Shop");
+  Expect(Send("{\"do\":\"pinTab\",\"id\":\"" + pinned + "\"}"), "pinned");
+  usleep(1300000);
+  Settle();
+  Expect(Questions() == quiet, "a pin sends nothing while that is off");
+  Runs("maxSettings");
+  Expect(MaxRow("titles", "on") && MaxRow("downloads", "on") && Send("{\"do\":\"closeSettings\"}"), "turned on");
+  const std::string again = MaxPage("https://pin2.test/", "Another long title about a blue kettle | Shop");
+  Expect(Send("{\"do\":\"pinTab\",\"id\":\"" + again + "\"}"), "pinned");
+  Until([] { return Has("\"Blue Kettle\"") || Has("\"Blue kettle\""); }, "it gets a short name");
+  const std::string folder = getenv("CRA_TEST_DOWNLOADS_DIR"), file = folder + "/e-ticket_8839201.pdf";
+  std::ofstream(file) << "%PDF-1.4 secret inside";
+  const auto download = [&](const std::string& state_, const std::string& from) {
+    return Send("{\"do\":\"download\",\"n\":77,\"state\":\"" + state_ + "\",\"title\":\"e-ticket_8839201.pdf\",\"path\":\"" + file + "\",\"url\":\"https://rail.test/x?token=abc\",\"x\":5,\"y\":22,\"id\":\"" + from + "\"}");
+  };
+  Expect(download("running", again) && download("complete", again), "a file comes");
+  Until([&] { return std::filesystem::exists(folder + "/Train ticket.pdf"); }, "and is renamed");
+  Expect(!std::filesystem::exists(file) && Has("Train ticket.pdf"), "on the disk and in the list");
+  Expect(Logged().find("secret inside") == std::string::npos && Logged().find("token=abc") == std::string::npos, "nothing of what is in it, nor its address, went out");
+  const size_t card = state.find("\"renamed\":{\"n\":");
+  Expect(card != std::string::npos && Send("{\"do\":\"downloadRenamed\",\"title\":\"undo\",\"n\":" + std::to_string(std::atoi(state.c_str() + card + 15)) + "}") && std::filesystem::exists(file), "which its card takes back");
+
+  // A file of the person's.
+  orders.clear();
+
   // Money.
   Runs("maxSettings");
   Expect(Has("This month: less than $0.01 for ") && Has("\"uses\":[{"), "what was used is counted");
