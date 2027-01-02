@@ -18,7 +18,7 @@ final class Max {
         /// An answer that isn't what was asked for.
         case unreadable
         case refused(DesktopMax.Refusal)
-        case noText, noSelection
+        case noText, noSelection, noLinks
         case file(DesktopMax.DocumentProblem)
         var message: String {
             switch self {
@@ -29,6 +29,7 @@ final class Max {
             case .unreadable: L10n.desktop("The model’s answer couldn’t be read. Try again, or choose another model in Settings.")
             case .refused(let refusal): refusal.message
             case .noText: L10n.desktop("There is no text here Max can read. For a PDF, download it and ask about the file.")
+            case .noLinks: InstantLinks.errorTitle
             case .noSelection: L10n.desktop("Select some text on the page first.")
             case .file(let problem): problem.message
             }
@@ -39,7 +40,7 @@ final class Max {
             case .off, .stop, .noKey: true
             case .failed(let failure, _): failure == .badKey || failure == .modelGone
             case .file(let problem): problem == .notRead
-            case .unreadable, .refused, .noText, .noSelection: false
+            case .unreadable, .refused, .noText, .noSelection, .noLinks: false
             }
         }
     }

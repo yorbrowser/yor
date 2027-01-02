@@ -108,6 +108,8 @@
             oninput={(e) => act("search", { url: e.currentTarget.value })} /></label>{/key}
           {#if library.hasFilter}<button class={["filter", { on: library.filterActive }]} onclick={() => act("filter", { on: true })}><Icon name="filter" size={14} line={1.4} />{t("Filter")}</button>{/if}
         </div>
+        {#if library.asked}<p class="asked" role="status"><b>{t("Ask Max")}</b> {library.asked}<button onclick={() => act("search", { url: "" })}>{t("Clear")}</button></p>
+        {:else if library.ask && library.query.trim()}<p class="asked"><button disabled={library.asking} onclick={() => act("ask")}>{library.asking ? t("Searching…") : t("Search this sentence with Max")}</button></p>{/if}
       {/if}
       {#if library.page === "media" && library.media}{#key library.page}<Media {library} media={library.media} {dark} {send} {open} {show} {scrolled} />{/key}
       {:else}
@@ -173,6 +175,10 @@
   .search input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font: 500 14px/1.2 var(--font); user-select: text; }
   .search input::placeholder { color: rgb(var(--i) / 0.5); opacity: 1; }
   .filter { display: flex; align-items: center; gap: 4px; flex: none; width: 73px; padding-left: 9px; border-radius: 12px; font-size: 14px; font-weight: 500; background: rgb(var(--i) / 0.08); color: rgb(var(--i) / 0.7); }
+  .asked { margin: 8px 0 0; font-size: 12px; color: rgb(var(--i) / 0.7); overflow-wrap: anywhere; }
+  .asked button { margin-left: 8px; font-size: 12px; font-weight: 600; color: var(--accent); }
+  .asked button:first-child { margin-left: 0; }
+  .asked button:disabled { opacity: 0.5; }
   .filter.on { background: rgb(var(--i) / var(--active)); color: var(--over); }
   .panel { flex: none; padding: 10px 8px 8px 12px; }
   h2 { display: flex; align-items: center; justify-content: space-between; height: 36px; margin: 0; font-size: 15px; font-weight: 600; color: rgb(var(--i) / 0.78); }

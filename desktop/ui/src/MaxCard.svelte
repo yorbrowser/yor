@@ -52,11 +52,13 @@
           {#if !turn.busy}<footer>
             {#if turn.settings}<button onclick={() => act("settings")}>{t("Settings…")}</button>{/if}
             {#if turn.again && turn.n === last}<button onclick={() => act("again")}>{t("Try Again")}</button>{/if}
+            {#if turn.opens}<button class="opens" onclick={() => act("openAll", { n: turn.n })}>{turn.opens}</button>{/if}
             {#if turn.text}<button onclick={() => act("copy", { n: turn.n })}>{t("Copy")}</button>{/if}</footer>{/if}
         </article>
       {/each}
     </div>
   {/if}
+  {#if card.suggestion && !card.busy}<button class="suggestion" onclick={() => act("ask", { text: card.suggestion!, on: strong })}>{card.suggestion}</button>{/if}
   {#if card.placeholder !== undefined}
     <form onsubmit={(e) => { e.preventDefault(); ask(); }}>
       <input bind:this={field} bind:value={typed} placeholder={card.placeholder} aria-label={card.placeholder} spellcheck="false" autocomplete="off" />
@@ -101,6 +103,9 @@
   .steps button:hover, .sources button:hover { background: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.11)); }
   .steps b, .sources b { display: block; font-weight: 600; overflow-wrap: anywhere; }
   .sources b { color: var(--tone); text-decoration: underline; }
+  .suggestion { align-self: flex-start; margin: 6px 18px; padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; color: var(--tone); background: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.08)); }
+  .suggestion:hover { background: light-dark(rgb(0 0 0 / 0.09), rgb(255 255 255 / 0.13)); }
+  footer .opens { opacity: 1; color: var(--tone); }
   footer { display: flex; gap: 12px; }
   footer:empty { display: none; }
   footer button { font-size: 11px; font-weight: 600; opacity: 0.55; }

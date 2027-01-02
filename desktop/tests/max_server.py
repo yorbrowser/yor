@@ -53,8 +53,8 @@ def canned(name, schema, question):
         if name == "rules":
             return [{"selector": "p", "declarations": [{"property": "font-size", "value": "20px"}, {"property": "background-image", "value": "url(https://evil.example/x)"}]}]
         if name == "pages":
-            return [{"page": n, "points": ["A point", "Another"], "quote": ""} for n in (1, 2)]
-        return [canned("item", schema["items"], question)]
+            return [{"page": n, "points": ["A point", "Another"], "quote": ""} for n in (0, 1)]
+        return [canned("item", schema["items"], question)] * (2 if name == "details" else 1)
     if kind == "integer":
         return 1
     if kind == "boolean":
@@ -99,6 +99,8 @@ class Service(BaseHTTPRequestHandler):
     def do_GET(self):
         service, _, rest = self.path[1:].partition("/")
         self.note(None)
+        if service == "page":
+            return self.page(rest)
         if service == "local" and rest.startswith("v1/"):
             rest = rest[3:]
         if service == "openrouter" and rest == "models":
@@ -110,6 +112,19 @@ class Service(BaseHTTPRequestHandler):
         if rest.startswith("models") and service in MODELS:
             return self.whole(200, MODELS[service])
         self.whole(404, {"error": {"message": "no such thing"}})
+
+    def page(self, which):
+        """A site of the web, as Yor fetches one for a preview: /page/<host>/<path>."""
+        to = {"moved.example/": "http://192.168.1.1/secret", "hop.example/": "https://pots.example/blue"}.get(which)
+        body = b"" if to else f"<title>Blue pot</title><meta name=description content='A pot from {which}'><p>The blue pot costs 12 euros and holds two litres.".encode()
+        self.send_response(302 if to else 200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Set-Cookie", "seen=1; Path=/")
+        if to:
+            self.send_header("Location", to)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def piece(self, text):
         data = text.encode()

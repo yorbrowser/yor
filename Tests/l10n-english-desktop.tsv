@@ -237,3 +237,6 @@ desktop/shell/Shell+Max.swift	English	the language's name, said to the model
 desktop/shell/Shell+Max.swift	(s=>s==='plain'?'plain'+(getSelection()?.toString()||'').slice(0,%@):s)(%@)	a script
 desktop/shell/Shell+MaxSettings.swift	Ollama	a program's name
 desktop/shell/Shell+MaxSettings.swift	LM Studio	a program's name
+desktop/shell/MaxPreview.swift	Mozilla/5.0 (compatible; Yor)	the User-Agent of a preview's page
+desktop/shell/MaxPreview.swift	(()=>{const a=[...document.querySelectorAll(':hover')].reverse().find(e=>e.matches('a[href],area[href]'));if(!a)return '';	JavaScript
+desktop/shell/MaxPreview.swift	const r=a.getBoundingClientRect();return [r.left/innerWidth,r.top/innerHeight,r.width/innerWidth,r.height/innerHeight].join(' ')})()	JavaScript

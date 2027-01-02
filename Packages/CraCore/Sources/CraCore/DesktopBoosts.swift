@@ -197,6 +197,11 @@ public struct DesktopBoostEditor: Equatable, Sendable {
         case "rename":
             guard let text, !text.isEmpty else { return false }
             change { $0.name = text }
+        // Rules to follow those written, taken back in one step.
+        case "add":
+            guard let text, !text.isEmpty else { return false }
+            change { $0.css += ($0.css.isEmpty || $0.css.hasSuffix("\n") ? "" : "\n") + text + "\n" }
+            colour()
         // Typing isn't a step of its own.
         // `n`: the caret after it, to be told what can follow.
         case "css", "js":

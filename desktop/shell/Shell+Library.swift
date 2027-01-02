@@ -35,6 +35,10 @@ struct LibraryState: Encodable {
     /// Those of the downloads a click previews, in their order.
     var pictures: [MediaState.File]?
     var canClear: Bool
+    /// Max can read the search as a sentence; what it made of it; it is on its way.
+    var ask: Bool?
+    var asked: String?
+    var asking: Bool?
     var canClearDownloads: Bool
     var media: MediaState?
     var boosts: [DesktopBoosts.Row]?
@@ -48,18 +52,18 @@ extension LibraryPage: @retroactive Encodable {}
 extension Shell {
     var libraryState: LibraryState? {
         guard let page = library.page else { return nil }
-        let now = Date()
+        let now = Date(), seen = librarySought
         var days: [LibraryState.Day] = [], more = false, any = false, files: [MediaLibrary.File] = [], boosts: [DesktopBoosts.Row]?, easels: EaselTiles?
         switch page {
         case .archive:
-            let shown = store.shownArchive.lazy.filter { self.library.shows($0) }.prefix(library.room + 1).map { $0 }
+            let shown = store.shownArchive.lazy.filter { seen.shows($0) && self.sought($0) }.prefix(library.room + 1).map { $0 }
             more = shown.count > library.room
             any = !store.shownArchive.isEmpty
             days = DesktopLibrary.byDay(shown.prefix(library.room), now: now, date: \.archivedAt).map { day, tabs in
                 .init(day: day, rows: tabs.map { .init(id: $0.id.uuidString, title: $0.item.displayTitle, detail: SuggestionEngine.humanURL($0.item.tab?.url ?? ""), url: $0.item.tab?.url) })
             }
         case .downloads:
-            let shown = libraryDownloads.filter(library.shows)
+            let shown = libraryDownloads.filter { seen.shows($0) && sought($0) }
             more = shown.count > library.room
             any = !downloads.entries.isEmpty || !downloads.live.isEmpty
             days = DesktopLibrary.byDay(shown.prefix(library.room), now: now, date: \.date).map { day, rows in
@@ -84,7 +88,7 @@ extension Shell {
         return .init(page: page, pages: DesktopLibrary.offered(incognito: incognito).map { .init(id: $0, title: $0.title) }, fromHidden: !sidebarVisible,
                      prompt: page.searchPrompt, query: library.query, hasFilter: library.hasFilter, filterActive: library.filterActive,
                      filter: questions.map { .init(title: page == .archive ? L10n.tr("Filter Archived Tabs") : L10n.tr("Filter Downloads…"), questions: $0) },
-                     days: days, more: more, empty: empty.map { .init(title: $0.title, detail: $0.detail) }, pictures: page == .downloads ? libraryPictures.map { MediaState.File($0, now: now) } : nil, canClear: !store.shownArchive.isEmpty, canClearDownloads: canClearDownloads,
+                     days: days, more: more, empty: empty.map { .init(title: $0.title, detail: $0.detail) }, pictures: page == .downloads ? libraryPictures.map { MediaState.File($0, now: now) } : nil, canClear: !store.shownArchive.isEmpty, ask: canSeek ? true : nil, asked: maxLibrary?.line, asking: maxSeeks == nil ? nil : true, canClearDownloads: canClearDownloads,
                      media: mediaState(files, now: now), boosts: boosts, easels: easels,
                      besideLeaves: LibraryClickBeside.leaves(setting: store.settings.libraryClickBesideCloses, libraryOpen: true, button: .left, control: false, place: .page,
                                                              sheetOrMenuOpen: false, commandBarOpen: false, broughtCraForward: false) ? true : nil)
@@ -92,16 +96,17 @@ extension Shell {
 
     /// The pictures among the rows told. One in a cloud's care opens in its app, as its row's picture isn't read either.
     var libraryPictures: [MediaLibrary.File] {
-        DownloadPreview.pictures(in: Array(libraryDownloads.filter(library.shows).prefix(library.room))).filter { FilesOnDisk.shared.state($0.path) == .here }
+        DownloadPreview.pictures(in: Array(libraryDownloads.filter { librarySought.shows($0) && sought($0) }.prefix(library.room))).filter { FilesOnDisk.shared.state($0.path) == .here }
     }
 
-    var libraryDownloads: [DownloadList.Listed] { downloads.library(query: library.query, fileExists: Self.onDisk) }
+    var libraryDownloads: [DownloadList.Listed] { downloads.library(query: librarySought.query, fileExists: Self.onDisk) }
 
     /// `toggle`: again on the page shown, it leaves (LibraryShortcut).
     func openLibrary(_ page: LibraryPage?, toggle: Bool) {
         let was = library.page
         if toggle { library.toggle(page, incognito: incognito) } else if let page { library.show(page, incognito: incognito) }
         guard library.page != was else { return }
+        maxLibrary = nil
         if library.page == nil { return order("focusPage") }
         guard was == nil else { return }
         commandBar.close()
@@ -115,6 +120,7 @@ extension Shell {
     func leaveLibrary(focusingPage: Bool = true) {
         guard library.page != nil else { return }
         library.leave()
+        maxLibrary = nil
         if focusingPage { order("focusPage") }
     }
 
@@ -133,7 +139,10 @@ extension Shell {
             guard let page = command.url.flatMap(LibraryPage.init), DesktopLibrary.offered(incognito: incognito).contains(page) else { return false }
             openLibrary(page, toggle: false)
         case "leave": leaveLibrary()
-        case "search": library.search(command.url ?? "")
+        case "search":
+            library.search(command.url ?? "")
+            maxLibrary = nil
+        case "ask": return seekInLibrary()
         case "more": library.more()
         case "filter": library.filter(command.on == true)
         case "chip":

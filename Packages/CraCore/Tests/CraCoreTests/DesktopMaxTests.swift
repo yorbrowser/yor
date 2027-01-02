@@ -455,6 +455,8 @@ private func ready(_ provider: DesktopMax.Provider = .anthropic) -> DesktopMax.S
         #expect(filter.shows(name: "Relevé BANQUE.PDF", about: "", day: "2027-03-04", isFile: true))
         #expect(!filter.shows(name: "Relevé banque.pdf", about: "", day: "2027-02-28", isFile: true))
         #expect(!filter.shows(name: "Banque.png", about: "", day: "2027-03-04", isFile: true))
+        #expect(filter.line == "banque · bank · PDF · since 2027-03-01")
+        #expect(DesktopMax.LibraryFilter(from: "2027-03-01", to: "2027-03-31").line == "2027-03-01 – 2027-03-31")
         #expect(DesktopMax.libraryFilter(#"{"words":[],"kind":"any","from":"","to":""}"#) == nil)
     }
     @Test func resume() throws {

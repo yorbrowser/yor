@@ -59,6 +59,15 @@ import Testing
     }
 
     /// Without the Mac's fonts a serif stays a serif; the user's own CSS is never touched.
+    /// Yor Max's rules (DesktopMax.boostIdea) go after those written by hand, as one step.
+    @Test func rulesAreAddedAndTakenBack() {
+        var editor = DesktopBoostEditor(Boost(host: "a.example", name: "A"))
+        let did = [editor.edit("css", text: "p { color: red; }"), editor.edit("add", text: "a {\n}"), editor.edit("add", text: "")]
+        #expect(did == [true, true, false])
+        #expect(editor.boost.css == "p { color: red; }\na {\n}\n")
+        _ = editor.edit("undo")
+        #expect(editor.boost.css == "p { color: red; }")
+    }
     @Test func aMissingFontKeepsItsKind() {
         var b = Boost(host: "a.example")
         b.font = Boost.fonts.firstIndex(of: "Menlo")

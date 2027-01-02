@@ -59,7 +59,7 @@
     // Arc's ⌃J and ⌃K are Alt+J and Alt+K here, as ⌃ is Alt.
     const step = event.altKey && !event.ctrlKey ? { KeyJ: 1, KeyK: -1 }[event.code] : plain ? { ArrowDown: 1, ArrowUp: -1 }[event.key] : undefined;
     if (step) send({ do: "barMove", n: step });
-    else if (event.key === "Enter") send(event.altKey ? { do: "barReturn", on: false, title: "split" } : { do: "barReturn", on: event.ctrlKey });
+    else if (event.key === "Enter") send(event.altKey ? { do: "barReturn", on: false, title: "split" } : { do: "barReturn", on: event.ctrlKey, ...(event.shiftKey && !event.ctrlKey ? { title: "instant" } : {}) });
     else if (event.key === "Escape") send({ do: "barEscape" });
     else if (event.key === "Tab") { if (completed && !bar.hint) take(); else send({ do: "barTab" }); }
     else if (plain && !event.shiftKey && (event.key === "ArrowRight" || event.key === "End") && completed) take();

@@ -119,7 +119,7 @@ export interface BlockListsState {
 export interface PinShortcut { id: string; name: string; detail: string; keys: string[]; gone: boolean }
 export interface ShortcutRow { id: string; name: string; /** What it does. */ detail: string; keys: string[]; custom: boolean; priority: string; /** Whose its keys are too, in words. */ conflict?: string }
 export type LibraryPage = "media" | "downloads" | "easels" | "spaces" | "boosts" | "archive";
-export type LibraryAct = "open" | "show" | "leave" | "search" | "more" | "filter" | "chip" | "restore" | "preview" | "view" | "remove" | "copyLink" | "openFolder" | "clearDownloads" | "moveSpace"
+export type LibraryAct = "open" | "show" | "leave" | "search" | "ask" | "more" | "filter" | "chip" | "restore" | "preview" | "view" | "remove" | "copyLink" | "openFolder" | "clearDownloads" | "moveSpace"
   | "easelOpen" | "easelShare" | "easelDelete" | "mediaOn" | "mediaClosed" | "mediaFolder" | "mediaOpen" | "mediaCopy" | "mediaShow" | "mediaHide" | "mediaDrag";
 export interface LibraryRow { id: string; title: string; detail: string; url?: string; download?: Download; tip?: string }
 /** Library ▸ Media (Shell+Media.swift): its folders on every page, its files on its own. */
@@ -138,7 +138,7 @@ export interface BoostEditorState {
 }
 /** The picker's menu, at the click in the panes' area. */
 export interface BoostPick { x: number; y: number; rows: { action: string; title: string; off: boolean }[] }
-export interface BoostState { editor: BoostEditorState; shelf?: Record<"bar" | "separator" | "cream" | "creamHover" | "ink" | "text", string>; pick?: BoostPick }
+export interface BoostState { editor: BoostEditorState; shelf?: Record<"bar" | "separator" | "cream" | "creamHover" | "ink" | "text", string>; pick?: BoostPick; /** Max can be told what to change, and is at it. */ asks?: boolean; asking?: boolean }
 /** What an easel has on it, as drawn (CraCore's DesktopEaselEditor.Drawn). */
 export interface EaselItem {
   id: string; kind: "text" | "ellipse" | "rectangle" | "arrow" | "freehand" | "image" | "link" | "capture"; frame: Place; colour: string; text?: string; size?: number; style?: "standard" | "serif" | "wide" | "mono"; fixed?: boolean; /** A circle or rectangle without its fill. */ outlined?: boolean;
@@ -174,6 +174,8 @@ export interface LibraryState {
   pictures?: MediaFile[];
   /** A left press on the page beside leaves it. */
   besideLeaves?: boolean;
+  /** Max can read the search as a sentence; what it made of one; it is at it. */
+  ask?: boolean; asked?: string; asking?: boolean;
 }
 export interface EnginesState {
   list: { id: string; name: string; keyword: string; address: string }[];
@@ -253,9 +255,9 @@ export interface MaxSettings {
 /** Yor Max's card (Shell+Max.swift). What a model wrote is only ever text. `page`: none when it is the window's. */
 export interface MaxTurn {
   n: number; question: string; note?: string; text: string; /** From, and how many. */ bold?: number[]; quotes: { text: string; state: "verified" | "missing" | "waiting"; site?: string }[];
-  table?: { left: string; right: string; rows: string[][] }; sources: { title: string; site: string }[]; steps: { title: string; why: string }[]; problem?: string; settings?: boolean; again?: boolean; busy: boolean;
+  table?: { left: string; right: string; rows: string[][] }; sources: { title: string; site: string }[]; steps: { title: string; why: string }[]; /** The button that opens all the sources. */ opens?: string; problem?: string; settings?: boolean; again?: boolean; busy: boolean;
 }
-export interface MaxCard { n: number; page?: string; title: string; turns: MaxTurn[]; placeholder?: string; strong?: boolean; busy: boolean; by: string; /** On a pale card, and a dark one. */ tone: string[] }
+export interface MaxCard { n: number; page?: string; title: string; turns: MaxTurn[]; placeholder?: string; /** A question ready to ask, before the first. */ suggestion?: string; strong?: boolean; busy: boolean; by: string; /** On a pale card, and a dark one. */ tone: string[] }
 export interface SettingsState { agents?: AgentSettings; max?: MaxSettings;
   /** What the search finds, once something is typed; and the row a pick went to, lit for a moment. */
   found?: FoundSetting[]; lit?: { row: string; n: number };
@@ -546,6 +548,8 @@ export interface PermissionState { n: number; question: string; message: string;
 export interface PageExtras {
   link?: { page: string; address: string; lead: string; emphasis: string; trail: string; fill: string };
   /** `matches`: "2/7"; `none`: nothing found. `focus` goes up as the field takes the keys. */
+  /** 5-Second Previews: `at` is the link in parts of its page (x, y, width, height). */
+  preview?: { page: string; address: string; at?: number[]; title: string; host: string; summary?: string; details: { icon: string; label: string; info: string }[]; note?: string; busy: boolean };
   find?: { page: string; query: string; matches?: string; none?: boolean; focus: number; /** Max can be asked. */ ask?: boolean };
   popups?: { page: string; title: string; heading: string; rows: { n: number; title: string; url: string }[]; all?: string; allow?: string; allowed?: boolean }[];
   history?: { n: number; page: string; forward: boolean; rows: { n: number; title: string; url: string }[]; fill: string; hover: string; ink: string };
@@ -646,7 +650,7 @@ export type Command =
   | { do: "barQuery"; title: string; on: boolean }
   | { do: "barMove" | "barPick" | "barDelete"; n: number }
   | { do: "barHover"; n: number; x: number; y: number }
-  | { do: "barReturn"; on: boolean; title?: "split" }
+  | { do: "barReturn"; on: boolean; title?: "split" | "instant" }
   | { do: "newTabPaste"; on?: boolean }
   | { do: "newSpace"; title: "name" | "profile" | "engine" | "theme" | "create" | "made"; text?: string; id?: string; keyword?: string }
   | { do: "barNotice"; title: "show" | "dismiss" | "settings" | "learnMore" }

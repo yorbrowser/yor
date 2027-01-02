@@ -18,6 +18,9 @@ struct BoostState: Encodable {
     /// The bar under the page while Zap is on.
     var shelf: DesktopZapShelf?
     var pick: Pick?
+    /// Max can be told what to change, and is at it.
+    var asks: Bool?
+    var asking: Bool?
 }
 
 extension Shared {
@@ -84,7 +87,7 @@ extension Shell {
     var boostState: BoostState? {
         guard let boost else { return nil }
         let theme = store.focusedSpace.theme.resolved(systemDark: shownDark)
-        return .init(editor: boost.state, shelf: boost.zapping ? DesktopZapShelf(theme: theme, toolbar: boostPage.flatMap { pageNavs[$0]?.colour }) : nil, pick: boostPick?.menu)
+        return .init(editor: boost.state, shelf: boost.zapping ? DesktopZapShelf(theme: theme, toolbar: boostPage.flatMap { pageNavs[$0]?.colour }) : nil, pick: boostPick?.menu, asks: yorMax.offers(.boost) && !incognito ? true : nil, asking: maxBoost == nil ? nil : true)
     }
 
     /// New Boost: a new one for the open site, in the editor beside the page; with an id, that boost.
@@ -103,6 +106,7 @@ extension Shell {
         guard let id = boost?.boost.id else { return }
         endBoostTool()
         boost = nil
+        maxBoost?.cancel()
         if finished { BoostStore.shared.editorClosed(id) }
     }
 
@@ -116,6 +120,9 @@ extension Shell {
         if now.boost != was { BoostStore.shared.edit(now.boost) }
         return true
     }
+
+    /// Rules Max wrote and CraCore let through, as one step.
+    func addToBoost(_ css: String) { editBoost { $0.edit("add", text: css) } }
 
     func share(_ boost: Boost) {
         let shared = DesktopBoosts.share(boost)
@@ -150,6 +157,7 @@ extension Shell {
         guard let now = boost else { return false }
         switch action {
         case "close": closeBoost()
+        case "ask": return boostWithMax(command.url ?? "")
         case "askRename":
             ask(.renameBoost(now.boost.name)) { [weak self] n, name in if n == 0 { self?.editBoost { $0.edit("rename", text: name) } } }
         case "askDelete":

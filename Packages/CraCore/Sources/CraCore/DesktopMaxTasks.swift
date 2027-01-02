@@ -333,6 +333,17 @@ extension DesktopMax {
             return words.contains { text.contains(Self.folded($0)) }
         }
         private static func folded(_ s: String) -> String { s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
+        /// What it looks for, for the person to see.
+        public var line: String {
+            let kinds: [Kind: String] = [.pdf: "PDF", .image: L10n.tr("Image"), .video: L10n.tr("Movie"), .audio: L10n.tr("Audio"), .archive: L10n.tr("Zip Archive"), .document: L10n.desktop("Document")]
+            let days: String? = switch (from, to) {
+            case (let a?, let b?): a == b ? a : a + " – " + b
+            case (let a?, nil): L10n.desktop("since \(a)")
+            case (nil, let b?): L10n.desktop("until \(b)")
+            case (nil, nil): nil
+            }
+            return (words + [kinds[kind], days].compactMap { $0 }).joined(separator: " · ")
+        }
         public var isEmpty: Bool { words.isEmpty && kind == .any && from == nil && to == nil }
     }
     public static func library(_ sentence: String, day: String) -> Call? {

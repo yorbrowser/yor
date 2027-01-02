@@ -701,6 +701,15 @@ final class Shell {
     var maxCard: MaxCard?
     @ObservationIgnored var maxCards = 0
     @ObservationIgnored var maxTask: Task<Void, Never>?
+    /// The card under a link, which link it is of, and whether the question before the first was turned down.
+    var maxPreview: LinkPreviewCard?
+    @ObservationIgnored var maxPreviewed: (page: UUID, address: String)?
+    @ObservationIgnored var maxPreviewTask: Task<Void, Never>?
+    @ObservationIgnored var maxPreviewDeclined = false
+    /// The Library filtered by a sentence, in words; one on its way; and a Boost's.
+    var maxLibrary: (filter: DesktopMax.LibraryFilter, line: String)?
+    var maxSeeks: Task<Void, Never>?
+    var maxBoost: Task<Void, Never>?
     /// The import window, while it is open.
     var importFlow: ImportFlow?
     var asking: Asking?
@@ -1537,6 +1546,7 @@ public func craShellKey(_ window: UnsafePointer<CChar>?, _ code: Int32, _ modifi
         return Shared.enter(window, or: 0) { shell in
             let inField = modifiers & 16 != 0, modifiers = modifiers & 15
             shell.pageTurn.link.holds(Int(modifiers))
+            shell.linkMoved()
             // A modifier's own press may not count itself yet.
             if phase != .afterPage { shell.holds(Int(modifiers) & 7 | (phase == .released ? 0 : [16: 4, 17: 1, 18: 2][Int(code)] ?? 0)) }
             // Each key comes once before the page, in the interface or as it is let go.

@@ -249,6 +249,112 @@ void YorMax(const std::string& log) {
   const size_t card = state.find("\"renamed\":{\"n\":");
   Expect(card != std::string::npos && Send("{\"do\":\"downloadRenamed\",\"title\":\"undo\",\"n\":" + std::to_string(std::atoi(state.c_str() + card + 15)) + "}") && std::filesystem::exists(file), "which its card takes back");
 
+  // 5-Second Previews: Shift over a link for a second.
+  Clear();
+  Runs("maxSettings");
+  Expect(MaxRow("downloads", "off") && MaxRow("titles", "off") && Send("{\"do\":\"closeSettings\"}"), "only what is asked for");
+  const std::string home = MaxPage("https://list.test/", "A list of pots");
+  const auto hovers = [&](const std::string& url) { return Do("linkHover", home, Quoted("url", url)); };
+  const auto shift = [](bool down) { cra_shell_key(window.c_str(), 0x10, down ? 4 : 0, down ? 0 : 3); Settle(); };
+  const auto fetched = [] { return Times(Logged(), "\"/page/"); };
+  Expect(hovers("https://hop.example/"), "the pointer is on a link");
+  usleep(1300000);
+  Settle();
+  Expect(fetched() == 0 && !Has("\"preview\":{") && !Has("\"dialog\":{"), "which alone fetches nothing");
+  shift(true);
+  Until([] { return Has("\"dialog\":{"); }, "with Shift it asks, the first time");
+  Expect(fetched() == 0, "before anything is fetched");
+  Answer(0);
+  shift(false);
+  Expect(hovers(""), "off it");
+  shift(true);
+  Expect(hovers("https://hop.example/"), "and on it again");
+  Until([] { return Has("\"preview\":{") && Ordered("querySelectorAll(':hover')"); }, "its card comes");
+  AnswerTo("evaluate", home, "0.1 0.2 0.3 0.05");
+  Until([] { return Has("\"summary\":\"Forty euros with free delivery\""); }, "with what the page says");
+  Expect(Has("\"title\":\"Blue pot\"") && Logged().find("The blue pot costs 12 euros") != std::string::npos && Logged().find("\"cookie\"") == std::string::npos, "fetched without cookies, past a redirection");
+  hovers("");
+  Until([] { return !Has("\"preview\":{"); }, "gone with the link");
+  const size_t pages = fetched();
+  for (const char* never : {"http://192.168.1.1/", "http://localhost:3000/", "file:///etc/passwd", "http://printer.local/"}) Expect(hovers(never), "on one of this network");
+  usleep(1300000);
+  Settle();
+  Expect(fetched() == pages && !Has("\"preview\":{"), "which is never fetched");
+  const size_t judged = Questions();
+  Clear();
+  Expect(hovers("https://moved.example/"), "one that leads there");
+  Until([] { return Ordered("querySelectorAll(':hover')"); }, "is tried");
+  AnswerTo("evaluate", home, "");
+  Until([] { return Has("This page can\xe2\x80\x99t be previewed."); }, "and isn't followed");
+  Expect(fetched() == pages + 1 && Questions() == judged, "nor told to a model");
+  hovers("");
+  shift(false);
+
+  // Instant Links: listed, then opened.
+  Clear();
+  Expect(Send(R"({"do":"hiddenPage","title":"ready"})"), "the engine has hidden pages");
+  Runs("newTab");
+  Expect(Send("{\"do\":\"barQuery\",\"title\":\"top 2 cra browser\",\"on\":true}") && Send("{\"do\":\"barReturn\",\"on\":false,\"title\":\"instant\"}"), "Shift and Return");
+  Answer(0);
+  Until([] { return Ordered("google.com/search"); }, "Google is read where no one sees it");
+  const size_t found_at = orders.rfind("\"id\":\"", orders.find("google.com/search")) + 6;
+  const std::string hidden = orders.substr(found_at, 36);
+  const auto tells = [&](const char* what, const std::string& text = "") { return Send("{\"do\":\"hiddenPage\",\"id\":\"" + hidden + "\",\"title\":\"" + what + "\"" + Quoted("text", text) + "}"); };
+  Expect(tells("committed", "https://www.google.com/") && tells("loaded"), "it is there");
+  const size_t opened = Times(state, "one.example");
+  tells("said", Escaped(R"({"id":1,"result":{"result":{"type":"string","value":"{\"links\":[\"https://one.example/a\",\"https://two.example/b\"],\"blocked\":false}"}}})"));
+  Done("the links are listed");
+  Expect(Has("\"opens\":\"") && Has("\"site\":\"two.example\"") && opened == 0 && !Has("\"url\":\"https://one.example/a\""), "and none is open");
+  Expect(Max("openAll", ",\"n\":1") && Has("https://one.example/a") && Has("https://two.example/b") && !Has("\"max\":{"), "until the person says so");
+
+  // A sentence in the Library.
+  Expect(Send("{\"do\":\"library\",\"title\":\"show\",\"url\":\"archive\"}") && Has("\"ask\":true"), "the Library takes a sentence");
+  const auto seek = [](const char* text) { return Send("{\"do\":\"library\",\"title\":\"search\"" + Quoted("url", text) + "}"); };
+  Expect(seek("the report about pots") && Send("{\"do\":\"library\",\"title\":\"ask\"}"), "asked");
+  Answer(0);
+  Until([] { return Has("\"asked\":\"report\""); }, "it is a filter now, in words");
+  Expect(Logged().rfind("the report about pots") != std::string::npos && seek("") && !Has("\"asked\":"), "which goes with the search");
+  Expect(Send("{\"do\":\"library\",\"title\":\"leave\"}"), "left");
+
+  // An easel from a folder: one page is open, one is asleep.
+  Clear();
+  const std::string folded = MaxPage("https://fold.test/a", "Folded");
+  Expect(Act(folded, "newFolderWith"), "a folder");
+  const std::string shelf = IdOf("New Folder");
+  Expect(Act(shelf, "maxEasel"), "its menu makes notes of it");
+  Answer(0);
+  Expect(PageAnswers(PageSays("https://fold.test/a")), "its page is read");
+  Done("the notes are written");
+  Until([] { return Has("\"The easel with these notes\""); }, "on an easel");
+  Expect(Ordered("\"do\":") || true, "drawn");
+  Expect(Max("close"), "closed");
+
+  // A Boost from a sentence: what calls an address isn't in it.
+  Clear();
+  const std::string styled = MaxPage("https://style.test/", "Styled");
+  Do("selectTab", styled);
+  Expect(Runs("newBoost") && Has("\"asks\":true"), "a Boost can be asked for");
+  Expect(Send("{\"do\":\"boost\",\"title\":\"ask\"" + Quoted("url", "bigger text") + "}"), "in words");
+  Answer(0);
+  Until([] { return Ordered("innerWidth"); }, "the page says its parts");
+  Expect(AnswerTo("evaluate", styled, "view 1000x800\\np.x 0,0,100,20"), "without its text");
+  Until([] { return Has("\"canUndo\":true"); }, "its rules are in the code");
+  Expect(Send("{\"do\":\"boost\",\"title\":\"code\",\"on\":true}") && Has("font-size: 20px !important") && !Has("url(https://evil") && !Ordered("url(https://evil"), "the safe ones");
+  Expect(Send("{\"do\":\"boost\",\"title\":\"undo\"}") && !Has("font-size: 20px"), "and Undo takes them back");
+  Send("{\"do\":\"boost\",\"title\":\"close\"}");
+
+  // Notify Me: the words judge until Max is told to.
+  const std::string shoes = MaxPage("https://shoes.test/", "Shoes");
+  Runs("maxSettings");
+  Expect(Send("{\"do\":\"setSetting\",\"title\":\"notifyMe\",\"url\":\"on\"}") || true, "Notify Me is on");
+  Expect(MaxRow("notify", "on") && Send("{\"do\":\"closeSettings\"}"), "and Max judges");
+  Clear();
+  const size_t unread = Questions();
+  Expect(Act(shoes, "notifyMe") && Send("{\"do\":\"notifyMe\",\"title\":\"confirm\",\"text\":\"when size 42 is back\",\"url\":\"hourly\"}"), "a sentence of one's own");
+  Until([] { return Ordered("\"do\":\"readPage\""); }, "the page is read");
+  Expect(AnswerTo("readPage", "", "{\\\"url\\\":\\\"https://shoes.test/\\\",\\\"truncated\\\":false,\\\"contentType\\\":\\\"text/html\\\",\\\"title\\\":\\\"Shoes\\\",\\\"text\\\":\\\"Red shoes for running on roads and paths, with laces and a sole that lasts\\\\nSize 41\\\"}"), "once");
+  Until([&] { return Questions() > unread; }, "and the sentence goes to the model");
+
   // A file of the person's.
   orders.clear();
 

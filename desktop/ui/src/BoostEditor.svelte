@@ -15,19 +15,22 @@
   import type { MenuItem } from "./menus";
   import { moves } from "./motion";
 
-  let { above, editor, width, height, cover, send, open }: { /** What is over the page at the window's top, with Windows' buttons. */ above: number;
-    editor: BoostEditorState; width: number; height: number; cover: (...moves: unknown[]) => Attachment<HTMLElement>; send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number) => void;
+  let { above, editor, asks = false, asking = false, width, height, cover, send, open }: { /** What is over the page at the window's top, with Windows' buttons. */ above: number;
+    editor: BoostEditorState; /** Max can be told what to change, and is at it. */ asks?: boolean; asking?: boolean; width: number; height: number; cover: (...moves: unknown[]) => Attachment<HTMLElement>; send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number) => void;
   } = $props();
   void codeReady();
   const act = (title: string, more: { url?: string; n?: number; x?: number; on?: boolean } = {}) => send(boost(title, more));
   const wide = $derived(editor.code ? look.codeWidth : look.width);
+  const high = $derived(look.height + (asks ? 53 : 0));
+  let wish = $state("");
+  function ask(e: Event) { e.preventDefault(); if (wish.trim() && !asking) { act("ask", { url: wish.trim() }); wish = ""; } }
   /** How far it was dragged: not kept [BoostEditorLook.remembersPosition]. */
   let off = $state({ x: 0, y: 0 });
   // The Mac's panel is a window of its own and can hang below the browser's.
-  const top = $derived(Math.max(10, above, Math.min(look.top, height - look.height - 10)) + off.y);
+  const top = $derived(Math.max(10, above, Math.min(look.top, height - high - 10)) + off.y);
   const left = $derived(width - look.right - wide + off.x);
   // Nor can it be taller than the window: what doesn't fit scrolls.
-  const tall = $derived(Math.min(look.height, Math.max(120, height - Math.max(10, above) - 10)));
+  const tall = $derived(Math.min(high, Math.max(120, height - Math.max(10, above) - 10)));
   let colours = $state(false), noticed = $state(false);
   const popover = $derived({ x: Math.max(8, Math.min(left + look.width / 2 - 112, width - 232)), y: Math.max(8, Math.min(top + 40 + 18 + look.wheel + 15 + 38 + 12, height - 210)) });
 
@@ -75,7 +78,7 @@
           <button class="undo" aria-label={t("Undo")} title={t("Undo")} disabled={!editor.canUndo} onclick={() => act("undo")}><BoostGlyph name="undo" size={14} line={1.7} /></button>
         </header>
         <hr />
-        <div class={["controls", { short: tall < look.height }]}>
+        <div class={["controls", { short: tall < high }]}>
           <BoostWheel wheel={editor.wheel} {send} />
           <div class="squares">
             {@render square("lightbulb", t("Invert lightness"), editor.invert, () => act("invert"))}
@@ -93,6 +96,7 @@
           <button class={["button wide", { on: editor.zapping }]} aria-pressed={editor.zapping} aria-label={editor.zapped.length ? t("Zap, %@", editor.zapped.length) : t("Zap")} title={t("Click things on the page to hide them")} onclick={() => act("zap")}>
             {t("Zap")}{#if editor.zapped.length}<b>{editor.zapped.length}</b>{:else}<BoostGlyph name="bolt" size={13} />{/if}</button>
           <button class="button wide" onclick={() => code(true)}>{t("Code")}{#if editor.written}<b>{editor.written}</b>{:else}<BoostGlyph name="braces" size={14} line={1.7} />{/if}</button>
+          {#if asks}<form class="wish" onsubmit={ask}><input bind:value={wish} disabled={asking} placeholder={asking ? t("Asking Max…") : t("Ask Max to change…")} aria-label={t("Ask Max to change…")} title={t("Say what to change, such as “hide the right column”")} spellcheck="false" autocomplete="off" /></form>{/if}
         </div>
       {/if}
     </div>
@@ -137,6 +141,7 @@
   .fonts button { width: 26px; height: 26px; border-radius: 50%; font-size: 13px; line-height: 26px; text-align: center; color: rgb(140 140 140); }
   .fonts button:hover { background: var(--fontHover); }
   .fonts .picked { background: var(--picked); }
+  .wish input { box-sizing: border-box; width: 147px; height: 38px; padding: 0 12px; border: 0; border-radius: 8px; outline-offset: -2px; color: var(--ink); background: #fff; box-shadow: 0 1px 5px rgb(0 0 0 / 0.12); font: 500 12px var(--font); }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 147px; }
   .pair .button { justify-content: center; }
   .wide { justify-content: space-between; width: 147px; padding: 0 12px; }

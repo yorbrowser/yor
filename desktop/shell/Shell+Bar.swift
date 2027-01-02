@@ -159,6 +159,7 @@ extension Shell {
 
     func makeBar() {
         commandBar.onCommit = { [weak self] in self?.commit($0, typed: $1, mode: $2) }
+        if !incognito { commandBar.onInstantLinks = { [weak self] in self?.instantLinks($0, engine: $1) } }
         commandBar.currentPageURL = { [weak self] in self.flatMap { $0.shownURL.isEmpty ? nil : $0.shownURL } }
         commandBar.onNoticeSettings = { [weak self] in self?.open(settings: .profiles) }
         commandBar.onNoticeLearnMore = { [weak self] in self?.store.createTab(url: DesktopLinks.privacy) }
@@ -214,7 +215,7 @@ extension Shell {
         // `title`: "split" for Alt+Return.
         case .barReturn:
             acceptCompletion()
-            if command.title == "split" { bar.commitInSplit() } else if command.on == true { bar.commitInBackground() } else { bar.commit() }
+            if command.title == "instant" { bar.commitInstantLinks() } else if command.title == "split" { bar.commitInSplit() } else if command.on == true { bar.commitInBackground() } else { bar.commit() }
         // Tab: the scope it offers. False when there is none, and Tab keeps the completion.
         case .barTab: return bar.enterScope()
         case .barLeaveScope: bar.leaveScope()

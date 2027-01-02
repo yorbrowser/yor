@@ -718,7 +718,7 @@
   {#if shell?.capture}{const at = $derived(spot(shell.capture.page))}{#if at}{#key shell.capture.n}<Capture capture={shell.capture} {at} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}{/if}{/if}
   {#if shell?.portrait}{const at = $derived(spot(shell.portrait.page))}{#if at}{#key shell.portrait.n}<Portrait portrait={shell.portrait} {at} width={around} height={tall} {send} />{/key}{/if}{/if}
   {#key turn.translate(shell?.translate?.popover)}{#if shell?.translate?.popover}{const popover = $derived(shell.translate.popover)}{#key popover.page}<Translate {popover} field={popover.field && beside && !shell.addressInBar ? { x: right ? around - off - width : off, w: width } : undefined} spot={spot(popover.page)} menu={!!menu} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}{/if}{/key}
-  {#key turn.selection(shell?.translate?.selection)}{#if shell?.translate?.selection}<TranslateSelection selection={shell.translate.selection} spot={spot(shell.translate.selection.page)} {send} />{/if}{/key}
+  {#key turn.selection(shell?.translate?.selection)}{#if shell?.translate?.selection}<TranslateSelection selection={shell.translate.selection} spot={spot(shell.translate.selection.page)} offers={shell.maxOffers} {send} />{/if}{/key}
 {/snippet}
 {#if shell?.little && space}
   {const fixed = $derived(shell.little.fixed && Object.entries(shell.little.fixed).map(([k, v]) => `--${k}: ${v}`).join("; "))}
@@ -806,7 +806,7 @@
       <div class="dismiss" style:left="{Math.max(peekLook.dismissInset, peekArea.x)}px" style:inset-block="{peekArea.y + peekLook.dismissInset}px {peekLook.dismissInset}px" style:right="{Math.max(peekLook.dismissInset, right && beside && shell.sidebar ? column : 0)}px" role="presentation" onclick={() => send({ do: "peek", id: peek.id, title: "background" })}></div>
       {#key peek.id}<Peek bind:this={peekOver} {peek} keys={shell.tipKeys} easel={peekEasel} area={peekArea} card={peekCard} lands={(there) => (peekLanded = there)} moved={(at) => (peekAt = at)} {veil} float={shell.floatBar} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}
     {/if}
-    {#if shell.boost}{#key shell.boost.editor.id}<BoostEditor above={shell.caption ? buttonsEnd + 6 : 0} editor={shell.boost.editor} width={around} height={tall} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}{/if}
+    {#if shell.boost}{#key shell.boost.editor.id}<BoostEditor above={shell.caption ? buttonsEnd + 6 : 0} editor={shell.boost.editor} asks={shell.boost.asks} asking={shell.boost.asking} width={around} height={tall} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}{/if}
     <PageOver extras={shell.page} {spot} {hung} float={shell.floatBar} {cover} {send} />
     {const answers = $derived(shell.max && ((shell.max.page ? spot(shell.max.page) : undefined) ?? whole))}
     {#if shell.max && answers}{#key shell.max.n}<MaxCard card={shell.max} at={answers} {cover} {send} />{/key}{/if}

@@ -52,6 +52,7 @@ extension Shell {
             if store.selectedTabID != id { store.selectTab(id, window: window) }
             order("cast", id: id)
         case "moveToContainer", "newContainer": return act(container: name, on: id, to: target)
+        case "maxEasel" where item.isFolder: return easelWithMax(id)
         case "notifyMe" where tab != nil: showNotifyMe(for: id)
         case "reset" where tab != nil: reset(id)
         case "replacePin" where tab != nil: store.setPinnedHomeToCurrent(id)

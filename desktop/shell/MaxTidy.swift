@@ -103,12 +103,22 @@ extension Shared {
         let source = maxNames.sources.removeValue(forKey: id)
         // From a page Max may not read, or none that is known: not by its address alone.
         guard yorMax.isOpen(.downloads), let source else { return nil }
-        let file = (path as NSString).lastPathComponent, request = TidyDownloads.Request(file: file, source: source, downloadURL: url, language: Shell.maxLanguage)
+        let request = TidyDownloads.Request(file: (path as NSString).lastPathComponent, source: source, downloadURL: url, language: Shell.maxLanguage)
+        guard case .success(let name) = await downloadName(request) else { return nil }
+        return name
+    }
+    func downloadName(_ request: TidyDownloads.Request) async -> Result<String?, Max.Problem> {
+        var problem: Max.Problem?
         let answer = await TidyDownloads.answer(request) { [yorMax] instructions in
-            guard case .success(let reply) = await yorMax.ask(DesktopMax.download(request, instructions: instructions)) else { return nil }
-            return DesktopMax.downloadName(reply.text)
+            switch await yorMax.ask(DesktopMax.download(request, instructions: instructions)) {
+            case .success(let reply): return DesktopMax.downloadName(reply.text)
+            case .failure(let why):
+                problem = why
+                return nil
+            }
         }
-        return yorMax.isOpen(.downloads) ? answer.flatMap { TidyDownloads.clean($0, original: file) } : nil
+        if let problem { return .failure(problem) }
+        return .success(answer.flatMap { TidyDownloads.clean($0, original: request.file) })
     }
 }
 #endif

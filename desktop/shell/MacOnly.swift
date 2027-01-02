@@ -21,12 +21,4 @@ final class ReduceTransparency: Sendable {
     static let shared = ReduceTransparency()
     let isOn = false
 }
-
-/// Instant Links needs Apple Intelligence.
-@MainActor
-final class InstantLinksService {
-    static let shared = InstantLinksService()
-    func isAvailable(_ store: SidebarStore) -> Bool { false }
-    func prewarm(_ store: SidebarStore) {}
-}
 #endif

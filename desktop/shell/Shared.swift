@@ -151,6 +151,8 @@ final class Shared {
     let secrets = SecretStore(keeper: ComputerSecrets.keeper)
     /// Yor Max (Max.swift), by one of them.
     @ObservationIgnored let maxNames = MaxNames()
+    /// Until Yor quits.
+    @ObservationIgnored var maxPreviews = LinkSummaryCache()
     @ObservationIgnored private(set) lazy var yorMax: Max = {
         let max = Max(secrets: secrets)
         max.tells = { [weak self] in self?.current?.toast($0, stays: Shell.newsToastTime) }

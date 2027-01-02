@@ -49,6 +49,32 @@ describe("Yor Max", () => {
     expect(press(".card .steps button")).toEqual({ do: "max", title: "step", n: 1, x: 0 });
   });
 
+  it("offers a summary before the first question, and opens the links it lists together", () => {
+    shown({ turns: [], suggestion: "Summarize this page" });
+    expect(press(".card .suggestion")).toEqual({ do: "max", title: "ask", text: "Summarize this page", on: false });
+    shown({ n: 2, page: undefined, placeholder: undefined, turns: [{ ...turn, sources: [{ title: "A", site: "a.example" }], opens: "Open all" }] });
+    expect(press(".card .opens")).toEqual({ do: "max", title: "openAll", n: 1 });
+  });
+
+  it("previews a link under it, and takes no click from the page", () => {
+    const bad = "<img src=x>";
+    w.retell((s) => ({ ...s, page: { preview: { page: open(s).selectedTab!, address: "https://a.example/", at: [0.1, 0.1, 0.2, 0.02], title: bad, host: "a.example", summary: bad, details: [{ icon: "🫖", label: "Price", info: bad }], busy: false } } }));
+    expect(one(".preview").textContent).toContain(bad);
+    expect(document.querySelectorAll(".preview img")).toHaveLength(0);
+    expect(one(".preview u")).toBeNull();
+  });
+
+  it("reads a sentence in the Library, and says what it looks for", () => {
+    const library = { page: "archive", pages: [], fromHidden: false, prompt: "Search", query: "the report of march", hasFilter: true, filterActive: false, days: [], more: false, canClear: false, ask: true } as unknown as ShellState["library"];
+    const tell = w.retell((s) => ({ ...s, library }));
+    w.fire(one(".asked button"), "click");
+    expect(w.last("library")).toEqual({ do: "library", title: "ask" });
+    tell({ ...w.now, library: { ...library!, asked: "report · 2027-03-01" } });
+    expect(one(".asked").textContent).toContain("report · 2027-03-01");
+    w.fire(one(".asked button"), "click");
+    expect(w.last("library")).toEqual({ do: "library", title: "search", url: "" });
+  });
+
   it("waits, stops, and says what is wrong and where to put it right", () => {
     const tell = shown({ busy: true, turns: [{ ...turn, text: "", busy: true }] });
     expect(one(".card .waits")).not.toBeNull();

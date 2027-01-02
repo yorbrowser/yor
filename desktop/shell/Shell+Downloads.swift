@@ -95,7 +95,7 @@ extension Shell {
 
     func downloadRow(_ row: DownloadList.Listed, now: Date) -> DownloadsState.Row {
         var it = DownloadsState.Row(id: row.id, name: row.name, line: downloads.line(row, now: now), picture: "file",
-                                    menu: downloads.menu(for: row, windows: Self.windows, fileExists: Self.onDisk))
+                                    menu: downloads.menu(for: row, windows: Self.windows, fileExists: Self.onDisk) + maxMenu(row))
         switch row {
         case .finished(let e):
             it.path = e.path
@@ -256,16 +256,42 @@ extension Shell {
     private static func name(of path: String) -> String { (path as NSString).lastPathComponent }
 
     /// Renames the file, its rows with it; `tells`: and shows the card.
+    /// "Ask Max" about a PDF or a picture, and a name for any file.
+    private func maxMenu(_ row: DownloadList.Listed) -> [[DesktopDownloads.MenuItem]] {
+        guard case .finished(let e) = row, !incognito, Self.onDisk(e.path) else { return [] }
+        var items: [DesktopDownloads.MenuItem] = []
+        if yorMax.offers(.files), ["pdf", "png", "jpg", "jpeg", "gif", "webp"].contains((e.name as NSString).pathExtension.lowercased()) { items.append(.init(action: "askMax", title: L10n.desktop("Ask Max…"))) }
+        if yorMax.offers(.downloads) { items.append(.init(action: "nameByMax", title: L10n.desktop("Suggest a Name"))) }
+        return items.isEmpty ? [] : [items]
+    }
+
+    /// From its menu: its name and the site it came from are all there is to go by.
+    private func nameByMax(_ e: DownloadList.Entry) {
+        agreeing(to: .downloads) { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let request = TidyDownloads.Request(file: e.name, downloadURL: downloads.origins[e.path] ?? "", language: Self.maxLanguage)
+                switch await shared.downloadName(request) {
+                case .success(let found?): if let to = Self.place(found, for: e.path) { rename(.init(from: e.path, to: to)) }
+                case .success(nil): toast(L10n.desktop("Max found no better name."))
+                case .failure(let problem): toast(problem.message)
+                }
+            }
+        }
+    }
+    /// A free place for the file under `found`; nil when it has that name.
+    private static func place(_ found: String, for path: String) -> String? {
+        let folder = (path as NSString).deletingLastPathComponent, at = { folder + (folder.hasSuffix("/") ? "" : "/") + $0 }
+        return DesktopDownloads.newName(found, for: name(of: path)).flatMap { TidyDownloads.unique($0) { FileManager.default.fileExists(atPath: at($0)) } }.map(at)
+    }
+
     /// The name Max found for a finished file, if that was turned on. The card says so, and takes it back.
     private func nameByMax(_ report: DesktopDownloads.Report) {
         guard yorMax.isOpen(.downloads) else { return }
         let fm = FileManager.default, stamp = { try? fm.attributesOfItem(atPath: report.path)[.modificationDate] as? Date }, made = stamp()
         Task { @MainActor [weak self] in
             guard let found = await self?.shared.downloadName(report.id, path: report.path, url: report.url), let self, let made, stamp() == made else { return }
-            let folder = (report.path as NSString).deletingLastPathComponent
-            let at = { folder + (folder.hasSuffix("/") ? "" : "/") + $0 }
-            guard let name = DesktopDownloads.newName(found, for: Self.name(of: report.path)).flatMap({ TidyDownloads.unique($0) { fm.fileExists(atPath: at($0)) } }) else { return }
-            rename(.init(from: report.path, to: at(name)))
+            if let to = Self.place(found, for: report.path) { rename(.init(from: report.path, to: to)) }
         }
     }
 
@@ -293,6 +319,8 @@ extension Shell {
             order(action + "Download", n: Int(l.id))
         case (.live(let l), "copyLink"): order("copy", text: l.url)
         case (_, "hide"): hide(row)
+        case (.finished(let e), "askMax"): askMax(file: e.path)
+        case (.finished(let e), "nameByMax"): nameByMax(e)
         case (.finished(let e), "drag"): order("dragFile", text: e.path)
         case (.finished(let e), "rename"):
             ask(.renameFile(e.name)) { [weak self] n, typed in

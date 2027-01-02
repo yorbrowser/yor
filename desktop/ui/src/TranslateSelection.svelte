@@ -5,7 +5,7 @@
   import type { Command, TranslatedSelection } from "./host";
   import { fold, unfold } from "./motion";
 
-  let { selection, spot, send }: { selection: TranslatedSelection; /** The page in the window. */ spot?: { x: number; y: number; w: number; h: number }; send: (c: Command) => void } = $props();
+  let { selection, spot, offers = [], send }: { selection: TranslatedSelection; /** The page in the window. */ spot?: { x: number; y: number; w: number; h: number }; /** What Max can do with the words. */ offers?: string[]; send: (c: Command) => void } = $props();
   const say = (title: string) => send({ do: "translate", title: `selection:${title}` });
   let wide = $state(1280), tall = $state(800), height = $state(84), gone = false;
   const at = $derived.by(() => {
@@ -30,6 +30,8 @@
       {#if selection.progress !== undefined}<progress max="1" value={selection.progress} aria-label={t("Downloading languages…")}></progress>{/if}
     {/if}
     {#if selection.asks}<button onclick={() => say("download")}>{t("Download")}</button>{:else}<button disabled={selection.text === undefined} onclick={() => say("copy")}>{t("Copy")}</button>{/if}
+    {#if offers.includes("explain")}<button onclick={() => say("explain")}>{t("Explain")}</button>{/if}
+    {#if offers.includes("translate")}<button onclick={() => say("askMax")}>{t("Translate with Max")}</button>{/if}
   </div>
 </div>
 
@@ -42,6 +44,6 @@
   .text { user-select: text; }
   b { display: block; margin-bottom: 4px; font-weight: 600; }
   progress { display: block; width: 100%; height: 4px; margin-bottom: 10px; accent-color: currentColor; }
-  button { height: 28px; padding: 0 14px; border-radius: 6px; text-align: center; color: light-dark(rgb(0 0 0 / 0.88), rgb(255 255 255 / 0.88)); background: light-dark(#fff, rgb(255 255 255 / 0.14)); box-shadow: 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.2), rgb(255 255 255 / 0.1)); }
+  button { margin: 0 4px 4px 0; height: 28px; padding: 0 14px; border-radius: 6px; text-align: center; color: light-dark(rgb(0 0 0 / 0.88), rgb(255 255 255 / 0.88)); background: light-dark(#fff, rgb(255 255 255 / 0.14)); box-shadow: 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.2), rgb(255 255 255 / 0.1)); }
   button:disabled { opacity: 0.45; }
 </style>

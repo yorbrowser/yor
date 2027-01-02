@@ -70,6 +70,13 @@ describe("the popovers are the Mac's [NSPopover]", () => {
     show(TranslateSelection, { selection: { page: "p", x: 2, y: 300, side: "below", text: "Bonjour" }, spot });
     expect([box().style.left, arrow().style.left, box().style.transformOrigin]).toEqual(["8px", "10px", "23px -13px"]);
   });
+  it("a translated selection goes to Max only where it is offered", () => {
+    const buttons = () => [...box().querySelectorAll("button")].map((b) => b.textContent), selection = { page: "p", x: 500, y: 300, side: "below", text: "Bonjour" };
+    show(TranslateSelection, { selection });
+    expect(buttons()).toEqual(["Copy"]);
+    show(TranslateSelection, { selection, offers: ["explain", "translate"] });
+    expect(buttons()).toEqual(["Copy", "Explain", "Translate with Max"]);
+  });
   it("they come and go in one way, and nothing they were asks for a key again", () => {
     vi.stubGlobal("matchMedia", () => ({ matches: false }));
     const el = document.createElement("div"), lingered = vi.spyOn(lingers, "over");

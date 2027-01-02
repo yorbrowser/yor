@@ -28,6 +28,8 @@ struct MaxCardState: Encodable {
         var table: Table?
         var sources: [Source] = []
         var steps: [Step] = []
+        /// The button that opens all of `sources`.
+        var opens: String?
         var problem: String?
         /// Settings is where that is put right.
         var settings: Bool?
@@ -42,6 +44,8 @@ struct MaxCardState: Encodable {
     var turns: [Turn]
     /// A field to go on asking; none: this card only answers.
     var placeholder: String?
+    /// A question ready to ask, before the first.
+    var suggestion: String?
     /// The strong model's switch, where there is one.
     var strong: Bool?
     var busy: Bool
@@ -57,7 +61,8 @@ struct MaxCard {
         case ask(UUID)
         case compare([UUID])
         case file(name: String)
-        case explain, translate, resume, answer
+        case easel(UUID)
+        case explain, translate, resume, answer, links
     }
     var n: Int
     var kind: Kind
@@ -71,6 +76,8 @@ struct MaxCard {
     /// What a click goes to, by turn: addresses the provider gave and tabs, never what a model wrote.
     var sources: [Int: [URL]] = [:]
     var steps: [Int: [UUID]] = [:]
+    /// Of Instant Links: how they open, and in which space.
+    var plans: [Int: (plan: InstantLinks.Plan, space: UUID)] = [:]
     /// Which page each quote is of, and its own characters there.
     var quotes: [Int: [(page: UUID, text: String)]] = [:]
 }
@@ -142,7 +149,11 @@ extension Shell {
     func maxRead(_ page: UUID) async -> Result<AskOnPagePrompt.Page, Max.Problem> {
         if let refusal = maxRefusal(page) { return .failure(.refused(refusal)) }
         guard hasPage(page) else { return .failure(.noText) }
-        let said = await shared.answer(page, "(s=>s==='plain'?JSON.stringify({result:{value:\(AskOnPageContent.script)}}):s)(\(DesktopMax.sensitiveFieldsScript))") ?? ""
+        return maxPage(await shared.answer(page, Self.maxReadScript) ?? "", asked: page)
+    }
+    static let maxReadScript = "(s=>s==='plain'?JSON.stringify({result:{value:\(AskOnPageContent.script)}}):s)(\(DesktopMax.sensitiveFieldsScript))"
+    /// What `maxReadScript` said of it.
+    func maxPage(_ said: String, asked page: UUID) -> Result<AskOnPagePrompt.Page, Max.Problem> {
         if said == "sensitive" { return .failure(.refused(.sensitiveFields)) }
         struct Where: Decodable { struct Result: Decodable { struct Value: Decodable { var url: String }; var value: Value? }; var result: Result }
         guard let url = (try? JSONDecoder().decode(Where.self, from: Data(said.utf8)))?.result.value?.url else { return .failure(.noText) }
@@ -175,15 +186,19 @@ extension Shell {
         case .translate: title = L10n.tr("Translate")
         case .resume: title = L10n.desktop("Where was I?")
         case .answer: title = L10n.desktop("Answer")
+        case .links: title = InstantLinks.settingsTitle
+        case .easel: title = L10n.desktop("Notes from a folder")
         }
+        var suggestion: String?
+        if case .ask = card.kind, card.turns.isEmpty { suggestion = L10n.desktop("Summarize this page") }
         if placeholder != nil, let long = yorMax.state.strong, long.id != yorMax.state.fast?.id { strong = card.strong }
         let theme = store.focusedSpace.theme, tone = AskOnPageTone(themeHex: theme.accent ?? theme.colors.first ?? "#DDDDDD")
         let css = { (c: AskOnPageTone.RGB) in "rgb(\(Int((c.r * 255).rounded())) \(Int((c.g * 255).rounded())) \(Int((c.b * 255).rounded())))" }
-        return .init(n: card.n, page: card.page, title: title, turns: card.turns, placeholder: placeholder, strong: strong, busy: busy, by: yorMax.state.provider?.name ?? "", tone: [css(tone.questionOnLight), css(tone.questionOnDark)])
+        return .init(n: card.n, page: card.page, title: title, turns: card.turns, placeholder: placeholder, suggestion: suggestion, strong: strong, busy: busy, by: yorMax.state.provider?.name ?? "", tone: [css(tone.questionOnLight), css(tone.questionOnDark)])
     }
 
     @discardableResult
-    private func openMax(_ kind: MaxCard.Kind, over page: UUID?) -> Int {
+    func openMax(_ kind: MaxCard.Kind, over page: UUID?) -> Int {
         closeMax()
         maxCards += 1
         var card = MaxCard(n: maxCards, kind: kind, page: page)
@@ -207,7 +222,7 @@ extension Shell {
     }
 
     /// Runs `work` for a new turn of the card; its answer goes nowhere once the card is another.
-    private func maxTurn(_ question: String, _ work: @escaping @MainActor (_ show: @escaping @MainActor ((inout MaxCardState.Turn) -> Void) -> Void) async -> Max.Problem?) {
+    func maxTurn(_ question: String, _ work: @escaping @MainActor (_ show: @escaping @MainActor ((inout MaxCardState.Turn) -> Void) -> Void) async -> Max.Problem?) {
         guard let n = maxCard?.n, maxCard?.turns.last?.busy != true else { return }
         let turn = (maxCard?.turns.last?.n ?? 0) + 1
         maxCard?.turns.append(.init(n: turn, question: question))
@@ -224,7 +239,7 @@ extension Shell {
             guard !Task.isCancelled else { return }
             show { turn in
                 turn.busy = false
-                if let problem { (turn.problem, turn.settings, turn.again) = (problem.message, problem.inSettings ? true : nil, problem.inSettings ? nil : true) }
+                if let problem { (turn.note, turn.problem, turn.settings, turn.again) = (nil, problem.message, problem.inSettings ? true : nil, problem.inSettings ? nil : true) }
                 turn.quotes = turn.quotes.map { $0.state == "waiting" ? .init(text: $0.text, state: "missing", site: $0.site) : $0 }
             }
             self?.maxTask = nil
@@ -318,7 +333,7 @@ extension Shell {
             }
             guard maxCard?.n == card, let at = maxCard?.turns.firstIndex(where: { $0.n == turn }), maxCard?.turns[at].quotes.indices.contains(n) == true else { return }
             guard found else { return maxCard!.turns[at].quotes[n].state = "missing" }
-            if page != shownPage, store.item(page) != nil { store.selectTab(page) }
+            within { if page != self.shownPage, self.store.item(page) != nil { self.store.selectTab(page, window: self.window) } }
             order("findText", id: page, text: text, n: 1)
         }
         return true
@@ -548,12 +563,15 @@ extension Shell {
             case .translate: if let page = maxCard?.page { maxPassage(.translate, on: page) }
             case .resume: resumeWithMax()
             case .answer: answerWithMax(last.question, web: false)
+            case .links: instantLinks(last.question, engine: commandBar.engine.searchEngine)
+            case .easel(let folder): return easelWithMax(folder)
             case nil: return false
             }
         case "quote": return maxFind(command.n ?? 0, Int(command.x ?? 0))
         case "source":
             guard let urls = maxCard?.sources[command.n ?? 0], let at = command.x.map({ Int($0) }), urls.indices.contains(at) else { return false }
             store.createTab(url: urls[at].absoluteString, select: command.on != true, window: window)
+        case "openAll": return openLinks(command.n ?? 0)
         case "step":
             guard let tabs = maxCard?.steps[command.n ?? 0], let at = command.x.map({ Int($0) }), tabs.indices.contains(at), store.item(tabs[at]) != nil else { return false }
             store.selectTab(tabs[at], window: window)

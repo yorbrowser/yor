@@ -521,6 +521,10 @@ extension Shell {
                 shared.tellTranslateMenus()
             }
         case "close": closeSelection()
+        // The same words, by the person's own model.
+        case "explain", "askMax":
+            closeSelection()
+            maxPassage(what == "explain" ? .explain : .translate, text: asked.text, on: asked.page)
         default: return false
         }
         return true

@@ -48,6 +48,7 @@ struct PageExtras: Encodable {
     /// The buttons of the Reader over a page (Shell+Reader.swift), and its Aa menu.
     struct Reader: Encodable { var page: UUID; var close: String; var look: DesktopReader.Look }
     var link: Link?
+    var preview: LinkPreviewCard?
     var find: Find?
     /// Of each page on screen that has some.
     var popups: [Popups]?
@@ -79,10 +80,10 @@ extension Shell {
             if case .matches(let text) = f.trailing { matches = text }
             return .init(page: f.page, query: f.query, matches: matches, none: f.trailing == .notFound ? true : nil, focus: f.focus, ask: canAsk(f.page) ? true : nil)
         }
-        let extras = PageExtras(link: linkState(shown), find: find, popups: popups.isEmpty ? nil : popups, history: pageTurn.history.flatMap { shown.contains($0.page) ? $0 : nil },
+        let extras = PageExtras(link: linkState(shown), preview: maxPreview.flatMap { shown.contains($0.page) ? $0 : nil }, find: find, popups: popups.isEmpty ? nil : popups, history: pageTurn.history.flatMap { shown.contains($0.page) ? $0 : nil },
                                 asks: asksState(shown), crashes: crashesState(shown), insecure: DeveloperBarAddress.glyph(url: shownURL) == .insecure ? true : nil,
                                 full: shownPage.flatMap { shared.taken[$0]?.hasScreen } == true ? true : nil, readers: readersState, reader: readerButton)
-        return extras.link == nil && extras.find == nil && extras.popups == nil && extras.history == nil && extras.asks == nil && extras.crashes == nil && extras.insecure == nil && extras.full == nil && extras.readers == nil && extras.reader == nil ? nil : extras
+        return extras.link == nil && extras.preview == nil && extras.find == nil && extras.popups == nil && extras.history == nil && extras.asks == nil && extras.crashes == nil && extras.insecure == nil && extras.full == nil && extras.readers == nil && extras.reader == nil ? nil : extras
     }
 
     private func linkState(_ shown: [UUID]) -> PageExtras.Link? {
@@ -163,6 +164,7 @@ extension Shell {
         case .linkHover:
             guard let id = command.id else { return false }
             pageTurn.link.hovers(command.url ?? "", on: id)
+            linkMoved()
         case .findFound:
             guard let id = command.id, id == pageTurn.find?.page, let n = command.n else { return false }
             pageTurn.find?.found(n, active: Int(command.x ?? 0))
@@ -417,6 +419,7 @@ extension Shared {
         icons.gone(id)
         for shell in windows.values {
             shell.pageTurn.link.gone(id)
+            shell.linkMoved()
             shell.maxPageMoved(id, to: nil)
             if shell.pageTurn.find?.page == id { shell.pageTurn.find = nil }
             if shell.pageTurn.history?.page == id { shell.pageTurn.history = nil }

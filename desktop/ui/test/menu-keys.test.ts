@@ -29,6 +29,11 @@ describe("a menu's rows have their commands' shortcuts at the right [MenuItems.a
     expect(at({ intoSpace: "Trips" })).toContainEqual(["Turn “Trips” into Space", { do: "act", id: "x", title: "intoSpace" }]);
     expect(JSON.stringify(at({}))).not.toContain("intoSpace");
   });
+  it("a folder makes an easel with Max, where there is one", () => {
+    const titles = (maxOffers?: string[]) => folderMenu({ ...row(), folder: true, children: [row()] } as Row, true, space(), { ...shell(), maxOffers }).map((i) => (i === "line" ? "" : i.title));
+    expect(titles(["easel"])).toContain("Make an Easel with Max…");
+    expect(titles()).not.toContain("Make an Easel with Max…");
+  });
   it("the sidebar's address'", () => {
     expect(keysOf(addressMenu(row(), keys))).toEqual({ "Copy URL": "<copyURL>", "Capture…": "<capturePage>", "Capture Full Page": "<captureFullPage>", "Show as Toolbar": "<toggleToolbar>" });
   });

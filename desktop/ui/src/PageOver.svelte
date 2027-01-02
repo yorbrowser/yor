@@ -55,6 +55,16 @@
   /** Its ends are what tells one address from another [LinkPreview, .byTruncatingMiddle]. */
   const whole = $derived(shown && [shown.lead, shown.emphasis, shown.trail]), cut = $derived(whole && cutMiddle(whole, most - 2 * look.link.padding - 3, width));
 
+  // 5-Second Previews: under its link, or over it where there is no room; in the page's corner when the link is in a frame.
+  const preview = $derived(extras?.preview), on = $derived(preview && spot(preview.page));
+  let previewed = $state(0);
+  const beside = $derived.by(() => {
+    if (!preview || !on) return undefined;
+    const w = Math.min(300, on.w - 16), [x, y, , h] = preview.at ?? [0, 1, 0, 0];
+    const left = Math.max(8, Math.min(x! * on.w, on.w - w - 8)), top = y! * on.h, under = top + h! * on.h + 8;
+    return { x: on.x + left, y: on.y + Math.max(8, preview.at && under + previewed <= on.h - 8 ? under : preview.at ? top - previewed - 8 : on.h - previewed - 40), w };
+  });
+
   const asks = $derived((extras?.asks ?? []).flatMap((ask) => { const there = spot(ask.page); return there ? [{ ask, there }] : []; }));
 
   const crashes = $derived((extras?.crashes ?? []).flatMap((crash) => { const there = spot(crash.page); return there ? [{ crash, there }] : []; })), c = look.crash;
@@ -125,6 +135,16 @@
     style:transition-duration="{clear ? look.link.fadeIn : look.link.fadeOut}ms"><i {@attach cover()}></i><span>{cut?.[0]}<b>{cut?.[1]}</b>{cut?.[2]}</span></div>
 {/if}
 
+{#if preview && beside}
+  <div class="preview" role="status" aria-busy={preview.busy} style:left="{beside.x}px" style:top="{beside.y}px" style:width="{beside.w}px" bind:clientHeight={previewed}><i {@attach cover()}></i>
+    <strong>{preview.title}</strong><small>{preview.host}</small>
+    {#if preview.summary}<p>{preview.summary}</p>{/if}
+    {#each preview.details as row, i (i)}<div><span aria-hidden="true">{row.icon}</span><p><b>{row.label}</b> {row.info}</p></div>{/each}
+    {#if preview.note}<p>{preview.note}</p>{/if}
+    {#if preview.busy}<u></u><u></u>{/if}
+  </div>
+{/if}
+
 {#each asks as { ask, there } (ask.n)}
   <Dialog dialog={ask.dialog} at={there} cover={cover(there.x, there.y, there.w, there.h)} send={(c) => { if (c.do === "dialog") send({ do: "page", title: "answer", id: ask.page, n: c.n, text: c.title ?? "" }); }} />
 {/each}
@@ -174,7 +194,17 @@
   .link.clear { opacity: 1; }
   .link i { position: absolute; width: 0; height: 0; }
   .link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  b { font-weight: inherit; color: #fff; }
+  .link b { font-weight: inherit; color: #fff; }
+  .preview { position: absolute; z-index: 4; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 13px 15px; border-radius: 12px; font-size: 13px; line-height: 18px; overflow-wrap: anywhere; pointer-events: none;
+             color: light-dark(rgb(0 0 0 / 0.85), rgb(255 255 255 / 0.88)); background: light-dark(rgb(251 251 251), rgb(41 41 41)); box-shadow: 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.12), rgb(255 255 255 / 0.16)), 0 6px 24px rgb(0 0 0 / 0.26); }
+  .preview i { position: absolute; width: 0; height: 0; }
+  .preview strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+  .preview small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; opacity: 0.55; }
+  .preview p { margin: 0; }
+  .preview div { display: flex; gap: 8px; }
+  .preview div span { flex: none; width: 18px; }
+  .preview u { height: 7px; border-radius: 4px; background: currentColor; opacity: 0.12; text-decoration: none; }
+  .preview u + u { width: 60%; }
   .find { position: absolute; z-index: 4; box-sizing: border-box; display: flex; align-items: center; padding-left: 10px; border-radius: 10px; color: light-dark(rgb(0 0 0 / 0.5), rgb(255 255 255 / 0.55));
           background: light-dark(rgb(246 246 246), rgb(40 40 42)); box-shadow: 0 4px 16px rgb(0 0 0 / 0.22); }
   .find input { flex: 1; min-width: 0; margin-inline: 8px; border: 0; outline: 0; padding: 0; background: none; color: light-dark(rgb(0 0 0 / 0.85), rgb(255 255 255 / 0.85)); font: 13px var(--font); }

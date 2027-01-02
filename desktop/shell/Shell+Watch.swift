@@ -2,7 +2,7 @@ import CraCore
 import Foundation
 
 // Notify Me (PageWatchLive.swift, NotifyMePopover.swift, NotifyMeWatchList.swift): pages read now and then with no window, judged
-// on this computer by PageWatchWords, which stands for the Mac's Apple Intelligence.
+// on this computer by PageWatchWords, or by the person's own model once they turn that on (MaxWatch).
 
 /// The popover over the page: what to look for, and how often.
 struct NotifyMeState: Encodable {
@@ -30,7 +30,7 @@ extension PageWatchService {
     static let shared = PageWatchService(
         clock: LiveScheduler.shared,
         load: { url, folder in await Shared.running?.read(watched: url, folder: folder) },
-        model: PageWatchWords.calls,
+        model: MaxWatch.calls,
         notify: { PageWatchNotifier.shared.deliver($0, answer: $1) },
         tellBroken: { PageWatchNotifier.shared.tellBroken($0, content: $1) },
         modelAvailable: { true },
@@ -69,12 +69,17 @@ extension Shared {
     /// `url` read in the profile's folder, or nil when it didn't load or has no text. A check given up answers nil at once.
     fileprivate func read(watched url: String, folder: String?) async -> PageWatchContent.Page? {
         struct Stopped: Decodable { var stopped: String }
-        guard let data = try? encoder.encode(["url": url, "script": PageWatchContent.script]) else { return nil }
-        let said = await withCheckedContinuation { (answer: CheckedContinuation<String, Never>) in
-            tellEngine("readPage", text: String(decoding: data, as: UTF8.self), title: awaits { answer.resume(returning: $0) }, profile: folder)
-        }
+        let said = await read(hidden: url, script: PageWatchContent.script, folder: folder)
         if let stopped = try? JSONDecoder().decode(Stopped.self, from: Data(said.utf8)) { return .init(url: stopped.stopped, title: "", text: "") }
         return PageWatchContent.page(said)
+    }
+
+    /// What `script` says of the page, loaded where no one sees it.
+    func read(hidden url: String, script: String, folder: String?) async -> String {
+        guard let data = try? encoder.encode(["url": url, "script": script]) else { return "" }
+        return await withCheckedContinuation { (answer: CheckedContinuation<String, Never>) in
+            tellEngine("readPage", text: String(decoding: data, as: UTF8.self), title: awaits { answer.resume(returning: $0) }, profile: folder)
+        }
     }
 
     /// The sidebar tab on `watch`'s page in its profile, outside incognito windows.
