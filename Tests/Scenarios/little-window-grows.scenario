@@ -5,6 +5,7 @@
 # A link from another app, with that app's window over the browser window: the Little Window comes up in front of
 # the browser window (behind=0) and of the other app's window (under=0), and the browser window stays behind that
 # app's window (over=1, #607), as before.
+requires alone reads which windows lie over the Little Window; another Cra coming to the front beside it put its three there (2 Jan 2027)
 budget rss=700 stalls50=20
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "defaultLinkDestination": {"littleWindow": {}}}
 pace 0.5

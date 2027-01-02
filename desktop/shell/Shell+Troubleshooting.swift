@@ -22,7 +22,7 @@ extension Shell {
         }
         CraLog.flush()
         var files = [(name: "summary.txt", text: shared.diagnostics.summary(facts, settings: store.settings)), (name: "pages.txt", text: DesktopDiagnostics.pages(pages))]
-        for url in [CraLog.file, CraLog.previousFile] {
+        for url in [CraLog.file] + CraLog.previousFiles {
             if let data = try? Data(contentsOf: url) { files.append((url.lastPathComponent, String(decoding: data, as: UTF8.self))) }
         }
         if let perf = shared.performance.file { files.append(("perf.json", perf)) }
@@ -31,7 +31,7 @@ extension Shell {
             let urls = store.allTabs().compactMap { $0.tab?.url } + store.history.values.map(\.url) + store.archive.compactMap { $0.item.tab?.url }
             sites = Array(CraLog.sitesSeen) + urls.compactMap(SiteNames.siteHost)
         }
-        let zip = DesktopDiagnostics.zip(files, in: folder, home: NSHomeDirectory(), hiding: sites)
+        let zip = DesktopDiagnostics.zip(files, in: folder, home: NSHomeDirectory(), hiding: sites, secrets: shared.secrets.known)
         // A test's, in place of the dialog.
         if process.environment["CRA_TEST_EXPORT_DATA"] == "1" {
             try? zip.write(to: AppPaths.file("diagnostics.zip"))

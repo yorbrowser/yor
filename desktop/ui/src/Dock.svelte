@@ -8,6 +8,8 @@
   import AgentFace from "./AgentFace.svelte";
   import { marks as atWork } from "./agentPages.svelte";
   import SpaceIcon from "./SpaceIcon.svelte";
+  import { hand } from "./hand.svelte";
+  import { evenDock } from "./picture";
   import { drag, endDrag } from "./drag.svelte";
   import { moves } from "./motion";
 
@@ -103,10 +105,10 @@
       onpointerenter={() => (hovered = s.id)} onpointerleave={() => (hovered = undefined)}
       onpointerdown={(e) => press(e, s.id, i)} oncontextmenu={(e) => { e.preventDefault(); menu(s, e.clientX, e.clientY); }}
       ondragover={(e) => over(e, s)} ondragleave={leave} ondrop={(e) => drop(e, s)}
-      onclick={() => { if (just) just = false; else send({ do: "focusSpace", id: s.id }); }}>{#if !small(s) && (s.emoji || s.symbol || s.image)}<SpaceIcon icon={s} foot={{ open: !draft && s.id === space.id, dark: space.palette.dark }} size={cells[i] ? Math.min(11, iconSize(cells[i])) : 11} picture={cells[i] ? Math.min(16, Math.floor(cells[i])) : 16} />{/if}{#if atWork.spaces[s.id]}<i class="agent" role="img" aria-label={atWork.spaces[s.id]}><AgentFace side={8} still /></i>{/if}</button>
+      onclick={() => { if (just) just = false; else send({ do: "focusSpace", id: s.id }); }}>{#if !small(s) && (s.emoji || s.symbol || s.image)}<SpaceIcon icon={s} foot={{ open: !draft && s.id === space.id, dark: space.palette.dark }} size={cells[i] ? Math.min(11, iconSize(cells[i])) : 11} picture={cells[i] ? Math.min(16, Math.floor(cells[i])) : 16} even={hand.even ? evenDock(cells[i] ? iconSize(cells[i]) : 13) : undefined} />{/if}{#if atWork.spaces[s.id]}<i class="agent" role="img" aria-label={atWork.spaces[s.id]}><AgentFace side={8} still /></i>{/if}</button>
   {/each}
   {#if draft}{const icon = $derived(!!draft.chosen && !!(draft.emoji || draft.symbol || draft.image))}
-    <span class={["space current", { dot: !icon, dark: space.palette.dark }]} style:width={cells.length ? `${cells.at(-1)}px` : undefined}>{#if icon}<SpaceIcon icon={draft} size={11} picture={16} />{/if}</span>{/if}
+    <span class={["space current", { dot: !icon, dark: space.palette.dark }]} style:width={cells.length ? `${cells.at(-1)}px` : undefined}>{#if icon}<SpaceIcon icon={draft} size={11} picture={16} even={hand.even ? evenDock(13) : undefined} />{/if}</span>{/if}
 </div>
 
 <style>

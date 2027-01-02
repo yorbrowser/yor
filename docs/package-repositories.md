@@ -4,10 +4,11 @@
 |---|---|---|
 | Debian, Ubuntu, Mint | `sudo apt install yor-browser`, once the repository is added | `packages.yorbrowser.com/apt`, ours |
 | Fedora, openSUSE | `sudo dnf install yor-browser` or `sudo zypper install yor-browser`, the same | `packages.yorbrowser.com/rpm`, ours |
-| Arch | `yay -S yor-browser-bin`, or another AUR helper | the AUR, which has only the recipe |
+| Arch, Manjaro | `sudo pacman -Syu yor-browser`, once the repository is added | `packages.yorbrowser.com/arch`, ours |
+| Arch, later | `yay -S yor-browser-bin`, or another AUR helper | the AUR, which has only the recipe |
 | Windows | `winget install YorBrowser.Yor` | `microsoft/winget-pkgs`, which has only the address and the sum |
 
-Nothing of this is public yet. Adding the repository is one command, for the site:
+winget has Yor since 1.0.3. The repositories open with the first signed lists. Adding the repository is one command, for the site:
 
     # Debian 12 and later, Ubuntu 22.04 and later
     sudo curl -fsSo /etc/apt/sources.list.d/yor.sources https://packages.yorbrowser.com/apt/yor.sources && sudo apt update && sudo apt install yor-browser
@@ -56,15 +57,15 @@ repository until they add it again. **Leaked**, whoever has it and the server ca
 
 `scripts/package-repositories.sh` writes a folder with a `Dockerfile` (nginx), `nginx.conf` and `site/`. That folder is a small public git repository
 of its own, `yorbrowser/packages`, which Dokploy builds: everything in it is public and signed. The domain and the certificate are Dokploy's; the container listens on
-port 80 and there is no compose file. A release is a commit and a push there. To go back, `git revert` and push.
+port 80. A release is a commit and a push there. To go back, `git revert` and push.
 
 ## Who updates Yor
 
 A Yor that a repository updates must not download the same package itself. It says that a version is out, and how it was installed is
 how it is updated ([desktop-updates.md](desktop-updates.md)).
 
-- **apt, dnf, zypper**: the package is the same file as the release's, so nothing in it can tell. Yor looks at the computer's own settings:
-  `/etc/apt/sources.list`, `sources.list.d`, `/etc/yum.repos.d`, `/etc/dnf/repos.override.d` and `/etc/zypp/repos.d`. `packages.yorbrowser.com` there and switched on: the repository's. Removed or
+- **apt, dnf, zypper, pacman**: the package is the same file as the release's, so nothing in it can tell. Yor looks at the computer's own settings:
+  `/etc/apt/sources.list`, `sources.list.d`, `/etc/yum.repos.d`, `/etc/dnf/repos.override.d`, `/etc/zypp/repos.d`, `/etc/pacman.conf` and `/etc/pacman.d/*.conf`. `packages.yorbrowser.com` there and switched on: the repository's. Removed or
   switched off: Yor offers its own updates again.
 - **AUR**: the package has another name, and leaves out `yor/install-package.sh`, without which Yor installs no package. This works from beta 2 on.
 - **winget**: Yor goes on updating itself. winget runs the same installer, for the same person, in the same folder, and updates nothing until it is asked; a Yor that waited
@@ -110,10 +111,10 @@ apt and dnf first: they depend on nobody else.
 1. **Publish 0.1.0-beta.3** as usual, with these changes in it.
 2. **Make the key**, on your own computer: `gpg --quick-gen-key "Yor packages" ed25519 sign never`, with a password. Note the long number it shows, the fingerprint.
 3. **Keep a copy** of it off that computer: `gpg --armor --export-secret-keys <fingerprint> > yor-packages.key`, on a USB key or in a password manager, then delete that file.
-4. **Create the repository** `yorbrowser/packages` on GitHub, public and empty, and clone it: `git clone git@github.com:yorbrowser/packages.git ~/yor-packages`.
-5. **Fill it**, in Yor's folder: `scripts/package-repositories.sh 0.1.0-beta.3 ~/yor-packages <fingerprint>`. It downloads about 460 MB. Commit and push `~/yor-packages`.
+4. **The repository** `yorbrowser/packages` exists on GitHub, public, with a waiting page.
+5. **Fill it**, in Yor's folder: `scripts/publish-packages.sh 1.0.5`. It downloads about 710 MB, signs the lists with the key "Yor packages" and pushes them.
 6. **The name**: at your domain's DNS, point `packages.yorbrowser.com` to the server.
-7. **In Dokploy**: a new application from the GitHub repository `yorbrowser/packages`, branch `main`, build type Dockerfile (path `Dockerfile`, context `.`), deployed at each push. Then the domain `packages.yorbrowser.com`, port 80, HTTPS on. No volume, no secret.
+7. **In Dokploy**: a new Compose service from `yorbrowser/packages`, branch `main`, file `./docker-compose.yml`, deployed at each push. Then the domain `packages.yorbrowser.com`, service `yor-packages`, port 80, HTTPS on. No volume, no secret.
 8. **Try it** on a computer or a virtual machine with the commands at the top of this page, then put them on yorbrowser.com.
 9. **winget**: fork `microsoft/winget-pkgs`, run `scripts/winget-manifests.sh 0.1.0-beta.3 <your clone>`. On a Windows PC: `winget settings --enable LocalManifestFiles`, `winget validate --manifest <the folder it says>`, then `winget install --manifest <the folder>`.
    Open a pull request with those three files, named "New package: YorBrowser.Yor version 0.1.0-beta.3", and sign Microsoft's agreement when its bot asks. Answer within five days.
@@ -122,13 +123,13 @@ apt and dnf first: they depend on nobody else.
 
 ## At each release
 
-1. `scripts/package-repositories.sh <version> ~/yor-packages <fingerprint>`, then commit and push there.
+1. `scripts/publish-packages.sh <version>`.
 2. `scripts/aur-package.sh <version> <the AUR's clone>`, `makepkg -si` to try, commit and push. The maintainer's line stays.
 3. `scripts/winget-manifests.sh <version> <the clone of winget-pkgs>`, a pull request "Update: YorBrowser.Yor to <version>".
 
 ## Tests
 
-- `scripts/test-package-repositories.sh <older> <folder> <newer> <folder> [debian] [ubuntu] [fedora] [opensuse]`, on two downloaded releases: made with a throwaway key and served by their own Dockerfile, Yor is installed by apt, dnf or zypper and updated;
+- `scripts/test-package-repositories.sh <older> <folder> <newer> <folder> [debian] [ubuntu] [fedora] [opensuse] [arch]`, on two downloaded releases: made with a throwaway key and served by their own Dockerfile, Yor is installed by apt, dnf or zypper and updated;
   a package that was changed and lists signed with another key are refused. A second server stands for GitHub, or GitHub itself with `GITHUB=1`.
 - `scripts/test-aur-package.sh <version> <folder>`: `makepkg` as a normal user, `namcap`, `pacman` over the release's own package. namcap's one error, "ELF files outside of a valid path", is `/opt`.
 - The manifests were checked against Microsoft's JSON schemas. `winget validate` and `winget install` need Windows, and weren't run.

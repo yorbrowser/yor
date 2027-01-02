@@ -217,7 +217,11 @@ final class CraWindow: NSWindow, FloatingLightsWindow, InWindowPanelHosting {
     private var forceClick = ForceClickPeek()
     private var forceClickPress: NSEvent?
 
+    /// Where the window was at the first click of the click or double click going on (TitleBarDoubleClick.macOSRanIt).
+    private(set) var frameAtFirstClick: NSRect?
+
     override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown, event.clickCount == 1 { frameAtFirstClick = frame }
         tellKeyIfMismatched(before: event)
         if forceClickKeeps(event) { return }
         if [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type) {
@@ -716,7 +720,8 @@ enum SidebarSwipeTick {
 extension NSWindow {
     /// The browser and Little Window draw over the title bar. Its stand-ins use the action chosen in System Settings.
     func performTitleDoubleClickAction() {
-        guard !styleMask.contains(.fullScreen) else { return }
+        guard !styleMask.contains(.fullScreen),
+              !TitleBarDoubleClick.macOSRanIt(frameAtFirstClick: (self as? CraWindow)?.frameAtFirstClick, frame: frame) else { return }
         switch TitleBarDoubleClick(setting: UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick")) {
         case .nothing: break
         case .minimize: miniaturize(nil)

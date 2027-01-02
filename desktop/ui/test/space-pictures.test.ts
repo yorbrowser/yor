@@ -4,7 +4,7 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import IconPicker from "../src/IconPicker.svelte";
 import SpaceIcon from "../src/SpaceIcon.svelte";
-import { strengths, tints } from "../src/picture";
+import { evened, evenDock, evenEmoji, evenHeader, inkOf, inks, optical, strengths, tints } from "../src/picture";
 import { core, css, number } from "./mac";
 import { theWindow } from "./window";
 
@@ -50,15 +50,35 @@ describe("a space's picture", () => {
     expect(foot().map(([shut]) => shut)).toEqual([false, true]);
     expect(css("SpaceIcon.svelte", "i.two::before, i.two::after")).toContain(`transition: opacity ${number(core("SidebarHoverTiming"), "spaceDock")}s cubic-bezier(0.25, 0.1, 0.25, 1)`);
   });
-  it("has no switch in the picker, which says how it is drawn", () => {
-    const picker = (image: string) => {
-      const app = mount(IconPicker, { target: document.body, props: { id: "s", icon: { emoji: "", image }, kind: "space", x: 200, y: 200, up: false, send() {}, close() {} } });
+  it("has no switch in the picker, which shows a space's Closed and Open, and a tab's once", () => {
+    const picker = (image: string, kind: "space" | "tab") => {
+      const app = mount(IconPicker, { target: document.body, props: { id: "s", icon: { emoji: "", image }, kind, x: 200, y: 200, up: false, palette: w.now.spaces[0]!.palette, send() {}, close() {} } });
       flushSync();
-      const said = [document.querySelectorAll(".popover input[type=checkbox]").length, document.querySelector(".popover .image p")!.textContent];
+      const drop = document.querySelector(".popover .drop")!;
+      const said = [document.querySelectorAll(".popover input[type=checkbox]").length, [...drop.querySelectorAll(".side")].map((e) => e.textContent!.trim()), [...drop.querySelectorAll("i:not(.ground)")].map((e) => e.classList.contains("shut"))];
       unmount(app);
       return said;
     };
-    expect(picker("ONE")).toEqual([0, "Drawn in the theme's colour, as the symbols are."]);
-    expect(picker("FLAG")).toEqual([0, "Shown in full colour when the space is open, in the theme's colour when it isn't."]);
+    expect(picker("ONE", "space")).toEqual([0, ["Closed", "Open"], [false, false]]);
+    expect(picker("FLAG", "space")).toEqual([0, ["Closed", "Open"], [true, false]]);
+    expect(picker("FLAG", "tab")).toEqual([0, [], [false]]);
+  });
+  it("and every other icon fills its box as evenly with Normalize space icon sizes [SpaceIconSize]", () => {
+    const square = (side: number, from: number, to: number, across = to) => { const c = new Uint8ClampedArray(side * side * 4); for (let y = from; y < to; y++) for (let x = from; x < across; x++) c[(y * side + x) * 4 + 3] = 255; return c; };
+    const solid = inkOf(square(10, 3, 7), 10)!, thin = inkOf(square(10, 1, 9, 2), 10)!;
+    expect(solid).toEqual({ x: 0.3, y: 0.3, w: 0.4, h: 0.4, full: 1 });
+    expect([inkOf(new Uint8ClampedArray(64), 4), optical(thin.full), optical(solid.full)]).toEqual([undefined, 1, 0.76]);
+    // The square's ink, 0.4 of its box, ends at 0.76 of it, the line's at all of it; both in the middle.
+    expect([evened(solid).scale * 0.4, evened(thin).scale * 0.8].map((v) => Number(v.toFixed(3)))).toEqual([0.76, 1]);
+    expect([evened(solid).x, evened(thin).x].map((v) => Number(v.toFixed(3)))).toEqual([0, 0.35]);
+    expect(evenEmoji(14, { ...solid, w: 0.8, h: 0.8, full: 0.95 })).toBeLessThan(evenEmoji(14, { ...solid, w: 0.8, h: 0.8, full: 0.25 }));
+    expect([evenHeader, evenDock(13), number(core("SpaceIconSize"), "headerTarget")]).toEqual([15, 14, 15]);
+    inks.set("🟦", solid);
+    w.retell((s) => ({ ...s, evenIcons: true, spaces: s.spaces.map((x, i) => (i ? x : { ...x, emoji: "🟦", symbol: undefined, image: undefined })) }));
+    const sizes = () => ["h1 .emoji span", "footer .space span"].map((at) => (document.querySelector(at) as HTMLElement | null)?.style.fontSize);
+    expect(sizes()).toEqual([`${evenEmoji(15, solid).toFixed(1)}px`, `${evenEmoji(14, solid).toFixed(1)}px`]);
+    w.retell((s) => ({ ...s, evenIcons: undefined }));
+    expect(sizes()).toEqual([undefined, undefined]);
+    inks.clear();
   });
 });

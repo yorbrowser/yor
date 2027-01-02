@@ -20,6 +20,7 @@ desktop/shell/Shell+LiveFolders.swift	POST	the request's method
 desktop/shell/Shell+Floating.swift	Ctrl+S	the keys as a keyboard has them, when the command has none
 desktop/shell/Shell+KeyRing.swift	Enter	a key's name to the page
 desktop/shell/Shell+KeyRing.swift	Escape	a key's name to the page
+desktop/shell/Shell+Blocking.swift	Default	Chromium's folder for the default profile
 desktop/shell/Shell+Library.swift	Default	Chromium's folder for the default profile
 desktop/shell/Shell+Onboarding.swift	Onboarding	who the import is from, kept in no text
 desktop/shell/Shell+Onboarding.swift	login item: not written	a log line
@@ -210,3 +211,7 @@ Packages/CraCore/Sources/CraCore/DesktopTiling.swift	dispatch hl.dsp.window.move
 Packages/CraCore/Sources/CraCore/DesktopTiling.swift	dispatch movewindowpixel exact %@ %@,address:%@	an order to the desktop
 desktop/shell/Shell+History.swift	Runtime.evaluate	a method of Chrome's debugging protocol
 desktop/shell/Shell+SpaceLock.swift	Yor	the app's name
+desktop/shell/Shell+Sleep.swift	unload other tabs: asks %@ pages	a line of the log
+desktop/shell/Secrets.swift	*	names in the computer's store for secrets, and a log line
+desktop/shell/Updates.swift	update: %@ is out while %@ waits, and takes its place	a log line
+Packages/CraCore/Sources/CraCore/DesktopSecrets.swift	*	patterns of keys

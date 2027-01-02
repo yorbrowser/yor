@@ -341,4 +341,26 @@ struct HeldHistorySwipeTests {
         let fresh = HeldHistorySwipe(direction: direction, rows: 5, inverted: true)
         #expect(fresh.cancels(travel: .init(x: away * 0.041, y: 0)))
     }
+
+    /// A Magic Mouse sends scroll points and no touches, so a swipe held with it never opened the list.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3109"), arguments: [true, false])
+    func aMagicMousesPointsMoveTheSelectionAsFingersDo(inverted: Bool) {
+        // The finger slides towards the user: with natural scrolling the points go down with it, without it up.
+        let down: CGFloat = inverted ? 1 : -1
+        var swipe = HeldHistorySwipe(direction: .back, rows: 3, inverted: inverted)
+        #expect(swipe.selected == 2, "the nearest page")
+        swipe.travel = HeldHistorySwipe.mouseTravel(CGSize(width: 0, height: 41 * down), inverted: inverted)
+        #expect(swipe.selected == 1, "a row is 40 points")
+        swipe.travel = HeldHistorySwipe.mouseTravel(CGSize(width: 3, height: 82 * down), inverted: inverted)
+        #expect(swipe.selected == 0)
+        // Points to the left take a swipe back away again, whichever way the finger went for them.
+        #expect(swipe.cancels(travel: HeldHistorySwipe.mouseTravel(CGSize(width: -60, height: 0), inverted: inverted)))
+        #expect(!swipe.cancels(travel: HeldHistorySwipe.mouseTravel(CGSize(width: 60, height: 0), inverted: inverted)))
+    }
+
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3109"))
+    func aMagicMousesSwipeHoldsOnceLettingGoWouldNavigate() {
+        #expect(HeldHistorySwipe.mouseIsFarEnough(0.3) && HeldHistorySwipe.mouseIsFarEnough(-0.4))
+        #expect(!HeldHistorySwipe.mouseIsFarEnough(0.29) && !HeldHistorySwipe.mouseIsFarEnough(-0.1))
+    }
 }

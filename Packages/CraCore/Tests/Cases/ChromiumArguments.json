@@ -29,5 +29,15 @@
   {"name": "word load-extension", "in": {"arguments":["/Cra","--load-extension"],"everydayProfile":true}, "out": {"kept":["/Cra"],"leftOut":["--load-extension"]}},
   {"name": "word remote-debugging-address", "in": {"arguments":["/Cra","--remote-debugging-address"],"everydayProfile":true}, "out": {"kept":["/Cra"],"leftOut":["--remote-debugging-address"]}},
   {"name": "word =", "in": {"arguments":["---==1","--"],"everydayProfile":true}, "out": {"kept":["---==1","--"],"leftOut":[]}}
+]},
+{"id": "ChromiumArguments.restartedByChromium(_:)", "takes": [["arguments", "[String]"]], "gives": "Bool", "cases": [
+  {"name": "edge 1", "in": {"arguments":["RESTART","a\nb\tc","ull","a\nb\tc","--restart"," remote-debugging-pipe "]}, "out": true},
+  {"name": "edge 2", "in": {"arguments":["  spaced  out ","--restart"]}, "out": true},
+  {"name": "edge 3", "in": {"arguments":["[1,2","[1,2","sub.example.co.uk"]}, "out": false},
+  {"name": "edge 4", "in": {"arguments":["/Cra"]}, "out": false},
+  {"name": "edge 5", "in": {"arguments":["/Cra","--lang=da","--restart-remote-debugging-pipe","","--","æøå É 日本語"]}, "out": false},
+  {"name": "edge 6", "in": {"arguments":["/Cra","--lang=da","--restart-remote-debugging-pipe","--restart---","","--","mailto:a@example.com","æøå É 日本語"]}, "out": false},
+  {"name": "edge 7", "in": {"arguments":["--restart-later","--","--lang=da"]}, "out": false},
+  {"name": "edge 8", "in": {"arguments":["-1","-1","javascript:alert(1)--remote-debugging-port=1","Load-extension"]}, "out": false}
 ]}
 ]}

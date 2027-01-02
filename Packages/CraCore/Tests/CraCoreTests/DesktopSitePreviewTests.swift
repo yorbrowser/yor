@@ -42,9 +42,11 @@ struct DesktopSitePreviewTests {
         #expect(pull?.more == L10n.tr("and \(1) more") && pull?.labels.map(\.color) == ["rgb(255 0 0)", nil] && pull?.labels.last?.ink == nil)
     }
 
-    @Test func aMeetingSaysWhen() {
-        let event = CalendarPreview.Event(title: "Call", start: noon.addingTimeInterval(61), end: noon.addingTimeInterval(1800)), range = CalendarPreview.timeRange(event)
-        #expect(DesktopMeetingCard(id, event, now: noon).time == L10n.tr("In \(2) min · \(range)"))
-        #expect(DesktopMeetingCard(id, event, now: noon.addingTimeInterval(70)).time == L10n.tr("Now · \(range)"))
+    /// #3093: a row with its name, and the emoji it begins with in the camera's place.
+    @Test func aMeetingIsARow() {
+        let event = { CalendarPreview.Event(title: $0, start: self.noon, end: self.noon.addingTimeInterval(1800)) }
+        let call = DesktopMeetingRow(id, event("Call")), podcast = DesktopMeetingRow(id, event("🎙️ Podcast"))
+        #expect(call.title == "Call" && call.emoji == nil && call.time == CalendarPreview.timeRange(event("Call")))
+        #expect(podcast.title == "Podcast" && podcast.emoji == "🎙️")
     }
 }

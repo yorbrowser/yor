@@ -115,13 +115,16 @@ extension Shell {
             pageNavs[id] = PageNav(back: command.back == true, forward: command.forward == true, loading: command.on == true, colour: command.colour).after(pageNavs[id])
         // It closed itself.
         case .closeTab: forget(id)
-        case .pageAudible, .selectTab: break
+        case .pageAudible: shared.heard(id, command.on == true)
+        // The engine brings its page to the front; its card in the player comes back to its tab (Shell.run).
+        case .selectTab where command.on == true: break
         default: return nil
         }
         return true
     }
 
     func forget(_ id: UUID) {
+        if peeks[id] != nil { shared.mediaGone(id) }
         peeks[id] = nil
         pageNavs[id] = nil
         connections[id] = nil
@@ -311,6 +314,7 @@ extension Shell {
         shared.holders[id] = window
         permissions.move(from: peek.id, to: id)
         order("rename", id: peek.id, text: id.uuidString)
+        shared.mediaMoves(from: peek.id, to: id)
         forget(peek.id)
     }
 

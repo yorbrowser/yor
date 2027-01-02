@@ -114,6 +114,7 @@ extension Shell {
         switch parts[0] {
         case "middleClick" where item.isTab: middleClose(id)
         case "close" where item.isTab: close(id, fromItsMenu: true)
+        case "joinSplit" where item.isTab: return join(pane: id)
         case "shareEasel":
             guard let easel = item.tab.flatMap({ Easel.id(fromURL: $0.url) }) else { return false }
             share(easel: easel)
@@ -134,7 +135,7 @@ extension Shell {
             guard item.isTab, let target, store.item(target)?.isFolder == true else { return false }
             return moving([store.splitContaining(id)?.id ?? id], toSpace: store.spaceID(ofItem: target)) { [weak self] in
                 guard let self else { return false }
-                guard store.settings.folderCards else { return store.moveTabToFolder(id, folder: target, window: window) }
+                guard store.cards(for: target) else { return store.moveTabToFolder(id, folder: target, window: window) }
                 store.moveTabToGroup(id, group: target)
                 return true
             }
@@ -168,9 +169,14 @@ extension Shell {
 
     /// A group's own rows (SidebarMenus.addGroupRows).
     private func act(onGroup name: String, _ group: SidebarItem) -> Bool {
-        let id = group.id, cards = store.settings.folderCards, pinned = store.isPinned(id)
+        let id = group.id, cards = store.cards(for: group.id), pinned = store.isPinned(id)
         switch name {
         case "share": share(FolderShareLink.url(for: FolderShareLink.folder(group) { store.children(of: $0) }), kind: TabGroupEdits.containerName(cards: cards))
+        // Turn “…” into Space (#3239), on a theme of New Space's own.
+        case "intoSpace":
+            return store.turnFolderIntoSpace(id, theme: SpaceColorPresets.newSpaceTheme(), window: window) { key in
+                TabIcons.picture(key).flatMap { DesktopIcon.isStoredPicture($0) ? ($0, TabCustomIcon.followsTheme(key: key)) : nil }
+            } != nil
         case "pinGroup": if pinned { store.unpinGroup(id) } else { store.pinGroup(id) }
         case "openAll":
             guard !PinnedTabOpening.folderTabs(id, item: { store.item($0) }).isEmpty else { return false }
@@ -205,6 +211,21 @@ extension Shell {
         return true
     }
 
+    /// ⌥ on a split of two and more beside the open tab (SidebarRowViews.joinSplit): the open tab goes on its left.
+    func joinsOpenTab(_ split: SidebarItem) -> Bool {
+        guard split.isSplit, split.title == nil, split.split?.icon == SpaceIcon.none, !store.isPinned(split.id), !store.isFavorite(split.id) else { return false }
+        return SidebarRowPress.canPrependTab(to: split, limit: store.splitPaneLimit, grid: store.settings.splitGrid)
+    }
+
+    private func join(pane id: UUID) -> Bool {
+        guard let split = store.splitContaining(id), joinsOpenTab(split), let open = store.selectedTabID, store.item(open)?.isEmptyTab == false,
+              store.splitContaining(open) == nil, store.spaceID(ofItem: split.id) == store.focusedSpaceID else { return false }
+        clearPicks(anchor: id)
+        store.addToSplit(split.id, tabID: open, at: 0)
+        store.selectTab(id)
+        return true
+    }
+
     /// A swatch: again on its own colour takes it off (GroupColor.clicked).
     private func paint(_ item: SidebarItem, _ name: String) -> Bool {
         guard let colour = GroupColor(rawValue: name) else { return false }
@@ -212,7 +233,7 @@ extension Shell {
             guard store.settings.tabColors else { return false }
             store.setTabColor(GroupColor.clicked(colour, own: item.tabColor), for: item.id)
         } else {
-            guard item.isFolder, store.settings.folderCards else { return false }
+            guard item.isFolder, store.cards(for: item.id) else { return false }
             store.pickGroupColor(GroupColor.clicked(colour, own: item.groupColor), for: item.id)
         }
         return true
@@ -277,7 +298,7 @@ extension Shell {
     /// New Folder, a group on cards: the rows picked go in it, as in Arc (#2516), else it is empty.
     func newFolder(in space: UUID) {
         let rows = newGroupTargets(open: nil)
-        if store.settings.folderCards {
+        if store.settings.cards(inToday: false) {
             if rows.isEmpty { renaming = store.newGroup(inSpace: space) } else { group(rows) }
             return
         }
@@ -329,7 +350,7 @@ extension Shell {
     }
 
     func tint(of item: SidebarItem) -> TintState? {
-        let own = item.isTab && store.settings.tabColors ? item.tabColor : nil, carded = item.isFolder && store.settings.folderCards
+        let own = item.isTab && store.settings.tabColors ? item.tabColor : nil, carded = item.isFolder && store.cards(for: item.id)
         guard own != nil || carded else { return nil }
         let space = store.spaceID(ofItem: item.id).flatMap(store.space) ?? store.focusedSpace
         let under = DesktopPalette.under(theme: space.theme, pageColor: pageTint(of: space.id), systemDark: systemDark, forcedDark: forcedDark,
@@ -350,17 +371,20 @@ extension Shell {
         guard item.isFolder, !item.isLiveFolder else { return nil }
         var off: [String] = []
         if store.isPinned(item.id), PinnedTabOpening.folderTabs(item.id, item: { store.item($0) }).isEmpty { off.append("openAll") }
-        guard store.settings.folderCards else { return off.isEmpty ? nil : off }
+        guard store.cards(for: item.id) else { return off.isEmpty ? nil : off }
         if store.isPinned(item.id) ? !TabGroupEdits.canUnpin(item.id, item: { store.item($0) }) : store.isBlank(space: store.spaceID(ofItem: item.id)) { off.append("pinGroup") }
         if store.newGroupPlace(inside: item.id) == nil { off.append("newGroupInside") }
         return off.isEmpty ? nil : off
     }
 
+    /// Move to Folder ▸ with cards off, or for a pinned tab with Cards in Today only.
+    func folders(in space: Space) -> [SpaceMenuState.Place] {
+        FolderMoveTarget.menu(in: space, children: { store.children(of: $0) }).map { .init(id: $0.folderID, title: $0.name, depth: $0.depth) }
+    }
+
     /// Move to Folder ▸, and on cards Move to Group ▸, whose Today groups are in it too.
     func places(in space: Space) -> [SpaceMenuState.Place] {
-        guard store.settings.folderCards else {
-            return FolderMoveTarget.menu(in: space, children: { store.children(of: $0) }).map { .init(id: $0.folderID, title: $0.name, depth: $0.depth) }
-        }
+        guard store.settings.folderCards else { return folders(in: space) }
         return TabGroupEdits.moveTargets(in: [space.pinnedContainerID, space.todayContainerID], item: { store.item($0) }).compactMap(store.item).map {
             .init(id: $0.id, title: $0.title ?? ($0.isTabGroup ? L10n.tr("Untitled") : L10n.tr("Folder")), depth: 0)
         }

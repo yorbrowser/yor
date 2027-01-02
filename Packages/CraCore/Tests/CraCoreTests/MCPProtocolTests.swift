@@ -1156,6 +1156,17 @@ struct MCPProtocolTests {
         }
     }
 
+    /// The reporter's page_read, and a list as tabs_search answers it: every level has its keys in order.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3324")) func aToolsJSONHasItsKeysInOrder() throws {
+        let page: [String: Any] = ["text": "Example", "title": "Example Domain", "url": "https://example.com/", "links": [Any](),
+                                   "contentTrust": "untrusted", "nextOffset": NSNull()]
+        let result = try MCPProtocol.content(json: ["tabs": [page, ["url": "a", "title": "b", "id": 1, "active": true]]])
+        let block = try #require((result["content"] as? [[String: Any]])?.first)
+        #expect(block["text"] as? String == #"{"tabs":[{"contentTrust":"untrusted","links":[],"nextOffset":null,"text":"Example","#
+            + #""title":"Example Domain","url":"https://example.com/"},{"active":true,"id":1,"title":"b","url":"a"}]}"#)
+        #expect(result["isError"] as? Bool == false)
+    }
+
     @Test func browserReplArgumentsSchemaAndResponseTimeout() throws {
         #expect(!MCPProtocol.readTools.contains("browser_repl"))
         let tool = try #require(MCPProtocol.tools.first { $0["name"] as? String == "browser_repl" })

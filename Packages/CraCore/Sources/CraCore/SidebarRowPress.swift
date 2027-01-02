@@ -49,6 +49,13 @@ public enum SidebarRowPress {
         return .select
     }
 
+    /// Only a side-by-side split can take a tab on its left without changing the layout
+    public static func canPrependTab(to split: SidebarItem, limit: Int, grid: Bool) -> Bool {
+        guard let layout = split.split, layout.orientation == .horizontal, layout.stacks?.isStacked != true else { return false }
+        let count = split.children.count
+        return count >= 2 && count < limit && !SplitGridLayout.applies(panes: count + 1, enabled: grid)
+    }
+
     /// Arc skips the second press of a double-click on tabs and splits only.
     public static func pushesIn(_ row: Row, clickCount: Int) -> Bool {
         switch row {

@@ -1,5 +1,6 @@
 # Arc's card follows the Space palette. Returning to the playing page removes
 # the card; it must keep the bright Space's fill until that fade starts.
+requires keyboard a window of its own
 budget rss=900 stalls50=35
 pace 0.3
 seed settings.json {"hasSeenImportPrompt":true,"toolbarDefaultMigrated":true,"websiteAppearance":"dark","nowPlayingTint":"arc","nowPlayingStyle":"arc","translucentSidebar":false,"sidebarSide":"left"}

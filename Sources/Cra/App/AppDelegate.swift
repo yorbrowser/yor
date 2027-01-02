@@ -279,6 +279,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         store.onChange.append(groupEmoji)
         groupEmoji()
         store.tabChangedSite = { _ in groupAutoColor(); groupEmoji() }
+        // Max ▸ Tidy new tabs automatically, after every change too; its first look only takes note of the tabs there are
+        // (TidyTabs.Automatic).
+        let automaticTidy = { [unowned self] in
+            AutomaticTidyService.shared.sidebarChanged(store: self.store, onScreen: self.mainWindows.map { self.store.focusedSpaceID(window: $0.windowID) },
+                                                       surroundings: { [unowned self] in self.tidySurroundings() })
+        }
+        store.onChange.append(automaticTidy)
+        automaticTidy()
         // A tip takes the tones of the space its browser window is in (the sidebar may be a
         // floating panel, a child of that window).
         ArcTooltipController.shared.tones = { [unowned self] window in
@@ -502,6 +510,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             self?.startUpPages?.profileLoaded((path as NSString).lastPathComponent, at: Date())
         }
         DownloadDestinations.install(store: store)
+        // An engine from before -47 tells only a page, so a download whose pages are all closed stands still in its list.
+        if CraEngineRuntime.responds(to: #selector(CraEngineRuntime.setPagelessDownloadHandler(_:))) {
+            CraEngineRuntime.setPagelessDownloadHandler { [weak self] download, incognito in
+                MainActor.assumeIsolated { self?.pagelessDownload(download, incognito: incognito) }
+            }
+        }
         AppLinkPrompt.install()
         CraBrowser.installViewSourceHandler()
         let dropsStartUpPage = { [weak self] (url: String, profile: String?) -> Bool in
@@ -989,8 +1003,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         // A profile that loaded since the last pass gets the kept-active sites in Chromium's list, and
         // an edit on chrome://settings/performance comes back to Settings (#458).
         ChromeKeepActiveSites.apply(store: store)
-        // …a container that moved to another profile spells as that one does (#3253).
+        // …a container that moved to another profile spells as that one does (#3253), and has its fonts (#3311).
         SpellCheckSetting.applyToContainers(store: store)
+        WebFontsSetting.apply(store: store)
         // …and the sidebar in its bookmarks, a pinned tab's new page title too.
         bookmarksMirror?.push()
         ExtensionStore.shared.restEmptyContainers(now: now)
@@ -1110,8 +1125,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             DarkWebsitesSetting.apply(store: store)
             // …and loses Chrome's "Sync history" card, which opens a Google 404 page in Cra (#1344).
             ChromeSyncPromoSetting.apply(store: store)
-            // …and its containers check spelling as it does (#3253).
+            // …and its containers check spelling as it does (#3253), with its fonts and text sizes (#3311).
             SpellCheckSetting.applyToContainers(store: store)
+            WebFontsSetting.apply(store: store)
             // …and has Arc's site searches in its keywords, once (#2563).
             SiteSearchSeeding.apply(store: store)
             // …and the sidebar in every profile's Chrome bookmarks.
@@ -1253,6 +1269,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             w.showUpdateToast(notice)
             CraLog.note("update toast \(updateToasts): \(notice.title) [\(notice.button)] \(notice.version)")
         }
+    }
+
+    /// A download no page is left to report (PagelessDownload): the window that lists it hears of it.
+    private func pagelessDownload(_ download: CraDownloadInfo, incognito: Bool) {
+        let windows = mainWindows.map {
+            PagelessDownload.Window(lists: $0.downloadWatchdog.ids.contains(download.identifier), incognito: $0.isIncognito, inUse: $0 === main)
+        }
+        guard let index = PagelessDownload.window(windows, incognito: incognito) else { return }
+        mainWindows[index].browserManager(download: download)
     }
 
     private func installURLEventHandler() {
@@ -1508,7 +1533,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     @objc private func handleGetURLEvent(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
         guard let s = event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject))?.stringValue else { return }
-        if bootstrapped { openExternalURL(s) } else { pendingURLs.append(s) }
+        receivedLinks([s])
+    }
+
+    /// Links from other apps.
+    func receivedLinks(_ links: [String], trying: Bool = false) {
+        guard !TestCopyLinks.passOn(links, trying: trying) else { return }
+        for link in links {
+            if bootstrapped { openExternalURL(link) } else { pendingURLs.append(link) }
+        }
     }
 
     /// The zone's subscription (CloudSync.subscriptionID): another Mac saved, so a sync round runs now.
@@ -1527,9 +1560,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func application(_ application: NSApplication, open urls: [URL]) {
         guard !isHeadless else { return }
-        for u in urls {
-            if bootstrapped { openExternalURL(u.absoluteString) } else { pendingURLs.append(u.absoluteString) }
-        }
+        receivedLinks(urls.map(\.absoluteString))
     }
 
     /// The Dock icon clicked, or Cra opened again by a launcher (Raycast, Spotlight, `open -a`): the window with the
@@ -2626,6 +2657,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         return nil
     }
 
+    /// What an automatic tidy may not disturb: the tabs on screen and a sidebar in use.
+    private func tidySurroundings() -> AutomaticTidyService.Surroundings {
+        var around = AutomaticTidyService.Surroundings()
+        for w in mainWindows {
+            around.shown.formUnion(w.browsers.visibleTabIDs)
+            if let id = store.selectedTabID(window: w.windowID) { around.shown.insert(id) }
+        }
+        let still = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .mouseMoved)
+        around.sidebarInUse = TidyTabs.Automatic.sidebarInUse(
+            editing: mainWindows.contains { $0.sidebarUI.renamingID != nil || $0.sidebarUI.draggingID != nil },
+            pointerInside: SpaceListView.hasPointer, pointerStillFor: still)
+        around.loading = { [unowned self] in self.runtime(for: $0)?.browser.isLoading }
+        return around
+    }
+
     /// The browser manager that holds a tab's live page, if any window does.
     func browserManager(for tabID: UUID) -> BrowserManager? {
         mainWindows.first { $0.browsers.runtime(for: tabID) != nil }?.browsers
@@ -2633,9 +2679,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         let menu = NSMenu()
-        for (title, id) in [(L10n.tr("New Window"), "newWindow"), (L10n.tr("New Incognito Window"), "newIncognitoWindow")] {
-            let item = NSMenuItem(title: title, action: #selector(menuAction(_:)), keyEquivalent: "")
-            item.representedObject = id
+        for row in DockMenu.rows(littleWindows: openLittleWindows.count) {
+            let title = switch row {
+            case .newWindow: L10n.tr("New Window")
+            case .newIncognitoWindow: L10n.tr("New Incognito Window")
+            case .showLittleWindows: L10n.tr("Show Little Windows")
+            case .closeLittleWindows: L10n.tr("Close Little Windows")
+            }
+            let action = switch row {
+            case .newWindow, .newIncognitoWindow: #selector(menuAction(_:))
+            case .showLittleWindows: #selector(showLittleWindows)
+            case .closeLittleWindows: #selector(closeOpenLittleWindows)
+            }
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            item.representedObject = row.rawValue
             item.target = self
             menu.addItem(item)
         }
@@ -2804,6 +2861,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 w.closeWindow()
             }
         }
+    }
+
+    /// The Little Windows the Dock icon's menu is about (DockMenu.rows).
+    private var openLittleWindows: [LittleWindowController] { littleWindows.filter { !$0.isPeek && !$0.hiddenWithSpace } }
+
+    /// Dock icon ▸ Show Little Windows (#3328): every one comes forward, out of the Dock too, in the order they had. The
+    /// browser windows stay behind the apps they were behind, as when a Little Window opens (#607).
+    @objc func showLittleWindows() {
+        let open = openLittleWindows.reduce(into: [Int: LittleWindowController]()) { $0[$1.window?.windowNumber ?? 0] = $1 }
+        let order = DockMenu.raiseOrder(open: open.keys.sorted(), frontToBack: (NSWindow.windowNumbers(options: .allSpaces) ?? []).map(\.intValue))
+        guard let front = order.last.flatMap({ open[$0] }) else { return }
+        front.browsersBehind = BrowserWindowsBehind(mainWindows.compactMap(\.window), stack: StackedWindow.onScreen())
+        NSApp.activate(ignoringOtherApps: true)
+        for window in order.compactMap({ open[$0]?.window }) {
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            window.orderFront(nil)
+        }
+        front.window?.makeKeyAndOrderFront(nil)
+        front.putBrowserWindowsBackOnceShown()
+        // A browser window comes up between them a moment later: put back behind the front one only, or raised as that one's
+        // page takes the focus (focusPage, #500). So the others go right under it again once both are through.
+        let windows = order.compactMap { open[$0]?.window }
+        for delay in [0, 0.35] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { Self.stack(windows) }
+        }
+        CraLog.note("dock menu: \(order.count) Little Windows come forward")
+    }
+
+    /// `windows`, back to front, right under the last one of them with nothing between, unless another window has been
+    /// clicked since. One on another Space stays there.
+    private static func stack(_ windows: [NSWindow]) {
+        guard var above = windows.last, above.isVisible, above.isOnActiveSpace,
+              NSApp.keyWindow.map({ $0 === above || $0.hangs(on: above) }) ?? true else { return }
+        for window in windows.dropLast().reversed() where window.isVisible && window.isOnActiveSpace {
+            window.order(.below, relativeTo: above.windowNumber)
+            above = window
+        }
+    }
+
+    /// Dock icon ▸ Close Little Windows (#3328): the ones the menu counts. A Peek stays with its browser window, where the
+    /// Window menu's command closes it too.
+    @objc func closeOpenLittleWindows() {
+        for w in openLittleWindows { w.closeWindow() }
     }
 
     func closeLittleWindows() {

@@ -19,16 +19,26 @@ import Testing
 
     @Test func onSaysWhereAndWhen() {
         let on = section(DesktopSync(folder: "/home/ada/Sync", lastSync: Self.now - 125, otherDevices: ["Studio", "MacBook"], transferring: true))
-        #expect(on.rows.map(\.title) == ["Sync folder", "Synced 2 minutes ago", "Settings file"])
+        #expect(on.rows.map(\.title) == ["Sync folder", "Sync settings", "Synced 2 minutes ago", "Settings file"])
         #expect(on.rows[0].detail == "~/Sync" && on.rows[0].button == "Stop Syncing")
-        #expect(on.rows[1].note == "Also on Studio, MacBook" && on.rows[1].failed == false)
-        #expect(on.rows[2].busy == true)
+        #expect(on.rows[2].note == "Also on Studio, MacBook" && on.rows[2].failed == false)
+        #expect(on.rows[3].busy == true)
         #expect(section(DesktopSync(folder: "/home/adam")).rows[0].detail == "/home/adam")
+    }
+
+    /// #3310: this computer can keep settings of its own.
+    @Test func settingsCanStayHere() {
+        let on = section(DesktopSync(folder: "/a", canChangeSettings: true)), off = section(DesktopSync(folder: "/a", syncsSettings: false, canChangeSettings: true))
+        #expect(on.rows[1].id == DesktopSync.settings && on.rows[1].value == "on" && on.rows[1].busy == nil)
+        #expect(on.footnote == "Spaces, tabs, settings and shortcuts sync. Logins and history stay on each computer.")
+        #expect(off.rows[1].value == "off" && off.footnote == "Spaces, tabs and shortcuts sync. Settings, logins and history stay on each computer.")
+        #expect(section(DesktopSync(folder: "/a")).rows[1].busy == true)
+        #expect(DesktopDialog.useSyncedSettings.actions.buttons.map(\.title) == ["Use Synced Settings", "Cancel"])
     }
 
     @Test func aProblemComesFirst() {
         #expect(DesktopSync(folder: "/a", error: "Update Cra on this Mac to keep syncing.", asks: true).status(now: Self.now) == "Update Cra on this computer to keep syncing.")
-        #expect(section(DesktopSync(folder: "/a", error: "x")).rows[1].failed == true)
+        #expect(section(DesktopSync(folder: "/a", error: "x")).rows[2].failed == true)
         #expect(DesktopSync(folder: "/a", asks: true).status(now: Self.now) == "Waiting for your choice")
         #expect(DesktopSync(folder: "/a", arriving: true).status(now: Self.now) == "Waiting for your other computer’s sidebar to arrive…")
         #expect(DesktopSync(folder: "/a").status(now: Self.now) == "Not synced yet")

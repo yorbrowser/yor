@@ -5,7 +5,7 @@
   import { marks as atWork } from "./agentPages.svelte";
   import SpaceIcon from "./SpaceIcon.svelte";
   import Favicon from "./Favicon.svelte";
-  import { clickFolder, clickTab, hand, pressTab } from "./hand.svelte";
+  import { altOnly, canJoin, carded, clickFolder, clickTab, hand, held, keysHeld, pressTab } from "./hand.svelte";
   import FolderGlyph from "./FolderGlyph.svelte";
   import type { Command, Row } from "./host";
   import { tip } from "./hangs";
@@ -27,8 +27,9 @@
   } = $props();
   /** [SidebarRowView.fillLeading] a row in a folder starts after its indent, so the strip beside it stays empty. */
   const lead = $derived(depth ? `calc(${depth} * var(--indent))` : undefined);
-  const into = $derived(drag.over?.row === row.id && drag.over.at === "into" && !(row.folder && hand.cards && drag.id));
 
+  const boxes = $derived(carded(pinned));
+  const into = $derived(drag.over?.row === row.id && drag.over.at === "into" && !(row.folder && boxes && drag.id));
   const picked = $derived(hand.picks.includes(row.id));
   /** [DropDecor.springLit] A drag rests on it, and no other mark says so. */
   const rests = $derived({ rests: drag.rests === row.id && !drag.over, blinks: drag.blinks === row.id });
@@ -37,11 +38,16 @@
   const dim = $derived(drag.lifted && drag.listed && drag.rows.some((r) => r.id === row.id));
   const open = $derived(row.id === selected || !!row.split && row.children.some((c) => c.id === selected));
   // SidebarClose.tab: a pinned tab keeps its place while it is open, away from its page or in sight under a closed folder.
-  const keeps = $derived(pinned && (open || row.away === true || peeked));
+  const stays = $derived(pinned && (open || row.away === true || peeked));
+  /** With Ctrl held its minus is an ✕, which closes it for good (#3228). */
+  const keeps = $derived(stays && !held.ctrl);
+  /** With Alt held its button puts it beside the open page (#3255). */
+  const joining = $derived(held.alt && canJoin(open));
+  let joined = false;
   // TabGroupCards.header.
-  const cards = $derived(hand.cards && !row.live);
+  const cards = $derived(boxes && !row.live);
   const ends = $derived(row.folder && !row.live && (!!row.kind || cards && !pinned));
-  const boxed = $derived(hand.cards && row.expanded);
+  const boxed = $derived(boxes && row.expanded);
   const look = $derived({ selected: open && (picked || !hand.picks.length), picked: picked && !open, tinted: !row.folder && row.tint });
 
   // [PinnedIconClick] a pinned tab away from its page: its icon takes it back.
@@ -74,30 +80,34 @@
     send({ do: "act", id: row.id, title: event.ctrlKey ? "separatePinned" : "backToPinned" });
   }
   function closes(event: MouseEvent) {
+    if (altOnly(event) && canJoin(open)) return send({ do: "act", id: row.id, title: "openInSplit" });
+    // Alt let go during the press never turns it into a close.
+    if (joined) return;
+    const keeps = stays && !event.ctrlKey;
     if (keeps) bounce((event.currentTarget as HTMLElement).closest<HTMLElement>(".row")!);
     send(pinned && !keeps ? { do: "act", id: row.id, title: "archive" } : { do: "closeTab", id: row.id });
   }
 
-  const over = (event: DragEvent) => overRow(event, row, list, index, live, open);
-  const listed = listing(() => ({ row, list, index, live, shown: open }));
+  const over = (event: DragEvent) => overRow(event, row, list, index, live, open, pinned);
+  const listed = listing(() => ({ row, list, index, live, shown: open, pinned }));
   const start = (event: DragEvent) => begin(event, row, list, index, find);
 </script>
 
 {#snippet folder()}
-  <div out:leaves|global={{ id: row.id }} data-row={row.id} {@attach listed} data-list={list} data-depth={depth} data-flat={row.kind === "tabs" && !hand.cards || undefined} class={["row", "folder", { into, faded: row.faded, dim, dragged, ringed: ring === row.id, picked, cards: hand.cards, coloured: hand.cards && !row.expanded && row.tint && row.tint.id !== "neutral" }, rests]} style:--box={row.tint?.box} style:margin-left={lead} role="presentation" draggable="true" ondragstart={start} ondragend={(e) => dragEnds(e, row, send)}
+  <div out:leaves|global={{ id: row.id }} data-row={row.id} {@attach listed} data-list={list} data-depth={depth} data-flat={row.kind === "tabs" && !boxes || undefined} class={["row", "folder", { into, faded: row.faded, dim, dragged, ringed: ring === row.id, picked, cards: boxes, coloured: boxes && !row.expanded && row.tint && row.tint.id !== "neutral" }, rests]} style:--box={row.tint?.box} style:margin-left={lead} role="presentation" draggable="true" ondragstart={start} ondragend={(e) => dragEnds(e, row, send)}
     ondragover={over} oncontextmenu={(e) => menu(e, row, pinned)}>
     <button class="open" style:color={row.tint?.title} aria-expanded={row.expanded === true} onclick={(e) => clickFolder(e, row, send)}
       {@attach tip(() => ({ text: "", folder: !row.expanded && renaming !== row.id && row.count ? row.id : undefined }))}>
       {#if row.look?.logo?.empty}<svg class="slot" data-icon="sidebar {row.id}" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.200" stroke-dasharray="2.600 2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2.800" /></svg>
       {:else if row.look?.logo}<Favicon url={row.look.logo.url} row={{ ...row.look.logo, id: row.look.logo.id ?? row.id }} of={row.id} />
-      {:else if row.kind !== "tabs" || hand.cards}<FolderGlyph {row} />{/if}
-      {#if renaming === row.id}<Rename id={row.id} title={row.title} {send} />{:else}<span class={["title", { header: row.kind === "tabs" && !hand.cards }]}>{row.title}</span>{#if hand.cards}<span class={["turn", { shut: !row.expanded }]}><Icon name="chevron" size={11} line={1.8} /></span>{/if}{/if}
+      {:else if row.kind !== "tabs" || boxes}<FolderGlyph {row} />{/if}
+      {#if renaming === row.id}<Rename id={row.id} title={row.title} {send} />{:else}<span class={["title", { header: row.kind === "tabs" && !boxes }]}>{row.title}</span>{#if boxes}<span class={["turn", { shut: !row.expanded }]}><Icon name="chevron" size={11} line={1.8} /></span>{/if}{/if}
     </button>
     {#if named}<!-- [refreshButtons] The field has the row to itself. -->
     {:else if row.live}<LiveAccessory {row} {send} />
-    {:else if ends}{#if row.kind === "tabs"}<button class="close wide presses" aria-label={hand.cards ? t("Create Group") : t("Create Folder")} onclick={() => send({ do: "act", id: row.id, title: "createFolder" })}><Icon name="folderPlus" /></button>{/if}<button class="close wide presses" aria-label={t("Close tab group")} {@attach tip(() => ({ text: t("Close tab group") }))} onclick={() => send({ do: "act", id: row.id, title: "closeTabs" })}><CloseMark /></button>
-    {:else if !row.expanded && !hand.cards && row.peeked?.length}<button class="close sight presses" aria-label={t("Close This Folder")} {@attach tip(() => ({ text: t("Close This Folder") }))} onclick={() => send({ do: "act", id: row.id, title: "closeInSight" })}><CloseMark minus /></button>
-    {:else if !row.expanded && !hand.cards && row.count}<span class="tabs">{row.count}</span>{/if}
+    {:else if ends}{#if row.kind === "tabs"}<button class="close wide presses" aria-label={boxes ? t("Create Group") : t("Create Folder")} onclick={() => send({ do: "act", id: row.id, title: "createFolder" })}><Icon name="folderPlus" /></button>{/if}<button class="close wide presses" aria-label={t("Close tab group")} {@attach tip(() => ({ text: t("Close tab group") }))} onclick={() => send({ do: "act", id: row.id, title: "closeTabs" })}><CloseMark /></button>
+    {:else if !row.expanded && !boxes && row.peeked?.length}<button class="close sight presses" aria-label={t("Close This Folder")} {@attach tip(() => ({ text: t("Close This Folder") }))} onclick={() => send({ do: "act", id: row.id, title: "closeInSight" })}><CloseMark minus /></button>
+    {:else if !row.expanded && !boxes && row.count}<span class="tabs">{row.count}</span>{/if}
     {#if into}<span class="drop"><b><SpaceIcon icon={{ emoji: "", symbol: "folder" }} size={10} />{t("Move to Folder")}</b></span>{/if}
   </div>
   {#if row.expanded}
@@ -105,7 +115,7 @@
       {#if row.live?.status}<button class={["status", { opens: row.live.status.url }]} style:padding-left="calc(var(--rowLeading) + {depth + 1} * var(--indent) + var(--favicon) + 11px)"
         style:--in="calc({depth + 1} * var(--indent))" tabindex={row.live.status.url ? 0 : -1} onclick={() => { if (row.live?.status?.url) send({ do: "liveFolder", id: row.id, title: "status" }); }}><span>{row.live.status.text}</span></button>{/if}
       {#each row.children as child, i (child.id)}
-        <Self row={child} {selected} {pinned} list={row.id} index={i} {renaming} {ring} {send} {menu} {find} depth={row.kind === "tabs" && !hand.cards ? depth : depth + 1} live={!!row.live} level={level + 1} />
+        <Self row={child} {selected} {pinned} list={row.id} index={i} {renaming} {ring} {send} {menu} {find} depth={row.kind === "tabs" && !boxes ? depth : depth + 1} live={!!row.live} level={level + 1} />
       {/each}
     </div>
   {:else}
@@ -154,7 +164,7 @@
     {#if row.unread && row.id !== selected}<i class="dot"></i>{/if}
     {#if row.instead && !row.shared && !named}<button class="close instead presses" aria-label={t("Share this tab instead")} {@attach tip(() => ({ text: t("Share this tab instead") }))} onclick={() => send({ do: "shareInstead", id: row.id })}>
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.400" stroke-linejoin="round" aria-hidden="true"><path d="M6 12.500H2.700A1.500 1.500 0 0 1 1.200 11V4.200a1.500 1.500 0 0 1 1.500-1.500h10.600a1.500 1.500 0 0 1 1.500 1.500v2" /><path fill="currentColor" stroke="none" d="M3.200 4.700h7.300v3a3.600 3.600 0 0 0-2.200 2.800H3.200ZM11.700 6.700a1.900 1.900 0 1 1 0 3.800 1.900 1.900 0 0 1 0-3.800ZM8.200 14.300c0-2 1.500-3.100 3.500-3.100s3.500 1.100 3.500 3.100Z" /></svg></button>{/if}
-    {#if !named}<button class="close presses" aria-label={`${keeps ? t("Close and Keep Pinned") : t("Close")} ${row.title}`} {@attach tip(() => ({ text: keeps ? t("Close and Keep Pinned") : t("Archive this tab"), keys: row.id === selected ? hand.closeKeys : undefined }))} onclick={closes}><CloseMark minus={keeps} /></button>{/if}
+    {#if !named}<button class="close presses" aria-label={`${keeps ? t("Close and Keep Pinned") : t("Close")} ${row.title}`} {@attach tip(() => ({ text: joining ? t("Open in Split View") : keeps ? t("Close and Keep Pinned") : t("Archive this tab"), keys: row.id === selected && !joining && keeps === stays ? hand.closeKeys : undefined }))} onmousedown={() => (joined = joining)} onclick={closes}><CloseMark minus={keeps} split={joining ? "join" : undefined} /></button>{/if}
     <!-- [TabRowTrailing] Its Peek's icon keeps the last place, and the close button comes in before it (#944). -->
     {#if peeks}<span class="peek"><Favicon url={row.peek!} /></span>{/if}
   </div>

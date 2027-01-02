@@ -293,6 +293,8 @@ public enum DesktopSettings {
                 }
                 if id == "edgeToEdgeRoundedCorners", !SettingsGate.roundedCorners.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "autoHideToolbar" || id == "revealToolbarAtOnce", !SettingsGate.toolbarAutoHide.isOpen(SettingsGate.State(settings: settings)) { return nil }
+                if id == "autoTidyTabs", !SettingsGate.autoTidyTabs.isOpen(SettingsGate.State(settings: settings)) { return nil }
+                if id == "folderCardsTodayOnly", !SettingsGate.todayOnlyCards.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "siteIconsOnFolders", !SettingsGate.siteIconsOnFolders.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "revealToolbarAtOnce", !settings.autoHideToolbar { return nil }
                 if id == "titleBarWait", settings.windowButtons != .hidden { return nil }
@@ -336,20 +338,20 @@ public enum DesktopSettings {
         case .about: [(nil, ["about"]), (nil, ["support"]), (nil, ["credits"]), (L10n.tr("Updates"), ["updates", "checkForUpdates"]), (L10n.tr("Opening and quitting"), ["warnBeforeQuitting"])]
         // Without what has no effect here: the haptics' and the engine's.
         case .environment: [(nil, ["soundEffects", "showLaunchAnimation", "swipeBetweenSpaces"]), (L10n.tr("Memory"), ["tabSleepTimerEnabled", "tabSleepAfter", "tabSleepForMemory", "tabSleepMemoryLevel", "keepActiveSites"]), (L10n.tr("Power"), ["powerSavingMode"])]
-        case .pages: [(nil, ["pageEdges", "edgeToEdgeRoundedCorners", "windowButtons", "titleBarWait", "autoHideToolbar", "revealToolbarAtOnce", "darkenWebsites", "lightWebsites", "showReaderButton"]), (nil, ["shareThemeWithWebsites", "boostsEnabled"]), (nil, ["notifyMe", "watchedPages"])]
+        case .pages: [(nil, ["pageEdges", "edgeToEdgeRoundedCorners", "windowButtons", "titleBarWait", "autoHideToolbar", "revealToolbarAtOnce", "darkenWebsites", "lightWebsites", "showReaderButton", "normalizeSpaceIconSize"]), (nil, ["shareThemeWithWebsites", "boostsEnabled"]), (nil, ["notifyMe", "watchedPages"])]
         case .addressBar: [(nil, ["editAddressInPlace", "suggestionsUnderToolbarAddress", "toolbarShowsFullURL"])]
         case .sidebar: [(nil, ["spaceHeader", "translucentSidebar", "sidebarFollowsPage", "sidebarSide", "floatingSidebarOutline"]), (L10n.tr("Tabs"), ["tabSize", "tabColors", "selectedTabGlow", "tabHoverCard"]),
                         (L10n.tr("Favorites"), ["favoriteLogoOutline", "favoritesPerRow", "stretchLastFavoritesRow", "narrowSidebar"]),
-                        (L10n.tr("Folders"), ["folderCards", "siteIconsOnFolders", "showLoadedTabsInClosedFolders", "moreFolderIcons"]),
+                        (L10n.tr("Folders"), ["folderCards", "folderCardsTodayOnly", "siteIconsOnFolders", "showLoadedTabsInClosedFolders", "moreFolderIcons"]),
                         (L10n.tr("Player"), ["sidebarPlayer", "nowPlayingTint", "nowPlayingStyle", "nowPlayingArtworkGradient"])]
         case .commandBar: [(nil, ["commandBarSiteColor", "siteSearchHistory", "dialogsInSpaceColor", "commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"]), (nil, ["excludedSites", "quickActions"])]
         case .previews: [(nil, ["folderPreviews", "calendarHoverPreview", "favoritePreviews", "outlookCalendarPreviews", "outlookMailPreviews", "recentPagesPreviews", "notionCalendarPreviews", "pullRequestPreviews"])]
-        case .behavior: [(nil, ["reuseExistingTabs", "tidyTabs", "manualTabHeaders", "sharedFavorites", "favoritesInDraggedOutWindows", "openPinnedTabsInToday", "autoArchiveToast", "followSidebarOrderOnClose", "sidebarCloseDirection", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection", "sidebarDragMakesSplits",
+        case .behavior: [(nil, ["reuseExistingTabs", "tidyTabs", "autoTidyTabs", "manualTabHeaders", "sharedFavorites", "favoritesInDraggedOutWindows", "openPinnedTabsInToday", "autoArchiveToast", "followSidebarOrderOnClose", "sidebarCloseDirection", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection", "sidebarDragMakesSplits",
                                 "recentTabsInCurrentSpace", "tabSwitcherRingsAcrossSpaces", "fadeUnloadedTabs", "resetPinnedTabsOnLaunch", "loadPinnedTabsOnLaunch", "renamedPinnedTabsShowPage", "libraryClickBesideCloses"]),
                          (L10n.tr("Links"), ["routes", "linkHandlers", "installedApps", "appLinks"]),
                          (L10n.tr("Videos"), ["pictureInPictureTucksAway", "autoPictureInPicture", "autoPictureInPictureOnSpaceSwitch", "autoPictureInPictureOnMinimize"])]
         case .newTabs: [(nil, ["newTabsAtTop", "newFoldersAtTop", "newTabButtonAtTop", "openLinksInForeground", "backgroundTabsBelowCurrent", "groupCommandClickedLinks", "optionShiftClickOpensTabInGroup", "linksStayInPinnedFolders"])]
-        case .views: [(L10n.tr("Little Window"), ["littleWindowShortcutEverywhere", "littleWindowOnOptionCommandClick", "openExternalLinksInLittleWindow", "autoHideLittleWindowToolbar", "littleWindowArchiveAfter"]),
+        case .views: [(L10n.tr("Little Window"), ["littleWindowShortcutEverywhere", "littleWindowOnOptionCommandClick", "openExternalLinksInLittleWindow", "autoHideLittleWindowToolbar", "littleWindowInSpaceColor", "littleWindowArchiveAfter"]),
                       (L10n.tr("Peek"), ["peekOnShiftClick", "peekLinksToOtherSites", "peekInEveryTab", "peekExpandInSourceTab", "autoHidePeekToolbar", "peekClosesOnBack"]),
                       (L10n.tr("Split View"), ["splitMiddleClickAddsPane", "splitMorePanes", "splitGrid", "splitStacks"])]
         case .privacy: [(L10n.tr("Content blocking"), ["blocksAdsAndTrackers", "adBlockingLevel", "blockCookieBanners", "fingerprintingProtection", "blockLists"]),
@@ -520,6 +522,8 @@ public enum DesktopSettings {
         case "tabHoverCard": .toggle(L10n.tr("Tab card on hover"), L10n.tr("Hover a tab for a card with its name and quick actions."), \.tabHoverCard)
         case "tabColors": .toggle(L10n.tr("Tab colors"), L10n.tr("Right-click a tab ▸ Tab Color tints its row."), \.tabColors)
         case "swipeBetweenSpaces": .toggle(L10n.tr("Swipe between spaces in the sidebar"), L10n.tr("Two fingers across the sidebar go from space to space."), \.swipeBetweenSpaces)
+        case "folderCardsTodayOnly": .toggle(L10n.tr("Cards in Today only"), L10n.tr("Pinned folders keep their plain look."), \.folderCardsTodayOnly)
+        case "normalizeSpaceIconSize": .toggle(L10n.tr("Normalize space icon sizes"), L10n.tr("Emojis, symbols and pictures look equally large."), \.normalizeSpaceIconSize)
         case "siteIconsOnFolders": .toggle(L10n.tr("Site icons on folders"), L10n.tr("A folder shows its first tab’s site icon."), \.siteIconsOnFolders)
         // Without the Mac's suggestions, which are Apple's own AI.
         case "moreFolderIcons": .toggle(L10n.tr("More folder icons"), L10n.tr("Change Icon… offers emoji, and an icon can take the folder’s place."), \.moreFolderIcons)
@@ -531,6 +535,8 @@ public enum DesktopSettings {
         case "sharedFavorites": .toggle(L10n.tr("Share Favorites across Spaces"), L10n.tr("Spaces on the same profile share their Favorites."), \.sharedFavorites)
         // No Apple Intelligence: TidyTabs+Rules.swift.
         case "tidyTabs": .toggle(L10n.tr("Tidy Tabs"), L10n.tr("With six or more Today tabs, Tidy beside Clear sorts them into groups, by subject and by site. It works on this computer, without AI."), \.tidyTabs)
+        // #3250: the same rules, without the button (AutomaticTidyService).
+        case "autoTidyTabs": .toggle(L10n.tr("Tidy new tabs automatically"), L10n.tr("New tabs are grouped by topic while you browse."), \.autoTidyTabs)
         case "autoArchiveToast": .toggle(L10n.tr("Show a toast when tabs are archived"), L10n.tr("A toast says how many tabs were archived."), \.autoArchiveToast)
         case "sidebarCloseDirection":
             .menu(L10n.tr("Prefer the tab"), "", [.init(value: CloseSuccessor.Direction.above.rawValue, title: L10n.tr("Above")), .init(value: CloseSuccessor.Direction.below.rawValue, title: L10n.tr("Below"))],
@@ -582,6 +588,8 @@ public enum DesktopSettings {
             .slider(L10n.tr("Title bar delay"), L10n.tr("How long the pointer rests at the top before the title bar slides in."), DesktopFloatingBar.titleWaits, step: 50, unit: " ms",
                     \.titleBarWait) { $0.titleBarWait = $1 }
         case "revealToolbarAtOnce": .toggle(L10n.tr("Show the toolbar without waiting"), L10n.tr("The hidden toolbar slides in without a pause."), \.revealToolbarAtOnce)
+        case "littleWindowInSpaceColor":
+            .toggle(L10n.tr("Little Window in the space’s color"), L10n.tr("The toolbar takes the color of the space it opens into."), \.littleWindowInSpaceColor)
         case "autoHideLittleWindowToolbar":
             .toggle(L10n.tr("Hide the Little Window toolbar until you need it"), L10n.tr("The toolbar slides in when the pointer reaches the top."), \.autoHideLittleWindowToolbar)
         case "autoHidePeekToolbar":

@@ -12,7 +12,7 @@ import sys
 
 at = pathlib.Path(sys.argv[1])
 at.mkdir()
-OLD, NEW = "0.1.0-alpha.2", "0.1.0-alpha.3"
+OLD, NEW, NEXT = "0.1.0-alpha.2", "0.1.0-alpha.3", "0.1.0-alpha.4"
 
 
 def run(*command):
@@ -57,10 +57,10 @@ package(at / "new/yor", NEW)
 run("tar", "-C", at / "new", "--zstd", "-cf", good / "yor-linux-x64.tar.zst", "yor")
 program(good / f"Yor-{NEW}-x86_64.AppImage", NEW)
 (good / f"yor-browser_{NEW}_amd64.deb").write_text("a package of the new version\n")
-# pkexec: closed the first time, then the password is given. What it was asked to run is kept.
+# pkexec: closed the first time, after a moment as a person's, then the password is given. What it was asked to run is kept.
 asks = at / "asks"
 asks.write_text(f"""#!/bin/sh
-[ -e '{at}/closed' ] || {{ touch '{at}/closed'; exit 126; }}
+[ -e '{at}/closed' ] || {{ touch '{at}/closed'; sleep 1; exit 126; }}
 echo "$2 $(cat "$3") $4" > '{at}/asked-root'
 """)
 asks.chmod(0o755)
@@ -77,6 +77,16 @@ def sums(folder, named=NEW):
 
 sums(good)
 sign(good, "key")
+# One that comes out while the good one waits (updates-newer).
+later = at / "updates-next"
+later.mkdir()
+package(at / "next/yor", NEXT)
+run("tar", "-C", at / "next", "--zstd", "-cf", later / "yor-linux-x64.tar.zst", "yor")
+# The signed list says its version by this one's name.
+program(later / f"Yor-{NEXT}-x86_64.AppImage", NEXT)
+(later / "releases").write_text(json.dumps([{"tag_name": f"desktop-v{NEXT}", "draft": False, "prerelease": True, "body": "- The next\n"}] + listed))
+sums(later)
+sign(later, "key")
 for kind in ["unsigned", "forged", "old", "damaged"]:
     shutil.copytree(good, at / f"updates-{kind}")
 (at / "updates-unsigned/SHA256SUMS.sig").unlink()

@@ -1,9 +1,13 @@
 {"format": 1, "source": "AppReplacedAtLaunch.swift", "functions": [
-{"id": "AppReplacedAtLaunch.atLaunch(engineWhole:reopened:)", "takes": [["engineWhole", "Bool"], ["reopened", "Bool"]], "gives": "AppReplacedAtLaunch.Step", "cases": [
-  {"name": "edge 1", "in": {"engineWhole":false,"reopened":false}, "out": "wait"},
-  {"name": "edge 2", "in": {"engineWhole":false,"reopened":true}, "out": "quit"},
-  {"name": "edge 3", "in": {"engineWhole":true,"reopened":false}, "out": "start"},
-  {"name": "edge 4", "in": {"engineWhole":true,"reopened":true}, "out": "start"}
+{"id": "AppReplacedAtLaunch.atLaunch(engineWhole:codeChanged:reopened:)", "takes": [["engineWhole", "Bool"], ["codeChanged", "Bool"], ["reopened", "Bool"]], "gives": "AppReplacedAtLaunch.Step", "cases": [
+  {"name": "edge 1", "in": {"codeChanged":false,"engineWhole":false,"reopened":false}, "out": "wait"},
+  {"name": "edge 2", "in": {"codeChanged":false,"engineWhole":false,"reopened":true}, "out": "quit"},
+  {"name": "edge 3", "in": {"codeChanged":false,"engineWhole":true,"reopened":false}, "out": "start"},
+  {"name": "edge 4", "in": {"codeChanged":true,"engineWhole":false,"reopened":false}, "out": "wait"},
+  {"name": "edge 5", "in": {"codeChanged":true,"engineWhole":false,"reopened":true}, "out": "quit"},
+  {"name": "edge 6", "in": {"codeChanged":false,"engineWhole":true,"reopened":true}, "out": "start"},
+  {"name": "edge 7", "in": {"codeChanged":true,"engineWhole":true,"reopened":false}, "out": "wait"},
+  {"name": "edge 8", "in": {"codeChanged":true,"engineWhole":true,"reopened":true}, "out": "quit"}
 ]},
 {"id": "AppReplacedAtLaunch.engineData(frameworks:framework:version:)", "takes": [["frameworks", "String"], ["framework", "String"], ["version", "String?"]], "gives": "String", "cases": [
   {"name": "edge 1", "in": {"framework":"/Applications/Cra.app/Contents/Frameworks/Cra Framework.framework/Versions/159.0.8154.108/Resources/icudtl.dat","frameworks":")/Resources/icudtl.dat /","version":"http://localhost:3000"}, "out": ")/Resources/icudtl.dat ///Applications/Cra.app/Contents/Frameworks/Cra Framework.framework/Versions/159.0.8154.108/Resources/icudtl.dat.framework/Versions/http://localhost:3000/Resources/icudtl.dat"},

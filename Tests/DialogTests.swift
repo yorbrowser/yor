@@ -27,6 +27,7 @@ enum DialogTests {
         if let directory = ProcessInfo.processInfo.environment["CRA_DIALOG_SNAPSHOTS"] { try snapshots(in: directory) }
         checkEaselDeletion()
         checkArchiveClearing()
+        checkDownloadsClearing()
         checkLocalizedButtonRow()
         checkKeyBadges()
         checkReturnGlyphAtEveryScale()
@@ -604,11 +605,23 @@ enum DialogTests {
                && dialog.actions.key(at: 0) == "↩" && dialog.actions.key(at: 1) == "ESC", "Return clears and Escape keeps the archive")
     }
 
+    // promise: #652
+    /// The question before Clear Downloads: it says the files stay, Clear Downloads is red on Return, Cancel on Escape.
+    @MainActor
+    private static func checkDownloadsClearing() {
+        let dialog = AppDialog.downloadsClearing()
+        expect(dialog.title == "Are you sure you’d like to Clear Downloads?"
+               && dialog.message == "This only empties the list. Your files stay on your Mac.", "Clear Downloads says what stays")
+        expect(dialog.actions.buttons.map(\.title) == ["Clear Downloads", "Cancel"] && dialog.actions.buttons[0].role == .destructive
+               && dialog.actions.key(at: 0) == "↩" && dialog.actions.key(at: 1) == "ESC", "Return clears and Escape keeps the downloads")
+    }
+
     @MainActor
     private static func snapshots(in directory: String) throws {
         let examples: [(String, AppDialog)] = [
             ("delete-easel", .easelDeletion()),
             ("clear-archive", .archiveClearing()),
+            ("clear-downloads", .downloadsClearing()),
             ("delete-space", AppDialog(title: "Delete your “Work main” Space?", message: "This will archive all the tabs and folders inside it.",
                                        actions: [DialogAction("Delete", role: .destructive), .cancel])),
             ("rename-profile", AppDialog(title: "Rename your Profile", message: "This won’t affect the names of any of the Spaces associated with this Profile.",

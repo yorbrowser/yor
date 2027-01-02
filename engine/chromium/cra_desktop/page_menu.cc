@@ -163,6 +163,11 @@ bool RunPageMenu(content::WebContents* contents, const content::ContextMenuParam
     }
     return true;
   }
+  // Chrome copies the link; the shell says so, in its own toast (#3156).
+  if (contents && (command == IDC_CONTENT_CONTEXT_COPYLINKLOCATION || command == IDC_CONTENT_CONTEXT_COPYLINKTOTEXT)) {
+    Send(contents, "copiedLink", params.link_url);
+    return false;
+  }
   if (command != kMenuOpenLinkSplitView && command != kMenuOpenLinkLittleWindow) {
     return false;
   }

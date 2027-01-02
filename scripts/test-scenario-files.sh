@@ -60,6 +60,24 @@ why=$(CRA_SCENARIO_VM=1 real_mac_reason "$work/vm.scenario") || { echo 'Expected
 [ "$why" = "counts animation frames, which the virtual GPU drops" ] || { echo "Wrong reason: $why" >&2; exit 1; }
 ! real_mac_reason "$work/vm.scenario" > /dev/null || { echo 'Expected it to run off the virtual Mac' >&2; exit 1; }
 ! CRA_SCENARIO_VM=1 real_mac_reason "$work/screen.scenario" > /dev/null || { echo 'Expected other scenarios to run on the virtual Mac' >&2; exit 1; }
+# "requires keyboard <why>": skipped while a person may be typing, run with the screen ones and by a release's web features.
+printf 'requires keyboard its Save panel holds the keys\ncra://open\n' > "$work/keyboard.scenario"
+why=$(unset CRA_SCENARIO_SCREEN CRA_SCENARIO_KEYBOARD GITHUB_ACTIONS; keyboard_reason "$work/keyboard.scenario") || { echo "a scenario that takes the keyboard ran beside a person's typing" >&2; exit 1; }
+[ "$why" = "its Save panel holds the keys" ] || { echo "Wrong reason: $why" >&2; exit 1; }
+! CRA_SCENARIO_SCREEN=1 keyboard_reason "$work/keyboard.scenario" > /dev/null || { echo 'Expected it to run with the screen ones' >&2; exit 1; }
+! CRA_SCENARIO_KEYBOARD=1 keyboard_reason "$work/keyboard.scenario" > /dev/null || { echo 'Expected it to run when asked for' >&2; exit 1; }
+! (unset CRA_SCENARIO_SCREEN CRA_SCENARIO_KEYBOARD GITHUB_ACTIONS; keyboard_reason "$work/vm.scenario" > /dev/null) || { echo 'Expected other scenarios to run without the keyboard' >&2; exit 1; }
+! (unset CRA_SCENARIO_SCREEN CRA_SCENARIO_KEYBOARD; GITHUB_ACTIONS=true keyboard_reason "$work/keyboard.scenario" > /dev/null) || { echo "Expected a pull request's changed scenarios to run it on GitHub's Macs" >&2; exit 1; }
+# macOS gives the keyboard only to a copy whose scenario says it takes the screen or the keyboard (scripts/keyboard-stays).
+takes_keyboard "$work/keyboard.scenario" && takes_keyboard "$work/screen.scenario" || { echo 'Expected one that takes the keyboard to get it' >&2; exit 1; }
+! takes_keyboard "$work/vm.scenario" || { echo "a scenario nobody tagged could take the keyboard" >&2; exit 1; }
+# A copy that starts as an ordinary app (CRA_TEST_BACKGROUND=0) comes in front of the one in use, and what it shows of that
+# would be scripts/keyboard-stays' doing with the library loaded.
+for file in "$(dirname "$0")"/../Tests/Scenarios/*.scenario; do
+  ! grep -q '^env CRA_TEST_BACKGROUND=0' "$file" || takes_keyboard "$file" || { echo "$(basename "$file") starts as an ordinary app: it needs \"requires screen\" or \"requires keyboard <why>\"" >&2; exit 1; }
+done
+! runs_in_lane "$work/keyboard.scenario" || { echo 'Expected one that takes the keyboard to run alone' >&2; exit 1; }
+grep -A3 'web-features.py --scenarios' "$(dirname "$0")/scenario.sh" | grep -q 'export CRA_SCENARIO_KEYBOARD=1' || { echo "a release's web features would skip those that take the keyboard" >&2; exit 1; }
 # "requires layer-backdrop <why>": skipped on the NSVisualEffectView path (CRA_FLAGS=backdrop=material), run on the layer one.
 printf 'requires layer-backdrop reads the glass capture\ncra://open\n' > "$work/layer.scenario"
 why=$(CRA_FLAGS='backdrop=material' layer_backdrop_reason "$work/layer.scenario") || { echo 'Expected a reason on the material backdrop' >&2; exit 1; }

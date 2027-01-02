@@ -94,4 +94,51 @@ struct WindowFullscreenLayoutTests {
             #expect(!WindowFullscreenLayout.laysOutAtOnce(event))
         }
     }
+
+    /// On the way in the toggle stays beside the lights while macOS shows its pictures of the window, and takes their place
+    /// once the window itself is back on screen, where it can be seen sliding. It jumped there before (#3111).
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3111")) func theToggleWaitsBesideTheLightsUntilTheWindowIsIn() {
+        var layout = WindowFullscreenLayout()
+        #expect(!layout.toggleInLightsPlace)
+        layout.window(.willEnter, styleMaskFullscreen: false)
+        #expect(layout.fullscreen && !layout.toggleInLightsPlace)
+        // AppKit makes the window key on its new Space before it says the window is in.
+        layout.window(.becameKey, styleMaskFullscreen: true)
+        #expect(layout.fullscreen && !layout.toggleInLightsPlace)
+        layout.window(.didEnter, styleMaskFullscreen: true)
+        #expect(layout.toggleInLightsPlace)
+        // Out again at once, before macOS takes its picture of the window.
+        layout.window(.willExit, styleMaskFullscreen: true)
+        #expect(!layout.toggleInLightsPlace)
+    }
+
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3111")) func aFailedEntryOrExitLeavesTheToggleWhereTheWindowIs() {
+        var entry = WindowFullscreenLayout()
+        entry.window(.willEnter, styleMaskFullscreen: false)
+        entry.window(.didFailToEnter, styleMaskFullscreen: false)
+        #expect(!entry.toggleInLightsPlace)
+
+        // An entry macOS never finished telling about: the window becoming key later says it is windowed.
+        var silent = WindowFullscreenLayout()
+        silent.window(.willEnter, styleMaskFullscreen: false)
+        silent.window(.becameKey, styleMaskFullscreen: false)
+        #expect(!silent.fullscreen && !silent.toggleInLightsPlace)
+
+        var exit = WindowFullscreenLayout()
+        exit.window(.willEnter, styleMaskFullscreen: false)
+        exit.window(.didEnter, styleMaskFullscreen: true)
+        exit.window(.willExit, styleMaskFullscreen: true)
+        exit.window(.didFailToExit, styleMaskFullscreen: true)
+        #expect(exit.toggleInLightsPlace)
+    }
+
+    /// Only a row that has room for the lights keeps the toggle beside where they were; a narrower one, which has the toggle
+    /// in full screen only (#3056), takes their place at once.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/3111")) func aRowWithoutRoomForTheLightsDoesNotWait() {
+        typealias Glass = SidebarHeaderLayout.Glass
+        #expect(Glass.toggleX(fullscreen: true, inLightsPlace: false, width: Glass.narrowBelow) == Glass.toggleX)
+        #expect(Glass.toggleX(fullscreen: true, inLightsPlace: false, width: Glass.narrowBelow - 1) == SidebarHeaderLayout.toggleInFullscreen)
+        #expect(Glass.toggleX(fullscreen: true, inLightsPlace: true, width: 400) == SidebarHeaderLayout.toggleInFullscreen)
+        #expect(Glass.toggleX(fullscreen: false, inLightsPlace: false, width: 400) == Glass.toggleX)
+    }
 }

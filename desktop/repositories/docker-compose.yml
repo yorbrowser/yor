@@ -1,0 +1,7 @@
+# Dokploy looks after the domain and the certificate: this only serves the lists, on port 80.
+services:
+  yor-packages:
+    build: .
+    restart: unless-stopped
+    expose:
+      - "80"

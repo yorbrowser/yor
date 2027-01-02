@@ -62,6 +62,13 @@ extension Shared {
         watch({ $0.store.settings.activePersonalFilters }) { BlockLists.shared.setPersonal($0) }
         watch({ $0.store.settings.fingerprintingProtection }) { [weak self] in self?.tellEngine("fingerprinting", n: $0 ? 1 : 0) }
         watch({ $0.store.settings.httpsOnly }) { [weak self] in self?.tellEngine("httpsOnly", n: $0 ? 1 : 0) }
+        // #3311: each container's folder, and its profile's, whose fonts it has.
+        watch({ shared in
+            shared.store.tabContainers.reduce(into: [String: String]()) { $0[$1.directoryName] = shared.store.profile($1.profileID)?.directoryName ?? "Default" }
+        }) { [weak self] folders in
+            guard let self, let told = try? encoder.encode(folders) else { return }
+            tellEngine("webFonts", text: String(decoding: told, as: UTF8.self))
+        }
         let refresh: () -> Void = { [weak self] in
             guard let self else { return }
             for (id, page) in pages { page.style.applyElementHiding(to: page.browser, settings: styleSettings(id)) }

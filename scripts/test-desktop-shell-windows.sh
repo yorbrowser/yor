@@ -34,6 +34,8 @@ podman run --rm --init --network none --userns=keep-id --security-opt label=disa
   mkdir /tmp/locales; touch /tmp/locales/{en-US,fr,fr_FEMININE}.pak
   CRA_L10N_LANGUAGE=fr run french french
   run data make; run data check; run sidebar sidebar; mkdir -p /tmp/privacy; python3 /tests/make_history.py /tmp/privacy; run privacy privacy; python3 /tests/lock_space.py /tmp/privacy Family; cp -r /tmp/privacy /tmp/behind
+  # Keys in the credentials of Windows, and there at the next start.
+  if [ "$CONFIG" = debug ]; then run secrets secrets save; run secrets secrets again; fi
   if [ "$CONFIG" = debug ]; then run privacy locked; run behind behind; else run behind released; fi
   run library library; run reading reading; run system system; CRA_SLEEP_SPEED=600 run sleep sleep
   for each in desk laptop desk-again; do

@@ -35,11 +35,13 @@ function around(row: Row, space: Space): { above: boolean; below: boolean } {
   return { above: at > 0, below: at >= 0 && at < all.length - 1 };
 }
 const colours = (row: Row, shell: Shown): MenuItem => ({ title: t("Color"), colours: { id: row.id, swatches: [...shell.groups!.swatches, ...shell.groups!.recents], drawn: row.tint?.id, own: row.tint?.own } });
+/** [AppSettings.cards(inToday:)] What New Folder makes is pinned. */
+const onCards = (shell: Pick<ShellState, "cards" | "cardsToday">, pinned = true): boolean => !!shell.cards && !(shell.cardsToday && pinned);
 /** Move to Folder ▸, or on cards New Group with Tab and Move to Group ▸. */
-function places(row: Row, space: Space, shell: Shown): MenuItem[] {
-  const own = parentOf(row.id, space), all = space.places ?? [];
+function places(row: Row, space: Space, shell: Shown, cards: boolean): MenuItem[] {
+  const own = parentOf(row.id, space), all = (cards ? undefined : space.folders) ?? space.places ?? [];
   const rows = all.map((p): MenuItem => ({ title: p.title, on: p.id === own, ...(p.depth ? { depth: p.depth } : {}), ...(p.id === own ? { pick: () => {} } : { run: act(row.id, "moveToFolder", p.id) }) }));
-  if (shell.cards) return [{ title: t("New Group with Tab"), off: shell.standalone, run: act(row.id, "newGroupWith") }, all.length ? { title: t("Move to Group"), under: rows } : { title: t("Move to Group"), off: true }];
+  if (cards) return [{ title: t("New Group with Tab"), off: shell.standalone, run: act(row.id, "newGroupWith") }, all.length ? { title: t("Move to Group"), under: rows } : { title: t("Move to Group"), off: true }];
   return [{ title: t("Move to Folder"), under: [...rows, ...(rows.length ? ["line" as const] : []), { title: t("New Folder"), run: act(row.id, "newFolderWith") }] }];
 }
 
@@ -175,8 +177,8 @@ export function tabMenu(row: Row, pinned: boolean, space: Space, shell: Shown): 
       : space.selectedTab ? [{ title: t("Open in Split View"), run: act(row.id, "openInSplit") }] : []),
     { title: t("Duplicate"), run: act(row.id, "duplicate") },
     // The Mac has it in its menu bar.
-    ...(favorite ? toProfile(row.id, space, shell) : [{ title: t("Add to Favorites"), run: { do: "favoriteTab", id: row.id } as Command }, ...(shell.cards ? places(row, space, shell) : []),
-      ...moves(row.id, shell.spaces, space.id, shell.standalone), ...containers(row, space), ...(shell.cards ? [] : places(row, space, shell)),
+    ...(favorite ? toProfile(row.id, space, shell) : [{ title: t("Add to Favorites"), run: { do: "favoriteTab", id: row.id } as Command }, ...(onCards(shell, pinned) ? places(row, space, shell, true) : []),
+      ...moves(row.id, shell.spaces, space.id, shell.standalone), ...containers(row, space), ...(onCards(shell, pinned) ? [] : places(row, space, shell, false)),
       ...(shell.newHeader && space.today.some((r) => r.id === row.id) ? [{ title: shell.newHeader, run: act(row.id, "newHeader") }] : [])]), "line",
     { title: t("Unload Tab"), off: !row.awake, run: act(row.id, "unload") },
     ...(favorite ? [...(open || row.awake ? [{ title: t("Close Tab"), run: act(row.id, "close") }] : []), { title: t("Remove Favorite"), run: act(row.id, "removeFavorite") }]
@@ -205,7 +207,7 @@ const iconColor = (row: Row): MenuItem => ({ title: t("Icon Color"), under: ([["
 export function liveFolderMenu(row: Row, space: Space, shell: Shown): MenuItem[] {
   const live = row.live!, does = (title: string): Command => ({ do: "liveFolder", id: row.id, title });
   return [
-    ...(shell.cards && shell.groups ? [colours(row, shell), "line" as const] : []),
+    ...(onCards(shell) && shell.groups ? [colours(row, shell), "line" as const] : []),
     { title: live.menuTitle, mark: live.icon, under: told(row.id, live.menu) }, "line",
     { title: t("Move to"), under: shell.spaces.map((s) => ({ ...spaceRow(s, act(row.id, "moveToSpace", s.id === space.id ? undefined : s.id)), ...(s.id === space.id ? { on: true } : {}) })) }, "line",
     iconColor(row), { title: t("Rename…"), run: act(row.id, "rename") },
@@ -228,11 +230,13 @@ export function hexOf(drawn: string | undefined, swatches: Swatch[], dark: boole
 export function folderMenu(row: Row, pinned: boolean, space: Space, shell: Shown): MenuItem[] {
   if (row.live) return liveFolderMenu(row, space, shell);
   const does = (title: string, name: string): MenuItem => ({ title, off: row.off?.includes(name) ?? false, run: act(row.id, name) });
+  /** FolderIntoSpace (#3239). */
+  const intoSpace: MenuItem[] = row.intoSpace === undefined ? [] : [does(t("Turn “%@” into Space", row.intoSpace), "intoSpace")];
   // SidebarMenus.openPinnedFolderItem.
   const all: MenuItem[] = pinned ? [does(t("Open All in New Tabs"), "openAll"), "line"] : [];
-  if (!shell.cards) return row.kind === "tabs" ? [does(t("Remove header"), "removeHeader")] : [
+  if (!onCards(shell, pinned)) return row.kind === "tabs" ? [does(t("Remove header"), "removeHeader")] : [
     ...all,
-    { title: t("Change Icon…"), icon: { id: row.id, at: "sidebar" } }, does(t("Rename…"), "rename"), does(t("New Folder Inside"), "newFolderInside"), iconColor(row), "line",
+    { title: t("Change Icon…"), icon: { id: row.id, at: "sidebar" } }, does(t("Rename…"), "rename"), does(t("New Folder Inside"), "newFolderInside"), ...intoSpace, iconColor(row), "line",
     does(t("Share Folder…"), "share"), does(t("Duplicate"), "duplicate"), ...moves(row.id, shell.spaces, space.id, shell.standalone), "line",
     does(t("Delete Folder (archives tabs)"), "removeGroup"),
   ];
@@ -241,14 +245,14 @@ export function folderMenu(row: Row, pinned: boolean, space: Space, shell: Shown
   return keyed([
     ...all, ...(shell.groups ? [colours(row, shell), "line" as const] : []), ...(tidy ? [] : [does(t("Rename…"), "rename"), { title: t("Change Icon…"), icon: { id: row.id, at: "sidebar" as const } }, "line" as const]),
     does(pinned ? t("Unpin") : t("Pin"), "pinGroup"), "line", does(t("New Tab in Group"), "newTabInGroup"), ...(tidy ? [] : [does(t("New Group"), "newGroupInside")]), "line",
-    does(t("Separate Tabs"), "separateTabs"), does(t("Duplicate"), "duplicate"), "line",
+    does(t("Separate Tabs"), "separateTabs"), does(t("Duplicate"), "duplicate"), ...intoSpace, "line",
     does(t("Copy All Links"), "copyAllLinks"), does(t("Share Group…"), "share"), ...(tidy ? [] : moves(row.id, shell.spaces, space.id, shell.standalone)), "line",
     does(pinned ? t("Delete") : t("Close"), "removeGroup"),
   ], shell.tipKeys, { newTabInGroup: "newTabInGroup" });
 }
 
 /** SpaceMenu.add, the rows told by the shell (SpaceMenuLayout). `at`: "list" is the empty part under the tabs. In a Blank Window it is "Move to…"'s. */
-export function spaceMenu(space: Space, shell: Pick<ShellState, "spaces" | "profiles" | "cards" | "standalone" | "moveTo" | "tipKeys">, at: "header" | "list" | "dock" | "library" = "header"): MenuItem[] {
+export function spaceMenu(space: Space, shell: Pick<ShellState, "spaces" | "profiles" | "cards" | "cardsToday" | "standalone" | "moveTo" | "tipKeys">, at: "header" | "list" | "dock" | "library" = "header"): MenuItem[] {
   if (shell.moveTo) return shell.moveTo.map((s) => spaceRow(s, act(space.id, "moveTo", s.id)));
   const menu = space.menu, press = (item: string, url?: string) => act(space.id, `${at}.${item}`, url);
   if (!menu) return [];
@@ -262,9 +266,9 @@ export function spaceMenu(space: Space, shell: Pick<ShellState, "spaces" | "prof
       ...(space.containers?.list ?? []).map((c): MenuItem => ({ title: c.name, dot: c.color, disc: true, on: c.id === space.containers?.usual, run: press("defaultContainer", c.id) }))] }),
     searchEngine: () => ({ title: t("Search Engine"), under: [{ title: menu.usual, on: !menu.engine, run: { do: "spaceEngine", id: space.id } }, "line",
       ...menu.engines.map((e): MenuItem => ({ title: e.name, on: e.keyword === menu.engine, run: { do: "spaceEngine", id: space.id, title: e.keyword } }))] }),
-    newFolder: () => ({ title: shell.cards ? t("New Group") : t("New Folder"), off: !!shell.cards && shell.standalone, run: press("newFolder") }),
+    newFolder: () => ({ title: onCards(shell) ? t("New Group") : t("New Folder"), off: onCards(shell) && shell.standalone, run: press("newFolder") }),
     liveFolders: () => liveFolders(space),
-    export: () => ({ ...named(space.title, (name) => shell.cards ? t("Export “%@” into Group", name) : t("Export “%@” into Folder", name)), under: shell.spaces.map((s) => spaceRow(s, press("export", s.id), s.id === space.id)) }),
+    export: () => ({ ...named(space.title, (name) => onCards(shell) ? t("Export “%@” into Group", name) : t("Export “%@” into Folder", name)), under: shell.spaces.map((s) => spaceRow(s, press("export", s.id), s.id === space.id)) }),
     manageSpaces: () => ({ title: t("Manage Spaces…"), run: press("manageSpaces") }),
     hideSpaceHeader: () => ({ title: t("Hide Space Header"), run: press("hideSpaceHeader") }),
     showSpaceHeader: () => ({ title: t("Show Space Header"), run: press("showSpaceHeader") }),
@@ -284,9 +288,9 @@ function openRow(space: Space, rows: Row[] = [...space.favorites, ...space.pinne
 
 /** A row of the + menu [SidebarView.toggleCreationMenu]; `id` is its command. */
 export interface Making { id: string; title: string; mark: CreateMarkName; off?: boolean }
-export const createMenu = (space: Space, shell: Pick<ShellState, "standalone" | "cards" | "splitFull">): Making[] => [
+export const createMenu = (space: Space, shell: Pick<ShellState, "standalone" | "cards" | "cardsToday" | "splitFull">): Making[] => [
   { id: "newSpace", title: t("New Space"), mark: "space", off: shell.standalone },
-  { id: "newFolder", title: shell.cards ? t("New Group") : t("New Folder"), mark: shell.cards ? "group" : "folder", off: space.locked || !!shell.cards && shell.standalone },
+  { id: "newFolder", title: onCards(shell) ? t("New Group") : t("New Folder"), mark: onCards(shell) ? "group" : "folder", off: space.locked || onCards(shell) && shell.standalone },
   { id: "newEasel", title: t("New Easel"), mark: "easel", off: space.locked },
   { id: "newBoost", title: t("New Boost"), mark: "boost", off: !/^https?:/.test(openRow(space)?.url ?? "") },
   { id: "addSplitView", title: t("New Split"), mark: "split", off: !space.selectedTab || shell.splitFull },

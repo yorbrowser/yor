@@ -163,7 +163,7 @@
 <style>
   .little { position: absolute; inset: 0; display: flex; flex-direction: column; }
   /* [LittlePalette] Behind a bar that shrank to its rows. */
-  .card { background: linear-gradient(135deg, #0d0b1b, #1c0a20); }
+  .card { background: linear-gradient(135deg, var(--cardTopLeft, #0d0b1b), var(--cardBottomRight, #1c0a20)); }
   .card.light { background: linear-gradient(135deg, var(--left), var(--right)); }
   header { position: relative; flex: none; display: flex; gap: 10px; padding: 8px 7px 8px 0; background: linear-gradient(90deg, var(--left), var(--right)); }
   .lights { position: absolute; left: 0; top: 0; height: 46px; display: flex; align-items: center; }
@@ -195,10 +195,10 @@
   main.whole { margin-top: 1px; }
   .card main { box-shadow: none; }
 
-  .tip { position: absolute; z-index: 3; top: 44px; display: flex; align-items: center; height: 28px; padding: 0 10px; border: 1px solid rgb(34 37 93); border-radius: 10px; translate: -50% 0; white-space: nowrap; font-size: 14px; font-weight: 600; color: rgb(222 223 253); background: rgb(10 13 75); pointer-events: none; }
+  .tip { position: absolute; z-index: 3; top: 44px; display: flex; align-items: center; height: 28px; padding: 0 10px; border: 1px solid var(--tipBorder, rgb(34 37 93)); border-radius: 10px; translate: -50% 0; white-space: nowrap; font-size: 14px; font-weight: 600; color: var(--tipText, rgb(222 223 253)); background: var(--tip, rgb(10 13 75)); pointer-events: none; }
   .tip.end { translate: none; }
   .tip span { display: flex; gap: 4px; margin: 0 -4px 0 8px; }
-  .tip kbd { min-width: 20px; height: 20px; padding: 0 5px; border-radius: 5px; text-align: center; font: 600 12px/20px var(--font); color: rgb(40 46 252); background: rgb(211 212 253); }
+  .tip kbd { min-width: 20px; height: 20px; padding: 0 5px; border-radius: 5px; text-align: center; font: 600 12px/20px var(--font); color: var(--tipCapGlyph, rgb(40 46 252)); background: var(--tipCap, rgb(211 212 253)); }
 
   .veil { position: absolute; inset: 0; z-index: 3; }
   .menu { position: absolute; z-index: 4; overflow: hidden; border: 0.5px solid var(--buttonBorder); background: var(--button); box-shadow: 0 2px 10px rgb(0 0 0 / 0.2); }

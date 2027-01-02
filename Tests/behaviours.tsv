@@ -22,7 +22,7 @@ command	clearCookies	scenarios clear-site-data,tab-container-clear-site
 command	clearSiteData	scenarios clear-site-data
 command	clearToday	scenarios clear-today-keeps,clear-today-two-passes-undo,peek-per-tab
 command	closeGroup	scenarios tab-group-close-command
-command	closeLittleWindows	scenarios little-window-fullscreen,little-window-menu-actions,closed-windows-leave-memory
+command	closeLittleWindows	scenarios little-window-fullscreen,little-window-menu-actions,closed-windows-leave-memory,dock-menu-little-windows
 command	closeSplitPane	scenarios split-pane-bar-no-window-drag,split-sidebar-no-nav,peek-split-then-peek-again
 command	closeTab	scenarios devtools-close-tab,tab-switcher-after-close,page-fullscreen-close-tab
 command	closeWindow	scenarios pip-close-covering-window,close-fullscreen-window-space,close-window-entering-fullscreen
@@ -169,6 +169,7 @@ setting	autoPictureInPictureOnMinimize	scenarios pip-minimized-background-playba
 setting	autoPictureInPictureOnSpaceSwitch	scenarios meet-auto-pip-space-switch,pip-space-switch-setting,meet-auto-pip-empty-space
 setting	autoPictureInPicturePausedUntil	tests SidebarModelTests
 setting	autoPictureInPictureSites	scenarios webkit-drm-tabs,webkit-ad-blocking,extension-popup-popover
+setting	autoTidyTabs	scenarios tidy-tabs-automatic
 setting	backgroundTabsBelowCurrent	scenarios background-tabs-below-current,peek-expand-below-source,tidy-group-links
 setting	backgroundTabsBelowCurrentDefaultMigrated	scenarios peek-expand-below-source,tidy-group-links,tab-group-link-end
 setting	blockCookieBanners	scenarios cookie-banners,filter-dialog-reuse,cookiebot-overlay-modal
@@ -196,6 +197,7 @@ setting	disabledCustomBlocklists	tests DesktopFilterListsTests
 setting	disabledDefaultDeveloperHosts	scenarios sidebar-header-double-click-developer,safari-engine-notice,sidebar-navigation-glass
 setting	disableSidebarEmptyWindowDrag	scenarios sidebar-empty-window-drag-disabled
 setting	downloadLocations	scenarios download-save-panel-no-flight,download-save-panel-last-folder,little-window-download-save-panel
+setting	downloadsClearedAt	tests ClearDownloadsTests
 setting	edgeToEdgeContent	scenarios loading-bar-edge-to-edge,edge-to-edge-rounded-corners,library-hidden-close-page-edge
 setting	edgeToEdgeRoundedCorners	scenarios edge-to-edge-rounded-corners
 setting	editAddressInPlace	scenarios sidebar-address-edit-in-place,toolbar-address-edit-in-place,toolbar-address-edit-centred
@@ -623,6 +625,7 @@ motion	SidebarHoverFade.animation	scenarios sidebar-hover-fade,sidebar-toggle-sp
 motion	SidebarHoverFade.fill	scenarios sidebar-hover-fade,sidebar-toggle-space-press
 motion	SidebarPlusMark.spring	scenarios plus-menu-inside-window
 motion	SidebarTopBarView.layoutHistory	scenarios sidebar-navigation-glass
+motion	SidebarTopBarView.slideToggle	scenarios fullscreen-entry-toggle
 motion	SidebarTopBarView.updateForwardButton	scenarios sidebar-navigation-glass
 motion	SidebarURLPill.showAccessoryStrip	scenarios sidebar-empty-held-open
 motion	SidebarURLPill.slideText	scenarios sidebar-toggle-lights-slide

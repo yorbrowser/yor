@@ -45,6 +45,8 @@ final class DownloadHistory {
 
     /// Hide from Cra on a file: it stays off the list and Library ▸ Media, also when it is a screenshot or in Downloads.
     @ObservationIgnored var hideFile: (String) -> Void = { _ in }
+    /// Clear Downloads happened at that time: the Downloads folder's rows from before it stay off the list (#652).
+    @ObservationIgnored var folderCleared: (Date) -> Void = { _ in }
 
     /// When a download last stopped running (finished, failed or cancelled), for the bin and an update's restart (#2909).
     @ObservationIgnored private(set) var lastEnded: Date?
@@ -266,12 +268,42 @@ extension DownloadHistory {
         let left = DownloadList.kept(entries.filter { !$0.incognito }, clearing: range, profile: profile)
         let gone = entries.filter { e in !e.incognito && !left.contains { $0.id == e.id } }
         guard !gone.isEmpty else { return }
-        entries.removeAll { e in gone.contains { $0.id == e.id } }
+        drop(gone)
+        CraLog.note("download history cleared (\(gone.count) downloads)")
+    }
+
+    private func drop(_ gone: [Entry]) {
+        let ids = Set(gone.map(\.id))
+        entries.removeAll { ids.contains($0.id) }
         for e in gone { (whereFroms[e.path], thumbnails[e.path]) = (nil, nil) }
         thumbnailOrder.removeAll { thumbnails[$0] == nil }
         file.saveNow(DownloadList.saved(entries))
         for e in gone { NotificationCenter.default.post(name: Self.hidRow, object: Listed.finished(e)) }
-        CraLog.note("download history cleared (\(gone.count) downloads)")
+    }
+
+    /// Whether Clear Downloads has anything to take off this kind of window's lists.
+    func canClear(incognito: Bool) -> Bool {
+        let left = DownloadList.cleared(entries: entries, live: live, incognito: incognito)
+        return left.entries.count < entries.count || left.live.count < live.count || (!incognito && !folder.isEmpty)
+    }
+
+    /// Clear Downloads (#652): both lists empty but for what is still on its way. The files stay where they are, so the
+    /// Downloads folder's rows are left out too, or the same files would be back in the hover list at once.
+    func clearAll(incognito: Bool, now: Date = Date()) {
+        let left = DownloadList.cleared(entries: entries, live: live, incognito: incognito)
+        let keptIDs = Set(left.entries.map(\.id)), keptLive = Set(left.live.map(\.id))
+        let gone = entries.filter { !keptIDs.contains($0.id) }
+        let ended = live.filter { !keptLive.contains($0.id) }
+        live = left.live
+        if incognito {
+            hiddenThisRun.formUnion(gone.map(\.path))
+        } else {
+            folder.removeAll { $0.date.isAtOrBefore(now) }
+            folderCleared(now)
+        }
+        if !gone.isEmpty { drop(gone) }
+        for l in ended { NotificationCenter.default.post(name: Self.hidRow, object: Listed.live(l)) }
+        CraLog.note("downloads cleared: \(gone.count) finished, \(ended.count) without a file, \(left.live.filter { $0.incognito == incognito }.count) still on their way")
     }
 
     /// A row the screenshot feed put there, not a download.

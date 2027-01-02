@@ -339,10 +339,8 @@ extension AppDelegate {
         }
         // A background scenario rests its pointer on the floating sidebar, without moving the real mouse.
         if dict["floatingSidebar"] == "restPointerSidebar" {
-            let host = main.shell.sidebarHost
-            if let sidebar = main.floatingSidebar, let window = host.window {
-                let center = CGPoint(x: host.bounds.midX, y: host.bounds.midY)
-                sidebar.debugRestingPointer = window.convertPoint(toScreen: host.convert(center, to: nil))
+            if let sidebar = main.floatingSidebar, main.shell.sidebarHost.window != nil {
+                sidebar.debugRestOverSidebar()
                 CraLog.note("floating sidebar rest pointer: over the sidebar")
             }
             return true

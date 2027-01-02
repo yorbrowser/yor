@@ -1088,13 +1088,8 @@ extension MainWindowController {
     /// "Undock into separate window" on the engine: the frontend leaves the card for its own window.
     private func undockEmbeddedDevTools(_ w: NSWindow, tab: UUID) {
         guard let window else { return }
-        EmbeddedDevTools.restore(w)
-        if !w.styleMask.contains(.titled) {
-            DevToolsWindowChrome.undock(w, over: window, pageURL: browsers.runtime(for: tab)?.browser.currentURL)
-            w.makeKeyAndOrderFront(nil)
-        } else if !w.isVisible {
-            w.orderFront(nil)
-        }
+        let wasDocked = EmbeddedDevTools.restore(w)
+        EmbeddedDevTools.showUndocked(w, wasDocked: wasDocked, over: window, pageURL: browsers.runtime(for: tab)?.browser.currentURL)
     }
 
     /// The docked frontend moved its placeholder (also streamed while its splitter is dragged).

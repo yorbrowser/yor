@@ -60,7 +60,7 @@ extension Shell {
         switch press.item {
         case .rename: if press.place.renamesInPlace { renaming = id } else { rename(space: space) }
         case .editTheme: openTheme(of: space)
-        case .newFolder: renaming = store.settings.folderCards ? store.newGroup(inSpace: id) : store.newFolder(inSpace: id)?.id
+        case .newFolder: renaming = store.settings.cards(inToday: false) ? store.newGroup(inSpace: id) : store.newFolder(inSpace: id)?.id
         case .export:
             guard let target, target != id, store.space(target) != nil, !store.isStandalone(space: target) else { return false }
             store.exportSpace(id, intoFolderIn: target)

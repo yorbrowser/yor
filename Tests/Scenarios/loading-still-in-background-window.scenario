@@ -3,6 +3,7 @@
 # one behind shows it still, and it moves again once that window comes back. The setting changing under a window behind
 # stills its bar at once. cra://debug?animations lists every layer in Cra's windows with an animation attached.
 # promise: #1068
+requires keyboard it starts as an ordinary app, in front of the one in use
 env CRA_TEST_BACKGROUND=0
 budget rss=1200 stalls50=40
 cra://debug?windowSize=1200x800

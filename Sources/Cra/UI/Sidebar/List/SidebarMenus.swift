@@ -126,6 +126,7 @@ enum SidebarMenus {
                         actions.showToast(L10n.tr("Copied item links"))
                     }
                 case .shareGroup: shareFolderItem(menu, item, list: list)
+                case .intoSpace: intoSpaceItem(menu, id, list: list)
                 case .moveTo: moveToItems(menu, [id], list: list)
                 case .remove:
                     add(menu, TabGroupEdits.removeRow(belowLine: !pinned, cards: true)) {
@@ -334,6 +335,18 @@ enum SidebarMenus {
         }
         sub.addItem(.separator())
         add(sub, L10n.tr("New Space…")) { actions.newSpaceWith(ids) }
+    }
+
+    /// Arc's Turn “…” into Space (FolderIntoSpace, #3239). The new Space opens on a theme of New Space's own.
+    private static func intoSpaceItem(_ menu: NSMenu, _ id: UUID, list: SpaceListView) {
+        let store = list.store, ui = list.ui, favicons = list.favicons
+        guard let plan = store.spacePlan(forFolder: id) else { return }
+        add(menu, FolderIntoSpace.menuTitle(plan)) {
+            store.turnFolderIntoSpace(id, theme: SpaceColorPresets.newSpaceTheme(), window: ui.windowID) { key in
+                favicons.image(forKey: key).flatMap { SpaceIconImage.normalized($0) }
+                    .map { (png: $0, inInk: SpaceIconImage.isInInk($0, open: true)) }
+            }
+        }
     }
 
     /// Move to Folder ▸ on a tab (discussion #987, Victor's call, 1 Dec 2026; Arc's tab menu only had Move to for
@@ -562,6 +575,7 @@ enum SidebarMenus {
             store.setExpanded(id, true, window: ui.windowID)
             ui.renamingID = f.id
         }
+        intoSpaceItem(menu, id, list: list)
         iconColor(menu, item, list: list)
         menu.addItem(.separator())
         shareFolderItem(menu, item, list: list)
@@ -711,6 +725,16 @@ enum SidebarMenus {
             alert.present(over: window) { if $0 == .alertFirstButtonReturn { store.clearArchive() } }
         } else if alert.runModal() == .alertFirstButtonReturn {
             store.clearArchive()
+        }
+    }
+
+    /// Asks first, as Clear Archive does: the files stay, but nothing brings the list back (#652).
+    static func confirmClearDownloads(incognito: Bool, in window: NSWindow? = nil) {
+        let alert = AppDialog.downloadsClearing()
+        if let window = window ?? AppDialog.parentWindow {
+            alert.present(over: window) { if $0 == .alertFirstButtonReturn { DownloadHistory.shared.clearAll(incognito: incognito) } }
+        } else if alert.runModal() == .alertFirstButtonReturn {
+            DownloadHistory.shared.clearAll(incognito: incognito)
         }
     }
 

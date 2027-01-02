@@ -220,6 +220,15 @@ describe("Settings ▸ Design", () => {
     expect(w.last("little")).toEqual({ do: "little", title: "profile" });
     tell({ ...w.now, little: undefined });
   });
+  it("draws a Little Window's tips, toast and card in the space's colour when it is told it", () => {
+    const little = { id: "P", url: "http://a.test/", card: false, host: "a.test", insecure: true, space: "Space", chevron: false, tones: { light: false }, extensions: [], extensionsOpen: false };
+    const tell = w.retell((s) => ({ ...s, little }) as unknown as ShellState), tip = () => document.querySelector<HTMLElement>(".window")!.style.getPropertyValue("--tip");
+    expect(tip()).toBe("");
+    tell({ ...w.now, little: { ...little, fixed: { tip: "rgb(1 2 3)", toastTop: "rgb(4 5 6)" } } } as unknown as ShellState);
+    expect([tip(), document.querySelector<HTMLElement>(".window")!.style.getPropertyValue("--toastTop")]).toEqual(["rgb(1 2 3)", "rgb(4 5 6)"]);
+    expect([css("Little.svelte", ".tip"), css("Toast.svelte", ".little .pill"), css("CommandBar.svelte", ".card .shut")].map((r) => /var\(--(tip|toastTop|cardClose), /.test(r))).toEqual([true, true, true]);
+    tell({ ...w.now, little: undefined });
+  });
   it("tells the shell of two fingers beside a Peek", () => {
     const peek = { id: "P", url: "https://a.test/", title: "A", phase: "shown", fill: "red", ink: "red" };
     const tell = w.retell((s) => ({ ...s, peek }) as unknown as ShellState), told = () => w.sent.filter((c) => c.do === "peek");

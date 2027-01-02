@@ -10,7 +10,7 @@
   import DragCard from "./DragCard.svelte";
   import Favicon from "./Favicon.svelte";
   import type { Command, Row, Space } from "./host";
-  import { hand } from "./hand.svelte";
+  import { gapsOpen } from "./hand.svelte";
   import { moves } from "./motion";
   import { colours } from "./palette";
 
@@ -36,7 +36,7 @@
   }
   const spot = (id: string) => document.querySelector<HTMLElement>(`section:not([inert]) :is([data-row="${id}"], [data-tile="${id}"])`);
   function takes(node: HTMLElement, dx?: number, dy?: number) {
-    const { x, y, width, height } = node.getBoundingClientRect(), rows = drag.rows, tile = !!node.dataset.tile, float = hand.cards && !tile, fold = float ? node.closest<HTMLElement>(".row.folder")?.parentElement?.closest<HTMLElement>(".fold.card") : undefined;
+    const { x, y, width, height } = node.getBoundingClientRect(), rows = drag.rows, tile = !!node.dataset.tile, float = gapsOpen() && !tile, fold = float ? node.closest<HTMLElement>(".row.folder")?.parentElement?.closest<HTMLElement>(".fold.card") : undefined;
     going?.cancel();
     going = drag.returns = undefined;
     taken = { kind: tile ? "tile" : "row", width, height, count: rows.length, dx: dx ?? width / 2, dy: dy ?? height / 2 };

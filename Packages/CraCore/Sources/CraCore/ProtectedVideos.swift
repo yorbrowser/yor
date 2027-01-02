@@ -245,7 +245,7 @@ public struct ProtectedVideoPages: Equatable, Sendable {
 /// installed (they go in through the page's own protocol session): its request isn't seen.
 /// WebKit runs them in every frame.
 ///
-/// - `__cra.drm`: the page asked (the Site Control Center's Safari's Engine switch reads it).
+/// - `__cra.drm`: the page asked, on a site whose requests are heard (`pageWorld`'s `askedOn`).
 /// - `__cra.drmNext()`: a promise that settles the next time the page asks, with the page's
 ///   address then, or with "" when a later call takes its place. Cra leaves one waiting in a
 ///   mixed site's page (`nextRequest`), so the page tells Cra and nothing polls.
@@ -274,8 +274,20 @@ public enum WidevineSignal {
     public static let answerWithin = 10_000
 
     /// The page's world, in every frame: the wrapper, and the watch on Widevine that fails.
-    public static func pageWorld(channel: String, keySystems: [String] = failingKeySystems, answerWithin: Int = answerWithin) -> String {
-        let systems = (try? JSONEncoder().encode(keySystems)).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+    /// `askedOn`: the sites (subdomains too) whose pages get the wrapper around `requestMediaKeySystemAccess`, by the
+    /// frame's host or that of a frame around it; nil: every page. Only a mixed site's request is acted on, and a page
+    /// can see that the function was replaced: Apple's store refused its guest checkout for it (#3320), so any other
+    /// page keeps the browser's own.
+    public static func pageWorld(channel: String, keySystems: [String] = failingKeySystems, answerWithin: Int = answerWithin,
+                                 askedOn: [String]? = nil) -> String {
+        func list(_ strings: [String]) -> String { (try? JSONEncoder().encode(strings)).flatMap { String(data: $0, encoding: .utf8) } ?? "[]" }
+        let systems = list(keySystems)
+        let asks = askedOn.map {
+            """
+            [location.hostname, ...Array.from(location.ancestorOrigins || [], o => o.replace(/^.*:\\/\\//, '').replace(/:\\d+$/, ''))]
+                .some(h => \(list($0)).some(site => h === site || h.endsWith('.' + site)))
+            """
+        } ?? "true"
         return """
         (() => {
           const proto = window.Navigator?.prototype, request = proto?.requestMediaKeySystemAccess;
@@ -292,7 +304,7 @@ public enum WidevineSignal {
             Object.defineProperty(o, name, { configurable: true, writable: true, value });
           };
           const then = (r, f) => { if (r && typeof r.then === 'function') r.then(f, () => {}); };
-          wrap(proto, 'requestMediaKeySystemAccess', function (old, [keySystem, configs]) {
+          if (\(asks)) wrap(proto, 'requestMediaKeySystemAccess', function (old, [keySystem, configs]) {
             if (String(keySystem).startsWith('com.widevine')) dispatchEvent(new CustomEvent('\(channel)d'));
             return old.call(this, keySystem, configs);
           });

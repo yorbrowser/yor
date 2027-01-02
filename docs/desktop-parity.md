@@ -36,6 +36,55 @@ Repris de la dernière fusion de Cra (moteur -16), il reste, hors des tableaux :
 - **Une extension qui ne répond plus** : le Mac l'éteint et la rallume (`ExtensionPulse`, #1766) ; rien ici. (M, C++)
 - **Recherche des réglages** : ouvrir la feuille des listes de blocage sur la ligne trouvée. (S)
 
+### Les changements de Cra repris pour la 1.0.5
+
+Cra 1.0.9 et la suite de sa branche principale, jusqu'à `1b514da4f` (2 janvier 2027).
+
+| Sujet | Où | Essais |
+|---|---|---|
+| Rangement automatique des nouveaux onglets (#3250), par les règles de CraCore : il n'y a pas de modèle ici | `Shell+Tidy.swift`, `AutomaticTidyService.swift` | `shell_test library` |
+| Turn “…” into Space sur un dossier (#3239) | `Shell+Rows.swift`, `menus.ts` | `shell_test library`, `menu-keys.test.ts` |
+| Alt pour joindre ou séparer une Split View (#3255), Ctrl pour archiver un onglet épinglé (#3228) | `hand.svelte.ts`, `TabRow.svelte`, `SplitRow.svelte` | `sidebar-details.test.ts` |
+| Clear Downloads (#652) | `DesktopDownloads.swift`, `Shell+Downloads.swift` | `DesktopDownloadsTests`, `shell_test library` |
+| Onglet ouvert pour un seul téléchargement : il se ferme (#3135) | `downloads.cc`, `Shell+Downloads.swift` | `shell_test library` |
+| Garder ses propres réglages quand le reste se synchronise (#3310) | `DesktopSync.swift`, `Shell+Sync.swift` | `DesktopSyncTests`, `shell_test sync-desk-again` |
+| Copied Link de Yor, sans celui de Chromium (#3156) | `page_menu.cc`, `apply-desktop.py` | `shell_test library` |
+| Vidéo d'un Peek dans le lecteur (#3323) | `Shell+Player.swift`, `Shell+Peek.swift` | `DesktopPlayerTests`, `shell_test library` |
+| Polices d'un conteneur : celles de son profil (#3311) | `web_fonts.cc`, `Shell+Blocking.swift` | `shell_test containers` |
+| Précédent s'allume pour l'historique propre d'une page (#3109) | `cra_view.cc` | |
+| Dark websites : ce qu'une page cache dans la couleur de son cadre reste caché (#3227) | `cra-dark-hidden-text` | |
+| Une extension dans un conteneur garde ses bases (#1749) ; fenêtre privée fermée trop tôt | `extension-shared-databases`, `cra-web-request-context-gone` | |
+| Journaux des cinq dernières sessions (#3313) | `CraLog.swift` | |
+
+Sans objet ici : le menu du Dock, la Magic Mouse, macOS 27, le trousseau d'Apple.
+
+### Les changements de Cra repris pour la 1.1.0
+
+Cra jusqu'à `f98fdd419` (2 janvier 2027), et ce que la 1.0.4 avait laissé. Ce qui est marqué « moteur » change le moteur, sous Linux et sous Windows. Les `*_test` en `.mjs` sont dans le vrai navigateur, sous Linux.
+
+| Sujet | Où | Essais |
+|---|---|---|
+| Unload Other Tabs (moteur) | `tab_sleep.cc`, `Shell+Perform.swift` | `DesktopTabSleepTests`, `bridge_test`, `unload_others_test` |
+| Image dans l'image coupée pour un site depuis le « ⋯ » du lecteur (#3043) (moteur) | `picture_controls.cc`, `picture_layout.h`, `Shell+PictureInPicture.swift` | `DesktopPictureInPictureTests`, `bridge_test`, `shell_test`, `picture_off_test` |
+| Little Window à la couleur de l'espace | `DesktopLittle.swift`, `Little.svelte`, `CommandBar.svelte` | `DesktopLittleTests`, `look.test.ts` |
+| Cards in Today only (#2536) | `Shell+Rows.swift`, `Sidebar.svelte`, `drag.svelte.ts` | `DesktopSettingsTests`, `sidebar.test.ts`, `shell_test` |
+| Nouveau choix d'icône, et une seule taille pour les icônes des espaces | `IconPicker.svelte`, `SpaceIcon.svelte`, `picture.ts` | `space-pictures.test.ts` |
+| Join de l'agenda en rangée sous les favoris (#3093) | `MeetingRow.svelte`, `DesktopSitePreview.swift` | `DesktopSitePreviewTests`, `hangs.test.ts`, `meeting_test` |
+| Le lien d'un autre programme vers un espace verrouillé s'ouvre dans une Little Window, comme dans Cra (#2850) | `Shell+Little.swift` | `privacy_checks.inc` |
+| New Tab cliqué une seconde fois ferme la barre, et sur celle de Ctrl+L ouvre la sienne (#3240) | `CommandBar.svelte` | `ui.test.ts`, `new_tab_again_test` |
+| Save… d'une capture part du dernier dossier (#3259) (moteur) | `save_start.h`, `save_file.cc` | `bridge_test`, `capture_folder_test` |
+| Une mise à jour prête laisse la place à une plus récente | `Updates.swift` | `shell_test` (`updates newer`) |
+| Delete Browsing Data vide les listes Précédent et Suivant des onglets déchargés | `PageHistory.swift`, `PageHistories.swift` | `PageHistoryTests`, `privacy_checks.inc`, `clear_unloaded_test` |
+| Extensions importées d'un navigateur Chromium avec leurs réglages et leurs connexions, si on le demande | `DesktopExtensionData.swift`, `ImportedExtensionData.swift`, `Import.svelte` | `DesktopExtensionDataTests`, `shell_test`, `ui.test.ts`, `extension_data_test` |
+| Le rangement des clés : Windows, Secret Service, sinon jusqu'à la fermeture de Yor | `DesktopSecrets.swift`, `Secrets.swift` | `DesktopSecretsTests`, `test-desktop-secrets.sh` |
+
+Une différence avec Cra : avec Cards in Today only, un glisser montre le trait dans Today aussi, pas l'écart.
+
+Ce qu'une extension importée n'apporte pas : ses cookies, son `localStorage` (une seule base pour tous les sites), ses raccourcis et les sites qu'on lui a permis.
+Firefox et Zen n'apportent pas les leurs : ce sont d'autres extensions, rangées autrement.
+
+Sans objet : la caisse d'Apple (#3320), car Yor n'a jamais remplacé `requestMediaKeySystemAccess`, et le bouton de la barre latérale en plein écran (#3111), fait pour les feux du Mac.
+
 ### Les changements de Cra repris pour la 1.0.4
 
 Cra jusqu'à `b60f6846d` (1er janvier 2027).
@@ -52,19 +101,6 @@ Cra jusqu'à `b60f6846d` (1er janvier 2027).
 | Compte à rebours de l'agenda sous l'icône (#3093) | `Sidebar.svelte` | `sidebar-details.test.ts` |
 | Dossiers de clés et des autres navigateurs fermés aux agents, sous Linux et Windows | `MCPUploadCopy.swift` | `OutsideReachTests.swift` |
 | Le profil de tous les jours refuse aussi `--load-extension`, `--disable-extensions-except` et `--disable-web-security` | `decisions.h` | `bridge_test.cc` |
-
-Pas encore repris :
-
-- **Unload Other Tabs** : la commande est cachée. (S)
-- **Mise à jour prête** : elle ne laisse pas la place à une plus récente. (S)
-- **Onglet ouvert pour un seul téléchargement** : il ne se ferme pas seul. (M, C++)
-- **Cards in Today only** ; **nouveau choix d'icône** et taille unique des icônes ; **Little Window à la couleur de l'espace**. (M)
-- **Join** de l'agenda en rangée sous les favoris : ici une carte, comme avant. (M)
-- **Image dans l'image** coupée pour un site depuis le lecteur. (S)
-- **Lien d'un autre programme vers un espace verrouillé** : il demande à l'ouvrir, au lieu d'une Little Window. (S)
-- **New Tab** pressé une seconde fois ne ferme pas la barre ; **Save d'une capture** ne retient pas son dossier. (S)
-- **Extensions importées** : sans leurs réglages ni leur connexion. (L)
-- **Clear browsing data** laisse les listes Précédent et Suivant des onglets déchargés. (S)
 
 ### Les changements de Cra repris pour la 1.0.2 : l'allure
 
@@ -367,7 +403,7 @@ Sans objet hors du Mac : l'iPhone, Mission Control, Liquid Glass, les espaces du
 | Partager depuis une page (navigator.share) | fait | Windows a son panneau ; sous Linux une feuille copie le texte ou l'envoie par e-mail, pas les fichiers |  |  |  | `page_asks.cc`, `DesktopPageAsk.swift`, `dialogs_test` |
 | Plein écran et pointeur : l'avis | fait | Le message de Cra ; Échap deux fois si la page tient aussi le clavier |  |  |  | `DesktopPageTaken.swift`, `Shell+Page.swift`, `taken_test` |
 | Déposer un fichier dans une page | fait |  |  |  |  | moteur |
-| Films protégés (Widevine) | partiel | Netflix marche sur un vrai PC sous Linux ; Disney+ et Windows jamais essayés. Sous Linux, le module ne sert qu’au démarrage qui suit son arrivée, et Yor le dit | non | S | H | `widevine_test` |
+| Films protégés (Widevine) | partiel | Netflix marche sur de vrais PC sous Linux et Windows ; Disney+ jamais essayé. Sous Linux, le module ne sert qu’au démarrage qui suit son arrivée, et Yor le dit | non | S | H | `widevine_test` |
 
 ## 7. Split View, Peek et Little Window
 

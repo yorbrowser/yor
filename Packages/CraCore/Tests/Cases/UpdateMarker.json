@@ -17,5 +17,11 @@
   {"name": "edge 1", "in": {"bundleID":null,"dataFolder":null}, "out": true},
   {"name": "from the tests 4", "in": {"bundleID":"dk.kildahl.cra","dataFolder":"/tmp/cra-scenario.x"}, "out": false},
   {"name": "from the tests 5", "in": {"bundleID":"dk.kildahl.cra.updatetest","dataFolder":"/tmp/data"}, "out": true}
+]},
+{"id": "UpdateMarker.isStillComing(noted:running:)", "takes": [["noted", "String?"], ["running", "String?"]], "gives": "Bool", "cases": [
+  {"name": "edge 1", "in": {"noted":"202612282025/202612262240","running":"dk.kildahl.cra"}, "out": false},
+  {"name": "edge 2", "in": {"noted":null,"running":"202612262240/dk.kildahl.cra"}, "out": false},
+  {"name": "edge 3", "in": {"noted":null,"running":null}, "out": false},
+  {"name": "edge 4", "in": {"noted":"github.com/a/b","running":"dk.kildahl.cra"}, "out": true}
 ]}
 ]}

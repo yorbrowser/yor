@@ -30,8 +30,9 @@ public struct DesktopTabSleep: Sendable {
         var asleep = false
         var askAfter: Date?
         var votes = false
-        /// Asked, and out of sight since before this.
+        /// Asked, and out of sight since before this, by whom.
         var asked: Date?
+        var reason = TabSleepPolicy.Reason.timer
     }
 
     /// Asked again after this once it refused (BrowserManager.refusalBackoff).
@@ -108,12 +109,20 @@ public struct DesktopTabSleep: Sendable {
         let cutoff = now.addingTimeInterval(-policy.hiddenFor)
         var asked: [UUID] = []
         for id in policy.candidates(known(window, keepsActive), visible: visible.intersection(window).sorted { $0.uuidString < $1.uuidString }, now: now) {
-            guard let page = pages[id], hold(id, page, facts(id), before: cutoff) == nil, page.askAfter.map({ $0 <= now }) ?? true else { continue }
+            guard let page = pages[id], hold(id, page, facts(id), before: cutoff) == nil, policy.reason == .unloadOthers || page.askAfter.map({ $0 <= now }) ?? true else { continue }
             if let limit = policy.limit, asked.count >= limit { break }
             pages[id]?.asked = cutoff
+            pages[id]?.reason = policy.reason
             asked.append(id)
         }
         return asked
+    }
+
+    /// The pages of `window` that Unload Other Tabs asks, hidden longest first (BrowserManager.tabsToUnload); `asks` then takes some at a time,
+    /// with the time it was pressed: one shown meanwhile stays.
+    public func unloads(in window: Set<UUID>, now: Date, keepsActive: (String) -> Bool, facts: (UUID) -> Facts) -> [UUID] {
+        TabSleepPolicy.unloadOthers.candidates(known(window, keepsActive), visible: visible.intersection(window).sorted { $0.uuidString < $1.uuidString }, now: now)
+            .filter { id in pages[id].map { hold(id, $0, facts(id), before: now) == nil } ?? false }
     }
 
     /// Whether the page asked goes to sleep. One that may not is left alone for a while.
@@ -121,7 +130,7 @@ public struct DesktopTabSleep: Sendable {
         guard let page = pages[id], let cutoff = page.asked else { return false }
         pages[id]?.asked = nil
         guard hold(id, page, facts, before: cutoff) == nil, !answer.devTools else { return false }
-        let refusals = [answer.typed ?? "no reply", answer.beforeUnload ?? "no reply", TabSleepPolicy.refusal(freezingReasons: answer.reasons)]
+        let refusals = [answer.typed ?? "no reply", answer.beforeUnload ?? "no reply", TabSleepPolicy(hiddenFor: 0, reason: page.reason).refusal(freezingReasons: answer.reasons)]
         guard refusals.allSatisfy(\.isEmpty) else {
             pages[id]?.askAfter = now.addingTimeInterval(Self.refusalBackoff)
             return false

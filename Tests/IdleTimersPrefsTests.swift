@@ -240,6 +240,7 @@ enum IdleTimersPrefsTests {
         await testCoalescedRefreshAbortAndForceEdgeCases()
         await testSoftwareUpdaterBundleCheckTimerLifecycle()
         testSoftwareUpdaterPrepareLaunchFlags()
+        testAnUpdateStillToInstallIsKnownAtLaunch()
         testCardLinksUnlockTheirSpaceFirst()
         testUpdateIsNotedAsCraStarts()
         testOnlyTheUpdatedCraTakesTheUpdateNote()
@@ -1060,6 +1061,24 @@ enum IdleTimersPrefsTests {
         unsetenv("CRA_TEST_AUTO_UPDATE_LAUNCH")
         updater.prepareLaunchFlags()
         expect(updater.launchedByAutoUpdate, "prepareLaunchFlags is idempotent on repeated calls")
+    }
+
+    // promise: #3313
+    /// Cra opened again before the update it noted has installed. A test copy on a data folder of its own doesn't ask.
+    @MainActor
+    private static func testAnUpdateStillToInstallIsKnownAtLaunch() {
+        let suite = "cra-update-coming-\(UUID().uuidString)"
+        let d = UserDefaults(suiteName: suite)!
+        defer { d.removePersistentDomain(forName: suite) }
+        func coming(_ build: String, dataFolder: String? = nil) -> Bool {
+            SoftwareUpdater.updateIsComing(environment: dataFolder.map { ["CRA_DATA_DIR": $0] } ?? [:], defaults: d,
+                                           bundleID: UpdateMarker.installedBundleID, build: build)
+        }
+        expect(!coming("1000"), "no update was noted")
+        d.set("1001", forKey: "updateSummaryPendingBuild")
+        expect(coming("1000"), "the old build runs again before the noted one is in place")
+        expect(!coming("1001"), "the noted build itself has nothing to wait for")
+        expect(!coming("1000", dataFolder: "/tmp/cra-scenario.x"), "another copy's note is not this one's")
     }
 
     // promise: #2850

@@ -120,6 +120,7 @@ extension Shell {
             for shell in shared.windows.values where shell.incognito == incognito { shell.downloadBin?.heard(report, ran: ran, now: now) }
             if !known, report.state.hold == nil, let live = downloads.live.first(where: { $0.id == report.id }) { stand(live, now: now) }
             shared.agentsHear(download: report.id, state: command.state ?? "", first: !known, from: command.id)
+            if command.on == true, let tab = command.id { closeTabThatOnlyDownloads(tab, placed: !report.path.isEmpty, cancelled: report.state == .cancelled) }
             // Of a Little Window's page: its card there.
             if let page = command.id, let shell = shared.littles.first(where: { $0.littlePage?.id == page }) {
                 let running = downloads.live.contains { $0.id == report.id && $0.running }
@@ -212,11 +213,11 @@ extension Shell {
             return
         }
         readsDownloads = true
-        let hidden = Set(store.settings.mediaHidden), shows = ScreenshotFeed.enabled(store.settings)
+        let hidden = Set(store.settings.mediaHidden).union(downloads.hiddenThisRun), shows = ScreenshotFeed.enabled(store.settings), cleared = store.settings.downloadsClearedAt
         Task { @MainActor [weak self] in
             let (files, shots, states) = await Task.detached(priority: .userInitiated) {
                 let folder = DownloadsFolder.current.path
-                var newest = DownloadsFolderFeed.Newest(hidden: hidden), states: [String: FolderFiles.OnDisk] = [:]
+                var newest = DownloadsFolderFeed.Newest(hidden: hidden, clearedAt: cleared), states: [String: FolderFiles.OnDisk] = [:]
                 FolderFiles.each(in: folder) { file in
                     guard file.kind != .link else { return }
                     newest.add(.init(path: folder + "/" + file.name, date: file.date))
@@ -238,8 +239,8 @@ extension Shell {
             self.readsDownloads = false
             FilesOnDisk.shared.learn(states)
             // Hidden from Cra while the folder was read.
-            let hidden = Set(self.store.settings.mediaHidden)
-            self.downloads.folder = DownloadsFolderFeed.entries(files.filter { !hidden.contains($0.path) })
+            let hidden = Set(self.store.settings.mediaHidden).union(self.downloads.hiddenThisRun), cleared = self.store.settings.downloadsClearedAt
+            self.downloads.folder = DownloadsFolderFeed.entries(files.filter { file in !hidden.contains(file.path) && cleared.map { file.date > $0 } ?? true })
             self.downloads.screenshots = ScreenshotFeed.entries(shots, enabled: ScreenshotFeed.enabled(self.store.settings), hidden: hidden,
                                                                 downloads: self.downloads.entries, now: Date())
             // Opened again meanwhile: what came since, or Media turned on.
@@ -320,6 +321,33 @@ extension Shell {
 
     private func saveDownloads() {
         if !incognito { shared.downloadsFile.save(DownloadList.saved(downloads.entries)) }
+    }
+
+    var canClearDownloads: Bool { downloads.canClear || !incognito && !downloads.folder.isEmpty }
+
+    /// Clear Downloads (#652), asked first: nothing brings the list back, and the files stay where they are.
+    func clearDownloads() {
+        ask(.clearDownloads) { [weak self] n, _ in
+            guard n == 0, let self else { return }
+            let now = Date()
+            _ = downloads.clear(now: now, incognito: incognito)
+            if !incognito { store.settings.downloadsClearedAt = now }
+            for shell in shared.windows.values where shell.incognito == incognito && shell.downloadBin?.running(downloads.live) == false { shell.downloadBin = nil }
+            saveDownloads()
+        }
+    }
+
+    /// A new tab that never showed a page, only its download, goes, as in Chrome (DownloadTab, #3135): the engine says it
+    /// of the tab the download started in. The tab it came from is shown again.
+    private func closeTabThatOnlyDownloads(_ id: UUID, placed: Bool, cancelled: Bool) {
+        guard store.item(id)?.isTab == true,
+              DownloadTab.closes(placed: placed, cancelled: cancelled, startedHere: true, loading: false, pinned: store.isPinned(id) || store.isFavorite(id), canGoBack: false,
+                                 committedLoad: false, navigationStarts: 1, anotherPage: shared.pages.keys.contains { $0 != id && store.item($0)?.isTab == true }) else { return }
+        let shown = store.selectedTabID == id
+        // A name being typed, or the command bar, goes on: the next report closes the tab.
+        if shown, renaming != nil || commandBar.isOpen { return }
+        if shown, case .close(let referrer) = store.backStep(id, canGoBack: false) { store.closeToReferrer(id, referrer: referrer, window: window) } else { closeNow(id) }
+        store.forgetClosedTab(id)
     }
 
     private func hide(_ row: DownloadList.Listed) {

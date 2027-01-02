@@ -204,20 +204,20 @@
 {"id": "WidevineSignal.nextRequest", "takes": [], "gives": "String", "cases": [
   {"name": "value", "out": "window.__cra?.drmNext?.() ?? ''"}
 ]},
-{"id": "WidevineSignal.pageWorld(channel:keySystems:answerWithin:)", "takes": [["channel", "String"], ["keySystems", "[String]"], ["answerWithin", "Int"]], "gives": "String", "cases": [
-  {"name": "from the tests 1", "in": {"answerWithin":1000,"channel":"chan","keySystems":["com.widevine"]}, "out": {"characters":3112,"sha256":"00114fb4bbf28df065cb2f398ca28ce0bf53f070ce46052c17b6fbaaccd4a93a"}},
-  {"name": "from the tests 2", "in": {"answerWithin":1000,"channel":"chan","keySystems":["com.widevine","org.w3.clearkey"]}, "out": {"characters":3130,"sha256":"d31a0a4b64436833118fa20a5413d1c7638943192e36ac3ac2271bbca1b0126a"}},
-  {"name": "edge 1", "in": {"answerWithin":5,"channel":"","keySystems":[]}, "out": {"characters":3087,"sha256":"500c848c12b8c710b2bbdf5987f26f50ffc995711136bd2af50f4779b5e33599"}},
-  {"name": "edge 2", "in": {"answerWithin":1000,"channel":"session","keySystems":["","a/b/c.txt","a/b/c.txt"]}, "out": {"characters":3134,"sha256":"76a68b228b4c1e597c4accb73958fb57221ae5d26bae69271310a700be7906c8"}},
-  {"name": "edge 3", "in": {"answerWithin":-1000,"channel":"a,b;c","keySystems":["chan"]}, "out": {"characters":3107,"sha256":"9dffb5004f7ca2c5620588793f730e880245d109486bf04c7d2314db43991015"}},
-  {"name": "edge 4", "in": {"answerWithin":199,"channel":"expires","keySystems":["chan"]}, "out": {"characters":3109,"sha256":"3e16427133b8e1a266db291b461f21bb39a83af55e11d949a0474616aa7c7273"}},
-  {"name": "edge 5", "in": {"answerWithin":0,"channel":"chan","keySystems":[]}, "out": {"characters":3095,"sha256":"87d23b81d8744f677f944f6ae108384af0fed8188e5429a4693374c04d1f5d3d"}},
-  {"name": "edge 6", "in": {"answerWithin":0,"channel":")","keySystems":[")"]}, "out": {"characters":3092,"sha256":"ccf20e48ee05c10d6450ca195bb50ef44920ad570669b0d73db8c5ca7b5cd90c"}},
-  {"name": "edge 7", "in": {"answerWithin":0,"channel":"expires","keySystems":["-)","-1","expires"]}, "out": {"characters":3120,"sha256":"603a24faea9f48de73365eaa1b837e32b0a8ace0f04b7810f4500fef214292bc"}},
-  {"name": "edge 8", "in": {"answerWithin":500,"channel":"namechan","keySystems":["%2F%ZZ","chan","namechan"]}, "out": {"characters":3131,"sha256":"bc2f6f105ac9db7ef4abd7bdddbfc9a9a318c23c296bfd82850aa47eb96a5add"}},
-  {"name": "edge 9", "in": {"answerWithin":1000,"channel":"<b class=\"x","keySystems":["","",")"]}, "out": {"characters":3121,"sha256":"1acef910a52f7c7623a9cf5d8e4b69f58088e5496ca86bfbea6b9127516e9f7b"}},
-  {"name": "edge 10", "in": {"answerWithin":1001,"channel":"chan","keySystems":["chan",")","https://example.com/","chan"]}, "out": {"characters":3141,"sha256":"cc87c47f563e0e6c7d8965e13aef777dedf918bd0d7ee82dffff0c3059071fb8"}},
-  {"name": "edge 11", "in": {"answerWithin":-16,"channel":")","keySystems":["chan)","chan","."]}, "out": {"characters":3109,"sha256":"163a652785b9a61b39dd29d207fb7aee25df1fd38132f04a3a280a8d3372af8f"}},
-  {"name": "edge 12", "in": {"answerWithin":1,"channel":"","keySystems":["This site’s protected videos open in Safari’s engine from now on, for better quality. Extensions don’t run on those pages; the rest of the site stays in Chromium.","sameSite","chan","","","chan"]}, "out": {"characters":3282,"sha256":"6c44a2d45bbe8d24fb55b131b4e74cafbd5b02b05a6488381661190b8dbf7ff3"}}
+{"id": "WidevineSignal.pageWorld(channel:keySystems:answerWithin:askedOn:)", "takes": [["channel", "String"], ["keySystems", "[String]"], ["answerWithin", "Int"], ["askedOn", "[String]?"]], "gives": "String", "cases": [
+  {"name": "edge 1", "in": {"answerWithin":255,"askedOn":["sameSite.github.com/a/b","","192.168.0.1","vale"],"channel":"","keySystems":[""]}, "out": {"characters":3337,"sha256":"6a672b591faa38781b1b22ef2aeb6594fd0f86990b2822df2e149278e53f84ec"}},
+  {"name": "edge 2", "in": {"answerWithin":9999,"askedOn":null,"channel":"https://example.com/","keySystems":["https://example.com/Navigator.prototype.requestMediaKeySystemAccess !== own","chan","This video opens in Chromium again, with your extensions."]}, "out": {"characters":3287,"sha256":"1fe733b9c7a23029cf3461cbb3523ea5d70e0e558d93c711d488fe691a58e1ba"}},
+  {"name": "edge 3", "in": {"answerWithin":0,"askedOn":[],"channel":"TRUE","keySystems":[]}, "out": {"characters":3290,"sha256":"b1d299976f9b48101b69f7e58c20460cbbd5075819d2dc5887b9275606c72389"}},
+  {"name": "edge 4", "in": {"answerWithin":33,"askedOn":["","\"\""],"channel":"  ","keySystems":["","chan"]}, "out": {"characters":3305,"sha256":"068373f8428a0d7e04599d7aed7824d88422f5cf3728e35b142e99dcbdf9ebac"}},
+  {"name": "edge 5", "in": {"answerWithin":33,"askedOn":[""],"channel":"what is this?","keySystems":["Always","","","","Always","/HttpOnly"]}, "out": {"characters":3350,"sha256":"13cca7d202de0311b86c078a64c85da79daa371889664d86b0ac6defd1d5c7b2"}},
+  {"name": "edge 6", "in": {"answerWithin":0,"askedOn":null,"channel":"sameSite","keySystems":["This site’s protected videos open in Chromium again, and a video open in Safari’s engine moves back."]}, "out": {"characters":3215,"sha256":"1029ebbe37ab98553d50e2056825087635e699f55fc0a03adb14d48c37bfe7fd"}},
+  {"name": "edge 7", "in": {"answerWithin":255,"askedOn":[""],"channel":"This Video","keySystems":["chan"]}, "out": {"characters":3312,"sha256":"15d35c91b8114f383889f80def6209097eb56b8c0fcf49871642cd0d0c44ba35"}},
+  {"name": "edge 8", "in": {"answerWithin":1,"askedOn":[").👩‍👩‍👧🇩🇰","secure",""],"channel":"chan","keySystems":["chn","partitionKey"]}, "out": {"characters":3333,"sha256":"c69be649c3908e84f6c55cb40c9592f2e964cf4c5ed72309ee7e8be7498be57b"}},
+  {"name": "edge 9", "in": {"answerWithin":2,"askedOn":null,"channel":"true","keySystems":["expirs"]}, "out": {"characters":3113,"sha256":"eccb99279318c2235109628e4774c7504ade78a566bb86e0afaa82e34b4bf30b"}},
+  {"name": "edge 10", "in": {"answerWithin":4,"askedOn":[],"channel":".","keySystems":[""]}, "out": {"characters":3286,"sha256":"155aba85f1f6959641738f0b237a7f889fa511f9790b93596ef601f6b44edb02"}},
+  {"name": "edge 11", "in": {"answerWithin":1,"askedOn":null,"channel":"True","keySystems":[]}, "out": {"characters":3105,"sha256":"44419c6745a5f703722dc5c17a3878af7e7eaa9af139ba122ac398bb61be9f33"}},
+  {"name": "edge 12", "in": {"answerWithin":21,"askedOn":["HTTPS://EXAMPLE.COM/","MediaKeys.prototype.createSession !== ownKeys","SECURE"],"channel":"chrome://settings","keySystems":[]}, "out": {"characters":3399,"sha256":"b65091fa3ad751fa406fc79ec22a8288e0015c868d161bab6de62ee4c1819f4f"}},
+  {"name": "edge 13", "in": {"answerWithin":21,"askedOn":["chan","value"],"channel":"chan","keySystems":[]}, "out": {"characters":3305,"sha256":"e92e3d381a6763ada5433257b98d1bcf770910ede20fc0203f1a17cd582640da"}},
+  {"name": "edge 14", "in": {"answerWithin":5,"askedOn":["."],"channel":" ","keySystems":["chan"]}, "out": {"characters":3293,"sha256":"b17df87e7bec398fe88ee6b35530d36bfb1624c9beb7e0e3e5381a5f5bc37082"}}
 ]}
 ]}

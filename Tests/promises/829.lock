@@ -10,8 +10,16 @@
 #829   Packages/CraCore/Tests/CraCoreTests/PhonePinsTests.swift::thePhoneShowsItsPinsWhileTheyWait  8ea54313e5f4
 #829   Packages/CraCore/Tests/CraCoreTests/PhonePinsTests.swift::thePinMenuListsSpacesAndFoldersWithWhereThePageIs  e67bfe3e54a8
 #829   Packages/CraCore/Tests/CraCoreTests/PhonePinsTests.swift::unpinningAWaitingPinTakesItBackAndAsksAMacToo  8331bdade16b
+#829   Packages/CraCore/Tests/CraCoreTests/SharePinsTests.swift::aRetryLeavesOneCopyOnTheMacAndPreservesANewerFormat  65ff3b8c00cb
+#829   Packages/CraCore/Tests/CraCoreTests/SharePinsTests.swift::aShareAfterTheMacHandledTheFirstPinStillGoesThrough  8117cc7903da
+#829   Packages/CraCore/Tests/CraCoreTests/SharePinsTests.swift::readingTheInboxAgainKeepsThePlaceOnScreen  7f306a7d269f
+#829   Packages/CraCore/Tests/CraCoreTests/SharePinsTests.swift::sharingTheSamePageAgainKeepsTheFirstRequestUntilTheMacReplies  19f93138cc14
+#829   Packages/CraCore/Tests/CraCoreTests/SharePinsTests.swift::thePickerKeepsTheLastSpaceWhileItIsUnlocked  57057b2f9e07
+#829   Tests/CloudSyncMirrorTests.swift::aShareReachesTheMacBeforeThePhoneAppRuns  6d3bb3ddcf60
+#829   Tests/CloudSyncServiceTests.swift::aSharedLinkWaitsForTheMacToUnlockTheSpace  e28fc4093a5c
 #829   Tests/StoreTests.swift::syncCarriesOutPinsFromThePhone  9505f332c3d4
 #829   iOS/CraUITests/BrowserTests.swift::testALinkSavedToAMacSpaceIsPinnedThere  20d5a5dec80a
 #829   iOS/CraUITests/BrowserTests.swift::testPinningAPageToAFolderOfTheMacsSpace  93b1f624b378
 #829   iOS/CraUITests/BrowserTests.swift::testPinningAPageToTheMacsSpace  12cd18675724
+#829   iOS/CraUITests/BrowserTests.swift::testTheShareSheetRemembersTheLastMacSpace  28ead2ed7cee
 #829   iOS/CraUITests/BrowserTests.swift::testTheShareSheetSavesThroughTheExtension  39dec993a4b6

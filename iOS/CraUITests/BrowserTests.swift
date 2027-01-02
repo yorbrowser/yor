@@ -3703,6 +3703,12 @@ final class ShareExtensionTests: BrowserTestCase {
     private func sharePageThroughCra(_ arguments: [String] = []) -> XCUIElement {
         launch(["-CraOpenURL", fixtureBase + "/plain", "-CraSearch", "NO"] + arguments)
         waitForPage("Plain HTTP Fixture")
+        let done = openShareSheet()
+        done.tap()
+        return done
+    }
+
+    private func openShareSheet() -> XCUIElement {
         app.buttons["bar-menu"].press(forDuration: 1.2)
         let cra = app.collectionViews.cells.matching(NSPredicate(format: "label == 'Cra'")).firstMatch
         XCTAssertTrue(cra.waitForExistence(timeout: 8))
@@ -3711,8 +3717,33 @@ final class ShareExtensionTests: BrowserTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 8))
         let ready = expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: done)
         wait(for: [ready], timeout: 5)
-        done.tap()
         return done
+    }
+
+    // promise: #829
+    func testTheShareSheetRemembersTheLastMacSpace() {
+        launch(["-CraOpenURL", fixtureBase + "/plain", "-CraSearch", "NO", "-CraSyncDir", "demo"])
+        waitForPage("Plain HTTP Fixture")
+        app.buttons["bar-tabs"].tap()
+        let tab = app.buttons["tab-card-0"]
+        waitUntilHittable(tab)
+        tab.tap()
+        waitUntilHittable(app.buttons["bar-menu"])
+
+        let done = openShareSheet()
+        let picker = app.buttons["share-destination"]
+        picker.tap()
+        let space = app.buttons["Play"]
+        waitUntilHittable(space)
+        space.tap()
+        done.tap()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 8))
+
+        waitUntilHittable(app.buttons["bar-menu"])
+        let again = openShareSheet()
+        XCTAssertEqual(picker.value as? String, "Play")
+        again.tap()
+        XCTAssertTrue(again.waitForNonExistence(timeout: 8))
     }
 
     func testDoneSavesThePageBeforeTheShareSheetCloses() {

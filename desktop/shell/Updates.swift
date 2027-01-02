@@ -55,6 +55,11 @@ final class Updates {
     @ObservationIgnored private var pageHeldAt: Date?
     /// What the restart last said it waits for.
     @ObservationIgnored private var waitingFor: String?
+    /// The releases are being read for a newer one than the one that waits, and when they last were.
+    @ObservationIgnored private var reading = false
+    @ObservationIgnored private var readAt: Date?
+    /// Someone asked for the update that waited: Yor restarts into the newer one once it is ready.
+    @ObservationIgnored private var goesOn: Shared?
     /// A download the network ended is looked for again before 8 hours.
     @ObservationIgnored private var again = false
     /// The check or download in force: an older one's end changes nothing.
@@ -160,7 +165,8 @@ final class Updates {
         guard version != nil else { return }
         shownIn = shell
         switch phase {
-        case .found, .downloading, .preparing, .ready, .installing, .checking: break
+        case .ready: Task { await giveWay() }
+        case .found, .downloading, .preparing, .installing, .checking: break
         case .idle, .upToDate, .failed:
             phase = .checking
             Task { await look(byHand: true) }
@@ -207,7 +213,7 @@ final class Updates {
     private func drop(to next: DesktopUpdate.Phase) {
         turn += 1
         transfer?.cancel()
-        (transfer, staged) = (nil, nil)
+        (transfer, staged, goesOn) = (nil, nil, nil)
         phase = next
     }
 
@@ -226,7 +232,7 @@ final class Updates {
             return
         }
         keep { $0.checked = Date() }
-        again = false
+        (again, readAt) = (false, Date())
         guard let release else {
             phase = byHand ? .upToDate : .idle
             return
@@ -236,6 +242,30 @@ final class Updates {
         // What went wrong with it was said.
         if !byHand, case .failed(_, let failed?) = phase, failed.version == release.version { return }
         phase = .found(release)
+    }
+
+    /// A newer release takes the place of the one that waits, so Yor updates once (StagedUpdateRefresh). True: it is on its way.
+    /// `restarts`: someone asked for the update, and its window shows the download.
+    @discardableResult private func giveWay(restarts shell: Shell? = nil) async -> Bool {
+        guard case .ready(let waiting) = phase, !isIn, !reading else { return false }
+        reading = true
+        let mine = turn
+        let answer = try? await fetch(URL(string: source.list), limit: 8 << 20, kind: "application/vnd.github+json", timeout: StagedUpdateRefresh.answerTimeout)
+        (reading, readAt) = (false, Date())
+        guard mine == turn, case .ready(let still) = phase, still.version == waiting.version, let answer, answer.status == 200 else { return false }
+        guard let newest = try? DesktopUpdate.newest(in: answer.data, above: waiting.version) else {
+            keep { $0.checked = Date() }
+            return false
+        }
+        keep { $0.checked = Date() }
+        // It couldn't be installed before: only a click tries it again.
+        guard shell != nil || newest.version != record.failed else { return false }
+        CraLog.note("update: \(newest.version) is out while \(waiting.version) waits, and takes its place")
+        drop(to: .downloading(newest, received: 0, expected: 0))
+        dismissed = false
+        if let shell { (goesOn, shownIn) = (shell.shared, shell.window) }
+        Task { await download(newest, byHand: shell != nil) }
+        return true
     }
 
     /// The signed list, then the file. By itself, a network that fails is only tried again later.
@@ -281,6 +311,10 @@ final class Updates {
             guard mine == turn else { return }
             (self.transfer, staged, stagedSum, isIn) = (nil, ready, expected, false)
             phase = .ready(release)
+            if let shared = goesOn {
+                goesOn = nil
+                goIn(shared)
+            }
         } catch let refusal as DesktopUpdate.Refusal {
             fails(refusal.text)
         } catch let problem as UpdateFiles.Problem {
@@ -294,9 +328,10 @@ final class Updates {
         }
     }
 
-    private func fetch(_ url: URL?, limit: Int, kind: String? = nil) async throws -> (status: Int, data: Data) {
+    private func fetch(_ url: URL?, limit: Int, kind: String? = nil, timeout: TimeInterval? = nil) async throws -> (status: Int, data: Data) {
         guard let url else { throw Unreachable() }
         var request = UpdateTransfer.request(url)
+        if let timeout { request.timeoutInterval = timeout }
         if let kind { request.setValue(kind, forHTTPHeaderField: "Accept") }
         return try await withCheckedThrowingContinuation { done in
             UpdateTransfer.small.dataTask(with: request) { data, response, _ in
@@ -312,9 +347,13 @@ final class Updates {
     private func restart(from shell: Shell) -> Bool {
         guard case .ready = phase, staged != nil else { return false }
         let shared = shell.shared
-        let go = { [weak self] in
-            guard let self, case .ready = self.phase else { return }
-            if self.install.isPackage, !self.isIn { self.installPackage(shared) } else { self.leave(shared, away: false) }
+        let go = { [weak self, weak shell] in
+            _ = Task {
+                // Read by itself just now: once that has answered.
+                while let self, self.reading { try? await Task.sleep(for: .milliseconds(100)) }
+                guard let self, let shell, await !self.giveWay(restarts: shell) else { return }
+                self.goIn(shared)
+            }
         }
         let running = (shared.downloads.live + shared.incognitoDownloads.live).contains { $0.running }
         guard let dialog = DesktopDialog.quit(QuitPrompt.on(source: .appMenu, downloadsRunning: running, warnBeforeQuitting: false)) else {
@@ -323,6 +362,11 @@ final class Updates {
         }
         shownIn = nil
         return shell.ask(dialog) { n, _ in if n == 0 { go() } }
+    }
+
+    private func goIn(_ shared: Shared) {
+        guard case .ready = phase else { return }
+        if install.isPackage, !isIn { installPackage(shared) } else { leave(shared, away: false) }
     }
 
     /// Quits and opens again, for a setting Cra reads as it starts. An update that is ready goes in on the way.
@@ -383,7 +427,9 @@ final class Updates {
             while self != nil {
                 try? await Task.sleep(for: .seconds(max(1, min(60, quick ?? 60))))
                 guard let self else { return }
-                if case .ready = self.phase, self.record.mode == .automatic, !self.install.isPackage { Shared.running?.tellEngine("idle") }
+                guard case .ready = self.phase, self.record.mode == .automatic, !self.install.isPackage else { continue }
+                if StagedUpdateRefresh.isDue(lastRead: self.readAt, now: Date(), beforeRestart: false), await self.giveWay() { continue }
+                Shared.running?.tellEngine("idle")
             }
         }
     }
@@ -391,6 +437,11 @@ final class Updates {
     /// The engine's answer (Shell+System.swift).
     func idle(_ seconds: Int, apps: Bool, _ shared: Shared) {
         guard goesInByItself, DesktopUpdate.isAway(background: behindSince.map { Date().timeIntervalSince($0) } ?? 0, idle: TimeInterval(seconds), quick: quick) else { return }
+        // Nobody waits for that restart: it may as well be into the newest.
+        if StagedUpdateRefresh.isDue(lastRead: readAt, now: Date(), beforeRestart: true) {
+            Task { await giveWay() }
+            return
+        }
         if let why = apps ? "an installed site's app is open" : shared.staysOpen { return waits(why) }
         guard !askingPages, UpdateRestartHold.asksPages(heldAt: pageHeldAt, now: Date()) else { return }
         askingPages = true
@@ -515,9 +566,10 @@ enum UpdatePackages {
         guard files.isExecutableFile(atPath: asks), files.fileExists(atPath: "\(folder)/yor/install-package.sh") else { return nil }
         // The last ones are what `dnf config-manager setopt` writes, over the others.
         let folders = ["/etc/apt/sources.list.d", "/etc/yum.repos.d", "/etc/zypp/repos.d", "/etc/dnf/repos.override.d"]
-        let repositories = ["/etc/apt/sources.list"] + folders.flatMap { folder in
-            ((try? files.contentsOfDirectory(atPath: root + folder)) ?? []).filter { [".list", ".sources", ".repo"].contains(where: $0.hasSuffix) }.sorted().map { "\(folder)/\($0)" }
+        func settings(_ folder: String, _ endings: [String]) -> [String] {
+            ((try? files.contentsOfDirectory(atPath: root + folder)) ?? []).filter { endings.contains(where: $0.hasSuffix) }.sorted().map { "\(folder)/\($0)" }
         }
+        let repositories = ["/etc/apt/sources.list"] + folders.flatMap { settings($0, [".list", ".sources", ".repo"]) } + ["/etc/pacman.conf"] + settings("/etc/pacman.d", [".conf"])
         return DesktopUpdate.manager(dpkg: files.fileExists(atPath: "\(root)/var/lib/dpkg/info/yor-browser.list"), pacman: (try? files.contentsOfDirectory(atPath: "\(root)/var/lib/pacman/local")) ?? [],
                                      rpm: ["/usr/bin/dnf", "/usr/bin/zypper"].contains { files.isExecutableFile(atPath: root + $0) },
                                      repositories: repositories.compactMap { try? String(contentsOfFile: root + $0, encoding: .utf8) })

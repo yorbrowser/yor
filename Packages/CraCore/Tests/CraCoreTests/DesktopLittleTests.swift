@@ -134,6 +134,21 @@ import CoreGraphics
         #expect(dark.pill.hasPrefix("rgb(") && dark.padlockTile.hasPrefix("rgb(from "))
     }
 
+    /// Little Window in the space's color, off by default (Discussion #1806, #3059): the strip, the tips, the toast and the card take the space's hue.
+    @Test func itsColoursInTheSpaces() throws {
+        let theme = SpaceTheme(colors: ["#2E8B57"], intensity: 0.6, noise: 0, appearance: "auto"), dark = DesktopLittle(card: false, dark: true, now: now)
+        var settings = AppSettings()
+        #expect(dark.fixedTones(space: theme, settings: settings) == nil && dark.tones(space: theme, settings: settings) == dark.tones(space: theme))
+        settings.littleWindowInSpaceColor = true
+        let tinted = dark.tones(space: theme, settings: settings), fixed = try #require(dark.fixedTones(space: theme, settings: settings))
+        #expect(tinted.left != dark.tones(space: theme).left && tinted.spaceName == dark.tones(space: theme).spaceName && tinted.padlock == dark.tones(space: theme).padlock)
+        let expected = LittleFixedTones.arc.tinted(by: LittleChromeTones.color(of: theme, systemDark: true))
+        #expect(fixed.tip == DesktopPalette.css(expected.tip) && fixed.tip != DesktopPalette.css(LittleFixedTones.arc.tip))
+        #expect(tinted.highlight == DesktopPalette.css(expected.menuHighlight))
+        let rows: [DesktopSettings.Row] = DesktopSettings.sections(.views, settings).flatMap(\.rows)
+        #expect(rows.contains { $0.id == "littleWindowInSpaceColor" })
+    }
+
     /// The card opened in Light has a Little Window's light colours in its bar; on the site searched, an ink that reads.
     @Test func theCardsBarInLight() throws {
         let theme = SpaceTheme.presets[0], light = DesktopLittle(card: true, dark: false, now: now), tones = LittleCard.LightTones(theme: theme)

@@ -29,7 +29,7 @@
   const compact = $derived(s.tiles.length > 6);
   let skipped = $state<string>(), over = $state(false), chooser = $state<HTMLInputElement>();
   const read = async (file?: File) => { if (file) act("file", { name: file.name, url: await file.text() }); };
-  const tileGlyph: Record<string, GlyphName> = { spaces: "spaces", tabs: "pin", favorites: "star", archive: "archive", passwords: "key", cookies: "person", extensions: "puzzle", settings: "gear" };
+  const tileGlyph: Record<string, GlyphName> = { spaces: "spaces", tabs: "pin", favorites: "star", archive: "archive", passwords: "key", cookies: "person", extensions: "puzzle", extensionData: "key", settings: "gear" };
   const focus = (node: HTMLElement): void => { node.focus(); };
   const key = (e: KeyboardEvent) => {
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (skipped) skipped = undefined; else if (closes) act("close"); }
@@ -180,6 +180,7 @@
                 <span class="mark">{#if x.icon}<img src={x.icon} alt="" width="24" height="24" />{:else}<Glyph name="puzzle" size={16} />{/if}</span><span class="fill"><b>{x.name}</b><small>{x.version}</small></span>{@render box(x.on)}
               </button>
             {/each}
+            {#if s.extensionData !== undefined}<div class="data">{@render row(s.extensionData, () => act("extensionData", { on: !s.extensionData }), t("Bring their settings and sign-ins"), t("They are copied from %@ and stay on this computer. Each extension finds its own as you add it; some may ask you to sign in again.", s.name), "key")}</div>{/if}
           </div>
           {@render pair(picked ? plural("Import %lld Extensions", "Import %lld Extension", picked) : t("Continue"))}
         {:else if s.step === "progress"}
@@ -288,6 +289,10 @@
   .dot.on { border-color: var(--ink); }
   .dot.on::after { opacity: 0.98; scale: 1; }
   .row { display: flex; flex: none; align-items: center; gap: 12px; box-sizing: border-box; width: 440px; height: 52px; padding: 0 16px; border-radius: 14px; background: var(--row); box-shadow: inset 0 0 0 0.5px var(--rowLine); text-align: left; }
+  /* Settings and sign-ins, under the extensions: its sentence has the room it needs. */
+  .data { margin-top: 10px; }
+  .data > :global(.row) { height: auto; min-height: 52px; padding-block: 10px; }
+  .data small { white-space: normal; }
   button.row:hover { background: var(--rowHover); }
   .alone { position: absolute; top: 174px; }
   .plain { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }

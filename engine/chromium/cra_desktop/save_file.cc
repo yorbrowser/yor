@@ -11,6 +11,7 @@
 #include "base/task/thread_pool.h"
 #include "chrome/browser/platform_util.h"
 #include "chrome/browser/profiles/profile.h"
+#include "cra_desktop/save_start.h"
 #include "ui/shell_dialogs/select_file_dialog.h"
 #include "ui/shell_dialogs/select_file_policy.h"
 #include "ui/shell_dialogs/selected_file_info.h"
@@ -21,18 +22,16 @@ namespace {
 // Lives until the dialog has its answer.
 class Saving : public ui::SelectFileDialog::Listener {
  public:
-  // `folder`: where to start, and nothing remembers it; none: where the last one went.
+  // `first`: where to start while nothing was saved yet.
   Saving(Profile* profile, gfx::NativeWindow over, const std::string& name, std::string text, bool reveal, const std::string& title = "",
-         const base::FilePath& folder = base::FilePath(), base::OnceCallback<void(bool)> done = {})
-      : profile_(profile->GetWeakPtr()), text_(std::move(text)), reveal_(reveal), remembers_(folder.empty()), done_(std::move(done)), dialog_(ui::SelectFileDialog::Create(this, nullptr)) {
+         const base::FilePath& first = base::FilePath(), base::OnceCallback<void(bool)> done = {})
+      : profile_(profile->GetWeakPtr()), text_(std::move(text)), reveal_(reveal), done_(std::move(done)), dialog_(ui::SelectFileDialog::Create(this, nullptr)) {
     if (!dialog_) {
       LOG(WARNING) << "Cra: no dialog to save a file with";
       delete this;
       return;
     }
-    // Where the last one went, as macOS's panel does; the home folder at first.
-    const base::FilePath last = profile->last_selected_directory();
-    const base::FilePath file = (!folder.empty() ? folder : last.empty() ? base::GetHomeDir() : last).Append(base::FilePath::FromUTF8Unsafe(name));
+    const base::FilePath file = SaveStart(profile->last_selected_directory(), first, base::GetHomeDir()).Append(base::FilePath::FromUTF8Unsafe(name));
     base::FilePath::StringType extension = file.Extension();
     if (!extension.empty()) {
       extension.erase(0, 1);
@@ -45,7 +44,7 @@ class Saving : public ui::SelectFileDialog::Listener {
 
   void FileSelected(const ui::SelectedFileInfo& file, int index) override {
     const base::FilePath path = file.path();
-    if (profile_ && remembers_) {
+    if (profile_) {
       profile_->set_last_selected_directory(path.DirName());
     }
     base::ThreadPool::PostTaskAndReplyWithResult(
@@ -77,7 +76,6 @@ class Saving : public ui::SelectFileDialog::Listener {
   base::WeakPtr<Profile> profile_;
   std::string text_;
   const bool reveal_;
-  const bool remembers_;
   base::OnceCallback<void(bool)> done_;
   scoped_refptr<ui::SelectFileDialog> dialog_;
 };

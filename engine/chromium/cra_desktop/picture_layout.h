@@ -39,14 +39,17 @@ inline bool LabelsBackToTab(double width) { return width >= 400; }
 
 struct PictureTopBar {
   Box back, minimize, close;
-  std::optional<Box> address;
+  std::optional<Box> address, options;
 };
 
-inline PictureTopBar TopBarOf(double width, double back_width, double address_width) {
+inline PictureTopBar TopBarOf(double width, double back_width, double address_width, bool shows_options = false) {
   const double b = kPictureTopButton, c = width < 280 ? 26 : width < 400 ? 30 : 32, y = c - b / 2;
-  PictureTopBar bar{{c - b / 2, y, back_width, b}, {}, {width - c - b / 2, y, b, b}, {}};
+  PictureTopBar bar{{c - b / 2, y, back_width, b}, {}, {width - c - b / 2, y, b, b}, {}, {}};
   bar.minimize = {bar.close.x - 6 - b, y, b, b};
-  const double room = 2 * (std::min(width / 2 - bar.back.right(), bar.minimize.x - width / 2) - 8);
+  if (shows_options) {
+    bar.options = Box{bar.minimize.x - 6 - b, y, b, b};
+  }
+  const double room = 2 * (std::min(width / 2 - bar.back.right(), bar.options.value_or(bar.minimize).x - width / 2) - 8);
   const double w = std::min(address_width, room);
   if (address_width > 0 && w >= 24) {
     bar.address = Box{width / 2 - w / 2, c - kPictureAddressSize, w, 2 * kPictureAddressSize};

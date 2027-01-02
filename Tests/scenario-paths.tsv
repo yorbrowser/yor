@@ -41,6 +41,7 @@
 ^(Sources/Cra/UI/Reader/|Sources/Cra/UI/Windows/MainWindowController\+Reader|Packages/CraCore/Sources/CraCore/Reader\.swift)	reader-mode,reader-menu
 ^(Sources/Cra/UI/Sidebar/Library(View|FilterPanel)|Packages/CraCore/Sources/CraCore/LibraryFilter)\.swift	archive-filter-one-reason,library-narrow-window,library-width,download-library-kind-site
 ^Sources/Cra/UI/CommandBar/CommandBarController\.swift	command-bar-folder,command-bar-folder-delete,command-bar-delete-arrowed,command-bar-delete-archived,command-bar-notice-quick-action
+^(Sources/Cra/Services/ChromiumHistory|Packages/CraCore/Sources/CraCore/ChromiumHistorySearch)\.swift	command-bar-whole-history,command-bar-no-redirects,command-bar-late-completion,command-bar-site-search-history
 ^(Sources/Cra/UI/Settings/(AirTrafficControlView|RouteDrag|RouteHandleView)|Packages/CraCore/Sources/CraCore/LinkRouteList)\.swift	air-traffic-reorder,air-traffic-edge-scroll
 ^Sources/Cra/UI/Sidebar/Library(View|BoostRow)\.swift	library-boost-menu,library-boost-switch
 ^Sources/Cra/(UI/Sidebar/Library(View|EaselGrid)|UI/Easel/EaselBrowser|Services/EaselFolder)\.swift	library-easel-renamed,library-easel-capture-picture,easel-delete-closes
@@ -76,3 +77,4 @@
 ^engine/chromium/patches/cra-(occluded-page-picture|occluded-picture-cap|page-compositor|page-picture)\.patch	covered-page-keeps-picture,covered-tabs-give-gpu-back,covered-windows-keep-two-pictures,hidden-tabs-give-gpu-back
 ^engine/chromium/patches/cra-zero-refresh-interval\.patch	screen-refresh-too-short
 ^(Sources/Cra/Services/(Import/ExtensionDataImport|ExtensionStore\+ImportedData)|Packages/CraCore/Sources/CraCore/ImportedExtensionData)\.swift	arc-import-extension-data
+^Packages/CraCore/Sources/CraCore/DockMenu\.swift	dock-menu-little-windows,dock-menu-keeps-peeks,reopen-app-delegate-kept

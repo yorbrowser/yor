@@ -35,19 +35,32 @@ struct PlayerState: Encodable {
 extension Shell {
     /// This window's: the tabs whose page it has.
     var playerState: PlayerState? {
-        let shown = shared.player.shown(playerOn: store.settings.sidebarPlayer).filter { (shared.holders[$0.id] ?? store.lastNormalWindowID) == window && !store.isLocked(item: $0.id) }
+        let shown = shared.player.shown(playerOn: store.settings.sidebarPlayer).filter { entry in
+            if let peek = peeks[entry.id] { return !store.isLocked(item: peek.source) }
+            return store.item(entry.id) != nil && (shared.holders[entry.id] ?? store.lastNormalWindowID) == window && !store.isLocked(item: entry.id)
+        }
         guard !shown.isEmpty else { return nil }
         let island = store.settings.nowPlayingStyle == .island, gradient = store.settings.nowPlayingArtworkGradient
         return .init(cards: shown.compactMap { entry in
+            // A Peek that plays on behind its tab (#3323): its page's name, and no way out for its video, which is a tab's.
+            if let peek = peeks[entry.id] {
+                return .init(id: entry.id, title: peek.title, url: peek.url, profile: profileFolder(of: peek.source), playing: entry.playing, previous: entry.hasPrevious, next: entry.hasNext,
+                             video: false, volume: entry.volume, call: calls(entry), island: island ? .init(entry, tabTitle: peek.title, artwork: shared.artworks[entry.media?.artworkURL(forPixels: DesktopIsland.pixels)]) : nil,
+                             cover: gradient && !island && entry.call == nil ? shared.artworks[hand.covers.urls[entry.id]] : nil)
+            }
             guard let item = store.item(entry.id) else { return nil }
             let key = item.tab?.customIconKey, title = item.pageTitle.isEmpty ? item.displayTitle : item.pageTitle
             return .init(id: entry.id, title: title, url: item.tab?.url, profile: profileFolder(of: entry.id),
                          icon: key.flatMap { Self.picture(TabIcons.picture($0)) }, inked: key.map(TabCustomIcon.followsTheme) == true ? true : nil,
                          playing: entry.playing, previous: entry.hasPrevious, next: entry.hasNext, video: entry.hasVideo, volume: entry.volume,
-                         call: entry.call.map { call in PlayerCall.Button.allCases.map { .init(action: $0.rawValue, symbol: call.symbol($0), help: call.enabled($0) ? call.help($0) : nil) } },
+                         call: calls(entry),
                          island: island ? .init(entry, tabTitle: title, artwork: shared.artworks[entry.media?.artworkURL(forPixels: DesktopIsland.pixels)]) : nil,
                          cover: gradient && !island && entry.call == nil ? shared.artworks[hand.covers.urls[entry.id]] : nil)
         }, island: island ? true : nil, gradient: gradient ? true : nil, look: DesktopPlayerLook(theme: store.focusedSpace.theme, systemDark: systemDark, forcedDark: forcedDark, tint: store.settings.nowPlayingTint, translucent: store.settings.translucentSidebar))
+    }
+
+    private func calls(_ entry: DesktopPlayer.Entry) -> [PlayerState.Card.Call]? {
+        entry.call.map { call in PlayerCall.Button.allCases.map { .init(action: $0.rawValue, symbol: call.symbol($0), help: call.enabled($0) ? call.help($0) : nil) } }
     }
 
     /// `title` pressed on the card of the tab `id`; "volume": `x`. "covers": the cards `ids` are in sight in the open stack.
@@ -87,7 +100,7 @@ extension Shared {
 
     /// Of the page `id`, whatever window it is in.
     func media(_ command: ShellCommand) -> Bool {
-        guard let id = command.id, store.item(id)?.isTab == true else { return false }
+        guard let id = command.id, plays(id) else { return false }
         switch command.do {
         case .pageMedia:
             guard let state = command.state.flatMap(Self.session) else { return false }
@@ -102,6 +115,19 @@ extension Shared {
         return true
     }
 
+    /// A tab's page, or a Peek's, which plays on while another tab is open (#3323).
+    private func plays(_ id: UUID) -> Bool { store.item(id)?.isTab == true || browsers.values.contains { $0.peeks[id] != nil } }
+
+    /// A Peek's page is the tab `new`'s: its card and its speaker with it.
+    func mediaMoves(from old: UUID, to new: UUID) {
+        if sounds[old]?.playing == true {
+            sounds[new] = sounds[old]
+            audible.insert(new)
+        }
+        player.renamed(old, to: new)
+        if player.entry(new) != nil { follow(new, .read) }
+    }
+
     private static func session(_ name: String) -> PlayerCardSession.State? {
         switch name {
         case "active": .active
@@ -114,7 +140,7 @@ extension Shared {
 
     func captures(_ id: UUID, _ on: Bool) {
         if on != capturing.contains(id) { if on { capturing.insert(id) } else { capturing.remove(id) } }
-        if store.item(id)?.isTab == true { follow(id, player.captures(id, on)) }
+        if plays(id) { follow(id, player.captures(id, on)) }
         if !on { quietForLock(id) }
     }
 
@@ -169,7 +195,7 @@ extension Shared {
         let shown = browsers.values.reduce(into: Set<UUID>()) { all, shell in
             all.formUnion(store.selectedTabID(in: store.focusedSpaceID(window: shell.window), window: shell.window).map(store.paneTabIDs) ?? [])
         }
-        player.shows(shown)
+        player.shows(shown.union(browsers.values.compactMap { $0.shownPeek?.id }))
         pollMedia()
         for id in sleep.shows(shown, now: sleepNow) { tellEngine("wakePage", id: id) }
     }

@@ -5,7 +5,7 @@ import Foundation
 extension Shell {
     var folderPreviewState: DesktopFolderPreview? {
         guard let id = folderPreview, let folder = store.item(id) else { return nil }
-        return DesktopFolderPreview(folder: folder, expanded: store.isExpanded(id), items: store.tabs(under: id), cards: store.settings.folderCards, split: store.splitContaining)
+        return DesktopFolderPreview(folder: folder, expanded: store.isExpanded(id), items: store.tabs(under: id), cards: store.cards(for: id), split: store.splitContaining)
     }
 
     func run(folderPreview command: ShellCommand) -> Bool {

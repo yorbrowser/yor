@@ -2,8 +2,24 @@
 import type { Command, Row, Space } from "./host";
 
 type Send = (c: Command) => void;
+/** The keys held, for the buttons of the row under the pointer [SpaceListView.modifierMonitor]. `alt`: Alt alone. */
+export const held = $state({ ctrl: false, alt: false });
+export function keysHeld(e: { ctrlKey: boolean; altKey: boolean; shiftKey: boolean; metaKey: boolean }): void {
+  held.ctrl = e.ctrlKey;
+  held.alt = altOnly(e);
+}
+export const altOnly = (e: { ctrlKey: boolean; altKey: boolean; shiftKey: boolean; metaKey: boolean }): boolean => e.altKey && !e.ctrlKey && !e.shiftKey && !e.metaKey;
+/** Alt adds a tab to the open page's split: a page is open, with room beside it [TabRowView.canJoin]. */
+export const canJoin = (open: boolean): boolean => !open && hand.canSplit && (hand.panes.length || 1) < hand.most;
+/** Alt puts the open tab on the left of this split, in Today and not open [SplitRowView.joinPair]. */
+export const joinsSplit = (row: Row, open: boolean, pinned: boolean): boolean => !!row.split?.joins && !open && !pinned && hand.canSplit && !hand.panes.length;
 /** What every row needs to know of the window: the rows picked, whether a tab with a page is open to split with, folders as cards. */
-export const hand = $state<{ picks: string[]; canSplit: boolean; cards: boolean; /** Panes a split holds. */ most: number; /** Settings: a tab let go on another only moves. */ moves?: boolean; /** The split on screen's. */ panes: string[]; /** Close Tab's, for its button's help. */ closeKeys?: string }>({ picks: [], canSplit: false, cards: false, most: 4, panes: [] });
+export const hand = $state<{ picks: string[]; canSplit: boolean; cards: boolean; /** Cards in Today only: Pinned keeps Arc's folders. */ today?: boolean; /** Normalize space icon sizes. */ even?: boolean; /** Panes a split holds. */ most: number; /** Settings: a tab let go on another only moves. */ moves?: boolean; /** The split on screen's. */ panes: string[]; /** Close Tab's, for its button's help. */ closeKeys?: string }>({ picks: [], canSplit: false, cards: false, most: 4, panes: [] });
+
+/** [AppSettings.cards(inToday:)] Whether folders are on cards in Pinned, or in Today. */
+export const carded = (pinned: boolean): boolean => hand.cards && !(hand.today && pinned);
+/** The dragged rows leave the list for a gap. With Cards in Today only the line shows instead, in both parts. */
+export const gapsOpen = (): boolean => hand.cards && !hand.today;
 
 let pressed: string | undefined;
 /** [SidebarRowPress.selectsOnPress] A plain press opens the tab, before it is let go or dragged; a drag of picks, or one meant for
@@ -38,6 +54,26 @@ export function clickFavorite(e: MouseEvent, row: Row, send: Send, lent = false,
   }
   if (!lent && e.detail === 2 && row.away) return send({ do: "act", id: row.id, title: "backToPinned" });
   send({ do: "selectTab", id: pane || row.id });
+}
+
+let rests: ReturnType<typeof setTimeout> | undefined, over = false;
+/** The pointer goes over the tab list, or drags over it: nothing moves under it by itself until it has rested there [TidyTabs.Automatic.pointerRest]. */
+export function usesList(send: Send): void {
+  if (rests === undefined) send({ do: "listInUse", on: true });
+  over = true;
+  clearTimeout(rests);
+  rests = setTimeout(() => {
+    rests = undefined;
+    // `n`: it is still there, and the keys held count.
+    send({ do: "listInUse", on: false, n: 1 });
+  }, 5000);
+}
+export function leavesList(send: Send): void {
+  if (!over) return;
+  clearTimeout(rests);
+  rests = undefined;
+  over = false;
+  send({ do: "listInUse", on: false });
 }
 
 /** [ToggleRowClick.renameWindow] */

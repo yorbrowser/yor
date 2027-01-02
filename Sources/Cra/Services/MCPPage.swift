@@ -180,7 +180,7 @@ final class MCPCDP {
         }
     }
     static func content(_ value: Any) throws -> [String: Any] {
-        MCPProtocol.content(String(decoding: try MCPJSON.data(withJSONObject: value, options: [.withoutEscapingSlashes]), as: UTF8.self))
+        try MCPProtocol.content(json: value)
     }
     @MainActor
     private final class Reply {

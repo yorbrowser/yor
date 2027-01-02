@@ -15,6 +15,7 @@ public enum SettingsGate: CaseIterable, Sendable {
     case peekInEveryTab
     case playerTint, playerArtwork, playerGradient
     case agentScripts, agentRepl, agentHistory, agentApproves, agentLinger, agentGlow, agentShowsWork, agentPill, agentCard, agentMark
+    case autoTidyTabs
     case blockLists, yourLists
 
     /// What a gate reads: the settings, and the one switch that lives outside them (Settings ▸ AI ▸ Agents).
@@ -53,6 +54,7 @@ public enum SettingsGate: CaseIterable, Sendable {
         case .agentPill: "Show the pill only on pages the agent works in"
         case .agentCard: "Agent card in the sidebar"
         case .agentMark: "Mark in the sidebar"
+        case .autoTidyTabs: "Tidy new tabs automatically"
         case .blockLists: "Block lists"
         case .yourLists: "Your lists"
         }
@@ -71,6 +73,7 @@ public enum SettingsGate: CaseIterable, Sendable {
         case .playerTint, .playerArtwork, .playerGradient: "Sidebar player"
         case .agentScripts, .agentRepl, .agentHistory, .agentApproves, .agentLinger, .agentGlow, .agentShowsWork, .agentPill, .agentCard, .agentMark:
             "What agents may do"
+        case .autoTidyTabs: "Tidy Tabs"
         case .blockLists: "Ad blocker"
         case .yourLists: "Manage lists"
         }
@@ -99,6 +102,7 @@ public enum SettingsGate: CaseIterable, Sendable {
         case .playerTint, .playerArtwork, .playerGradient: return s.sidebarPlayer
         case .agentScripts, .agentRepl, .agentHistory, .agentApproves, .agentLinger, .agentGlow, .agentShowsWork, .agentPill, .agentCard, .agentMark:
             return state.localAgents
+        case .autoTidyTabs: return s.tidyTabs
         case .blockLists: return s.adBlocker == .cra
         case .yourLists: return !s.customFilterAddresses.isEmpty
         }

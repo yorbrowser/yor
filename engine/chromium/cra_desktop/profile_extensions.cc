@@ -177,6 +177,26 @@ content::BrowserContext* StorageContext(content::BrowserContext* context, const 
   return context;
 }
 
+// Whose databases an extension opens: in a tab container (CraCore TabContainer.directoryName) its profile's, once that one has
+// loaded. Profiles that share an extension keep their own (managed_extensions.mm).
+void Databases(content::BrowserContext* context, const std::string& id, base::OnceCallback<void(content::BrowserContext*)> bind) {
+  std::string folder;
+  const Storage* shared = StorageOf(context, id, folder);
+  if (!shared || shared->home == folder || !folder.starts_with("Container ") || context->IsOffTheRecord()) {
+    std::move(bind).Run(context);
+    return;
+  }
+  if (Profile* home = Loaded(shared->home)) {
+    std::move(bind).Run(home);
+    return;
+  }
+  WithProfile(&shared->home, base::BindOnce(
+                                 [](std::string own, base::OnceCallback<void(content::BrowserContext*)> bind, Profile* home) {
+                                   std::move(bind).Run(home ? home : Loaded(own));
+                                 },
+                                 folder, std::move(bind)));
+}
+
 std::vector<content::BrowserContext*> StoragePeers(content::BrowserContext* context, const std::string& id) {
   std::vector<content::BrowserContext*> peers;
   std::string folder;
@@ -222,6 +242,7 @@ void Share(const base::DictValue& told) {
   }
   cra::g_extension_storage_context = &StorageContext;
   cra::g_extension_storage_peers = &StoragePeers;
+  cra::g_extension_databases = &Databases;
   std::set<std::string> homes;
   for (const auto& [id, one] : shared.storage) {
     homes.insert(one.home);

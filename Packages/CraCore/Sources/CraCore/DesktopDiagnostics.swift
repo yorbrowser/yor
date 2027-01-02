@@ -72,13 +72,14 @@ public struct DesktopDiagnostics: Sendable {
         return "Yor Diagnostics \(f.string(from: now))"
     }
 
-    /// The zip: every text without addresses, the home folder and, with `sites` (Hide site names), without the sites.
-    public static func zip(_ files: [(name: String, text: String)], in folder: String, home: String, hiding sites: [String]?) -> Data {
+    /// The zip: every text without addresses, the home folder, the person's keys and, with `sites` (Hide site names), without the sites.
+    public static func zip(_ files: [(name: String, text: String)], in folder: String, home: String, hiding sites: [String]?, secrets: Set<String> = []) -> Data {
         // Windows' folder is also written with the "/" of a path of Cra's.
         let homes = Set([home, home.replacingOccurrences(of: "\\", with: "/"), home.replacingOccurrences(of: "\\", with: "\\\\")])
         var names = sites.map { SiteNames(hosts: $0) }
         return ZipFile.stored(files.map { file in
             var text = homes.reduce(file.text) { DiagnosticsRedaction.redact($0, home: $1) }
+            text = SecretMask.masking(text, known: secrets)
             if names != nil { text = names!.apply(text) }
             return ("\(folder)/\(file.name)", Data(text.utf8))
         })

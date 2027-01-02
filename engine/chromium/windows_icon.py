@@ -10,7 +10,7 @@ import struct
 import sys
 import zlib
 
-# The identity's Original icon. 16, 24 and 32 are desktop/brand/icon-small.svg, whose white outline is wide enough to see there.
+# scripts/make-desktop-icons.sh makes them from desktop/brand/icon.svg.
 PICTURES = pathlib.Path(__file__).resolve().parent / "branding/desktop"
 # Windows' own sizes: title bar and task bar at 100, 150 and 200 %, the desktop, and the large views.
 LOGOS = [PICTURES / f"{size}.png" for size in (16, 24, 32, 48, 64, 256)]

@@ -45,6 +45,10 @@ class Lists(BaseHTTPRequestHandler):
             return self.answer(200, at.read_bytes()) if at.is_file() else self.answer(404)
         if self.path.startswith("/updates-"):
             kind, _, rest = self.path[1:].partition("/")
+            # A newer release comes out once the list was read.
+            if kind == "updates-newer":
+                kind = "updates-next" if "alpha.4" in rest or "newer" in Lists.broken and not rest.startswith("download/") else "updates-good"
+                Lists.broken["newer"] = 1
             at = pathlib.Path(sys.argv[2], "updates-good" if kind == "updates-broken" else kind, rest.split("/")[-1])
             if not at.is_file():
                 return self.answer(404)

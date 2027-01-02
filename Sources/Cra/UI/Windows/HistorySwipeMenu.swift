@@ -36,6 +36,10 @@ final class HistorySwipeMenu {
     private var link: CADisplayLink?
     private var lastFrame: CFTimeInterval = 0
     var isTracking: Bool { menu != nil }
+    /// A Magic Mouse's swipe (HistoryMouseSwipe): the list just opened, and the gesture is over.
+    var listOpened: (() -> Void)?
+    var ended: (() -> Void)?
+    private var mouseTravel = CGSize.zero
 
     static func begin(over page: NSView, swiper: NSObject, direction: BackForwardMenu.Direction) {
         current?.finish(pick: false)
@@ -120,6 +124,7 @@ final class HistorySwipeMenu {
         // Hide only the arrow. Chromium must keep consuming wheel events while the fingers
         // move up and down, otherwise the page scrolls behind the menu.
         swiper.perform(Self.removeArrow)
+        listOpened?()
         self.menu = menu
         origin = position
         self.selection = selection
@@ -132,6 +137,14 @@ final class HistorySwipeMenu {
         main.backForwardMenu.present(menu, frame: frame, from: page, systemShadow: false, trackingFrame: track) { [weak self] open in
             if !open { self?.finish(pick: false) }
         }
+    }
+
+    /// A Magic Mouse's finger moved on with the list open.
+    func move(byMouse delta: CGSize) {
+        mouseTravel.width += delta.width
+        mouseTravel.height += delta.height
+        let travel = HeldHistorySwipe.mouseTravel(mouseTravel, inverted: inverted)
+        move(to: CGPoint(x: origin.x + travel.x, y: origin.y + travel.y))
     }
 
     func move(to point: CGPoint) {
@@ -206,6 +219,7 @@ final class HistorySwipeMenu {
         Self.current = nil
         stopMotion()
         timer?.invalidate()
+        ended?()
         // Disarm Chromium's one-step navigation before it handles the same lift. A cancelled swipe
         // is a scroll to Chromium, so what is left of the gesture is kept from the page.
         if isTracking {

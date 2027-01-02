@@ -5,6 +5,7 @@
 # built-in 120 Hz and a 60 Hz external: about 24 main-thread passes a second, nothing animating), so this pins the
 # baseline: after a page has loaded, and after the next load's pill has swept and faded, nothing is left running.
 # promise: #1068
+requires keyboard it starts as an ordinary app, in front of the one in use
 env CRA_TEST_BACKGROUND=0
 budget rss=900 stalls50=40
 cra://debug?windowSize=1200x800

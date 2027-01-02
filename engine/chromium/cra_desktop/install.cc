@@ -71,6 +71,7 @@
 #include "cra_desktop/translator.h"
 #include "cra_desktop/watched_pages.h"
 #include "cra_desktop/web_apps.h"
+#include "cra_desktop/web_fonts.h"
 #include "ui/base/hit_test.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/ui_base_switches.h"
@@ -97,6 +98,7 @@ class CraParts : public ChromeBrowserMainExtraParts {
       content::WebUIConfigMap::GetInstance().AddWebUIConfig(std::make_unique<InterfaceUIConfig>());
       content::WebUIConfigMap::GetInstance().AddWebUIConfig(std::make_unique<TranslatorUIConfig>());
       StartBlocking(profile);
+      StartWebFonts(profile);
       SetEaselLiveWindow(base::BindRepeating(&CraView::SeenWindow));
       StartAgents({.page = base::BindRepeating(&CraView::PageAnywhere),
                    .give = base::BindRepeating(&CraView::GiveBack),

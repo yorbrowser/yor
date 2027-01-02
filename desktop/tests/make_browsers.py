@@ -79,6 +79,11 @@ def chromium(user_data, browser):
     os.makedirs(f"{default}/Extensions/{folder}")
     edit(f"{default}/Extensions/{folder}/manifest.json", lambda m: m.update(name=f"{browser} extension", update_url="https://clients2.google.com/service/update2/crx"))
     one = {"location": 1, "from_webstore": True, "disable_reasons": [], "path": folder.replace("/", "\\") if WINDOWS else folder}
+    # Its settings, as LevelDB has them, with what LevelDB keeps for itself.
+    os.makedirs(f"{default}/Local Extension Settings/{EXTENSION}")
+    for name, text in (("000003.log", f"signed in to {browser}"), ("CURRENT", "MANIFEST-000001\n"), ("MANIFEST-000001", "made up"), ("LOCK", ""), ("LOG", "its own")):
+        with open(f"{default}/Local Extension Settings/{EXTENSION}/{name}", "w", encoding="utf-8") as f:
+            f.write(text)
     edit(f"{default}/Secure Preferences", lambda prefs: prefs.update(extensions={"settings": {EXTENSION: one}}))
 
 

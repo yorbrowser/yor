@@ -60,6 +60,10 @@ public struct PageHistory: Codable, Equatable, Sendable {
         restores(into: engine, at: home)
     }
 
+    /// Whether this list goes with what Delete browsing data deletes of the history. Chromium takes the pages out of the
+    /// lists of its open tabs; one of a tab without a page is only known by when it last grew.
+    public func isCleared(by range: BrowsingDataClear.Range) -> Bool { range.contains(savedAt) }
+
     /// Whether `url` is a page Chromium serves itself, with a WebUI behind it.
     static func isChromiumOwnPage(_ url: String) -> Bool {
         let scheme = url.prefix { $0 != ":" }.lowercased()

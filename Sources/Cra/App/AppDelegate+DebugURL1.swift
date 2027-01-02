@@ -12,7 +12,10 @@ extension AppDelegate {
             main.debugFind(query: dict["findQuery"], step: dict["findStep"], quote: dict["findPurpose"] == "quote")
             return true
         }
-        if let js = dict["devtoolsjs"] { main.debugRunInDevTools(js) }
+        // target=little: in the last Little Window's DevTools instead of the front tab's.
+        if let js = dict["devtoolsjs"] {
+            if dict["target"] == "little" { littleWindows.last?.browser?.executeJavaScript(js, inDevTools: true) } else { main.debugRunInDevTools(js) }
+        }
         if dict["embedDump"] != nil { NSLog("%@", main.embeddedPagesDump()); return true }
         if dict["pageInsets"] != nil { CraLog.note(main.pageInsetsReadout()); return true }
         // pageView=read: where the front tab's own page view sits in its container ("fills", or how it's off);
@@ -192,6 +195,14 @@ extension AppDelegate {
                 SpellCheckSetting.applyToContainers(store: store)
             }
             CraLog.note("spell check setting: \(SpellCheckSetting.isOn(profilePath: path) ? "on" : "off")")
+            return true
+        }
+        // webFonts=state: the text size chrome://settings/fonts holds for the current space's profile, or with
+        // &container=<name> for that container (#3311). Changes nothing.
+        if dict["webFonts"] != nil {
+            let c = dict["container"].map { name in store.tabContainers.first { $0.name == name } }
+            let path = c.map { $0.map(store.containerPath) ?? "none" } ?? store.profilePath(profile: store.focusedSpace(window: main.windowID).profileID)
+            CraLog.note("web fonts in \(dict["container"] ?? "the profile"): size \(WebFontsSetting.values(path: path)[WebFonts.prefs[0]] ?? "default")")
             return true
         }
         // darkWebsites=on|off|state: Settings ▸ Pages ▸ Dark websites (Discussion #751), then whether every page is drawn
@@ -544,6 +555,16 @@ extension AppDelegate {
         // rowCloses=<label>: "row closes <label>: <address> minus "Close and Keep Pinned" | …", the button under the pointer
         // at each shown tab row's end (SidebarClose: minus keeps a pinned tab, xmark archives).
         if let label = dict["rowCloses"] { CraLog.note(main.rowClosesReadout(label, press: dict["press"])); return true }
+        // rowClosePress=<text in its address>[&keys=<modifier bits>]: a click on that button of the hovered row
+        // (tabHoverCardRow), through the app's event queue, with those keys held.
+        if let part = dict["rowClosePress"] {
+            guard let row = main.debugTabRow(part), let at = row.debugClosePoint, let w = row.window else {
+                CraLog.note("row close press: no button at \(part)")
+                return true
+            }
+            TestGesture.click(at: at, in: w, modifiers: NSEvent.ModifierFlags(rawValue: dict["keys"].flatMap(UInt.init) ?? 0))
+            return true
+        }
         // rowAgentMark=<label>&row=<text in its address>: the ring or tint on an agent tab's row (Mark in the sidebar).
         if let label = dict["rowAgentMark"], let part = dict["row"] { CraLog.note(main.rowAgentMarkReadout(label, row: part)); return true }
         // containers=<label>: the tab containers there are, whether the list is the person's own (saved in sidebar.json)
@@ -995,7 +1016,7 @@ extension AppDelegate {
         }
         // dockMenu=<label>: the Dock icon's menu as AppKit gets it, from NSApp's delegate whoever it is, with each item
         // enabled or not once validated (#2069: Chrome's AppController, holding the delegate, greyed New Window and New
-        // Incognito Window).
+        // Incognito Window). &pick=<id>: that row chosen, as a click on it in the Dock does (#3328).
         if let label = dict["dockMenu"] {
             let owner = ChromeAppController.delegateName
             guard let menu = NSApp.delegate?.applicationDockMenu?(NSApp) else {
@@ -1005,6 +1026,11 @@ extension AppDelegate {
             menu.update()
             let items = menu.items.filter { !$0.isSeparatorItem }.map { "\($0.title)=\($0.isEnabled ? "on" : "off")" }
             CraLog.note("dock menu \(label): \(items.joined(separator: ", ")) from \(owner)")
+            if let id = dict["pick"] {
+                let row = menu.items.firstIndex { $0.representedObject as? String == id }
+                CraLog.note("dock menu \(label): \(id) \(row == nil ? "isn't there" : "picked")")
+                if let row { menu.performActionForItem(at: row) }
+            }
             return true
         }
         // launchShimmerEnabled=1|0: Settings ▸ System ▸ Environment ▸ "Show launch animation" switched (#2347).

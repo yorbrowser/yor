@@ -89,8 +89,8 @@ const arrowIn = (c: Tint) => (right: number, middle: number) => glyph("arrow.lef
 const badge = (name: string, x: number, y: number, c: Tint) => lift(dot(x + 8.5, y + 8.5, 17, white), 1) + glyph(name, x + 8.5, y + 8.5, 9, c.ink);
 
 /** [ArtLittleWindow, ArtPeek, ArtLinkPage] */
-const little = (c: Tint, x: number, y: number, w = 34, h = 26, toolbar = true) => lift(clip(x, y, w, h, 3, box(x, y, w, h, 0, white)
-  + (toolbar ? lights(x + 3.4, y + 2.1, 0.8) + bar(x + 13.5, y + 1.7, w * 0.4, 2.6, c.theme, o(0.8)) + box(x, y + 6, w, 0.5, 0, black, o(0.1)) : "") + lines(x + 3, y + (toolbar ? 9.5 : 3), 3, w - 10, 1.6, 2)), 2.5, 0.28, 1);
+const little = (c: Tint, x: number, y: number, w = 34, h = 26, toolbar = true, strip = "") => lift(clip(x, y, w, h, 3, box(x, y, w, h, 0, white)
+  + (strip && box(x, y, w, 6, 0, strip)) + (toolbar ? lights(x + 3.4, y + 2.1, 0.8) + bar(x + 13.5, y + 1.7, w * 0.4, 2.6, c.theme, o(0.8)) + box(x, y + 6, w, 0.5, 0, black, o(0.1)) : "") + lines(x + 3, y + (toolbar ? 9.5 : 3), 3, w - 10, 1.6, 2)), 2.5, 0.28, 1);
 const peek = (c: Tint, x = 35, y = 13, w = 34, h = 30, toolbar = true) => { const top = y + (toolbar ? 6 : 0); return lift(clip(x, y, w, h, 3, box(x, y, w, h, 0, white)
   + (toolbar ? dot(x + 3.7, y + 3, 2.4, black, o(0.25)) + bar(x + 6.9, y + 1.8, w * 0.35, 2.4, c.theme, o(0.8)) + glyph("arrow.up.left.and.arrow.down.right", x + w - 4.7, y + 3, 3.6, black, o(0.55)) : "")
   + box(x + 3, top, w - 6, 7, 0, c.ink, o(0.55)) + lines(x + 3, top + 10, 3, w - 10, 1.6, 2)), 2.5, 0.3, 1); };
@@ -197,6 +197,9 @@ const all: Record<string, [Tint, (value: Values) => string]> = {
   stretchLastFavoritesRow: [mint, () => side(mint, 24, [item(26.7, (x, y) => tiles(8, 4, 1.6, 7.5).draw(x, y) + favorite(x, y + 18.2, yellow, 16.2, 7.5) + favorite(x + 17.8, y + 18.2, purple, 16.2, 7.5)), small(green, 0.6, true), small(blue, 0.45)], 40)],
   narrowSidebar: [peach, () => side(peach, 24, [item(5, (x, y) => times(7, (i) => box(x + i * 4.86, y, 3.86, 4, 0.8, white, o(0.55)) + dot(x + i * 4.86 + 1.93, y + 2, 2, logos[i]!))), tiles(8, 4, 1.3, 7.5), small(green, 0.6, true), small(blue, 0.45)], 40)
     + list(["house.fill", "briefcase.fill", "star.fill", "book.fill", "music.note", "leaf.fill"], (name, i) => glyph(name, 30 + i * 5.6, 48, 3.6, i ? black : peach.ink, o(i ? 0.35 : 1)))],
+  folderCardsTodayOnly: [peach, () => side(peach, 18, [row("", 0.5, { h: 7, symbol: "folder" }), row(blue, 0.55, { h: 7, w: 41, indent: 5 }), item(0.6, (x, y) => box(x, y, 46, 0.6, 0, white, o(0.6))),
+    folder([row(green, 0.5, { h: 7, w: 42, indent: 2 }), row(green, 0.6, { h: 7, w: 42, indent: 2, open: true }), row(yellow, 0.45, { h: 7, w: 42, indent: 2 })])])],
+  normalizeSpaceIconSize: [mint, () => side(mint, 18, [row(blue, 0.7, { open: true }), row(red, 0.5)]) + box(21, 41, 46, 9, 3, white, o(0.28)) + glyph("bolt.fill", 34, 45.5, 5.8, mint.ink, o(0.65)) + box(41.6, 43.1, 4.8, 4.8, 1.4, mint.ink, o(0.85)) + `<path d="M54 42.700l3 5.400h-6Z" fill="${mint.ink}"${o(0.65)}/>`],
   folderCards: [sky, () => side(sky, 18, [row(red, 0.55, low), folder([row("", 0.5, { ...inside, symbol: "folder" }), row(green, 0.6, { ...inside, open: true }), row(yellow, 0.45, inside)]), row(purple, 0.65, low)])],
   siteIconsOnFolders: [mint, (value) => { const look = value("siteIconsOnFolders", 0) ? {} : { symbol: "folder" }; return side(mint, 18, [row(blue, 0.5, { ...low, ...look }), folder([row(green, 0.55, { ...inside, ...look }), row(green, 0.6, { ...inside, open: true }), row(yellow, 0.45, inside)]), row(purple, 0.65, low)]); }],
   showLoadedTabsInClosedFolders: [lavender, () => side(lavender, 18, [row(red, 0.55, low), row("", 0.5, { ...low, symbol: "folder" }), row(green, 0.6, { ...low, indent: 5, open: true }), row(yellow, 0.45, { ...low, indent: 5 }), row(blue, 0.65, low)])],
@@ -231,6 +234,7 @@ const all: Record<string, [Tint, (value: Values) => string]> = {
   commandBarRecentRows: [sky, () => command(sky, false, 6)], commandBarRows: [peach, () => command(peach, true, 6)], commandBarCurrentSpaceOnly: [mint, () => command(mint, false, 5, true)],
 
   // Tabs & Links ▸ New tabs.
+  autoTidyTabs: [sky, () => side(sky, 3, [row(red, 0.55, { open: true, h: 7 }), row(yellow, 0.4, { h: 7 }), { h: 4.5, draw: (x, y) => bar(x + 3, y + 2, 18, 2.5, black, o(0.35)) }, row(blue, 0.6, { h: 7 }), row(green, 0.5, { h: 7 })])],
   newTabsAtTop: [lavender, () => side(lavender, 12, [row("", 0.6, { open: true, symbol: "sparkle", ink: lavender.ink }), row(yellow, 0.7), row(green, 0.45), row(blue, 0.8), row(red, 0.55)]) + symbol("arrow.up", 69, 4, 11, lavender.ink)],
   newFoldersAtTop: [lavender, () => side(lavender, 12, [row("", 0.5, { open: true, symbol: "folder", ink: lavender.ink }), row(blue, 0.7), row(red, 0.45), row(green, 0.8), row(yellow, 0.55)]) + symbol("arrow.up", 69, 4, 11, lavender.ink)],
   newTabButtonAtTop: [sky, () => side(sky, 18, [row("", 0.45, { open: true, symbol: "plus", ink: sky.ink }), item(3.6, (x, y) => box(x, y + 1.5, 46, 0.6, 0, white, o(0.6))), row(blue, 0.7), row(red, 0.5), row(green, 0.8)])],
@@ -245,6 +249,7 @@ const all: Record<string, [Tint, (value: Values) => string]> = {
   littleWindowOnOptionCommandClick: [sky, () => win(sky, 5, 6, { w: 60, h: 44 }, linked(sky, 30)) + little(sky, 53, 24, 30, 24) + cursor(30, 22, 7) + keys(["Ctrl", "Alt"], 8, 41)],
   openExternalLinksInLittleWindow: [mint, () => other(5, 8, 40, 40, glyph("envelope.fill", 25, 28, 13, mint.ink, o(0.75))) + symbol("arrow.right", 48, 24, 7, mint.ink) + little(mint, 54, 13, 30, 30)],
   autoHideLittleWindowToolbar: [mint, () => little(mint, 18, 10, 52, 38, false) + sliding(mint, 18, 10, 52, 18) + cursor(48, 5, 7)],
+  littleWindowInSpaceColor: [mauve, () => win(mauve, 5, 4, { rows: 3 }, text(5, 36)) + little(mauve, 40, 18, 44, 30, true, "#5c4a5f")],
   littleWindowArchiveAfter: [mint, () => faded(0.55, little(mint, 6, 13, 30, 30)) + symbol("clock.fill", 30, 8, 9, mint.ink) + symbol("arrow.right", 43, 24, 7, mint.ink) + other(53, 13, 30, 30, glyph("archivebox.fill", 68, 28, 13, mint.ink, o(0.75)), false)],
   peekOnShiftClick: [lavender, () => win(lavender, 9, 5, { dim: true }, linked(lavender)) + peek(lavender) + keys(["Shift"], 6, 42)],
   peekLinksToOtherSites: [lavender, () => win(lavender, 9, 5, { rows: 3, open: 0, dim: true }, linked(lavender)) + symbol("pin.fill", 14.5, 9.5, 4, lavender.ink) + peek(lavender) + symbol("globe", 60, 19, 6, lavender.ink)],

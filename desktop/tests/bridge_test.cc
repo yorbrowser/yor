@@ -3,6 +3,7 @@
 #include "../../engine/chromium/cra_desktop/picture_layout.h"
 #include "../../engine/chromium/cra_desktop/picture_throw.h"
 #include "../../engine/chromium/cra_desktop/picture_tuck.h"
+#include "../../engine/chromium/cra_desktop/save_start.h"
 #include "../../engine/chromium/cra_desktop/tab_order.h"
 
 #include <cmath>
@@ -26,6 +27,9 @@ struct Frame {
 }  // namespace
 
 int main() {
+  // A capture's Save… (#3259): in Downloads the first time, then where the last file went.
+  const std::string none, downloads = "/downloads", shots = "/shots", home = "/home";
+  Expect(SaveStart(none, downloads, home) == downloads && SaveStart(shots, downloads, home) == shots && SaveStart(none, none, home) == home, "a file is saved where the last one went");
   const Tabs tabs{.urls = {{"a", "https://a.test"}, {"b", "https://b.test"}}, .shown = "a"};
   using Ids = std::vector<std::string>;
   Plan plan = PlanPages(tabs, {});
@@ -158,12 +162,14 @@ int main() {
   const auto near = [](const Box& a, const Box& b) {
     return std::abs(a.x - b.x) < 1e-6 && std::abs(a.y - b.y) < 1e-6 && std::abs(a.width - b.width) < 1e-6 && std::abs(a.height - b.height) < 1e-6;
   };
-#define LAYOUT(w, h, back_width, centre, back_, minimize_, close_, address_, track, area)                                   \
+#define LAYOUT(w, h, back_width, centre, back_, minimize_, close_, address_, options_, narrowed_, track, area)                                   \
   {                                                                                                                        \
     const PictureCentre c = CentreOf(w, h), is = centre;                                                                   \
     Expect(c.play_size == is.play_size && c.play == is.play && c.skip_size == is.skip_size && c.skip == is.skip && c.gap == is.gap && c.skips == is.skips, "the centre at " #w); \
     const PictureTopBar bar = TopBarOf(w, back_width, 90);                                                                 \
     Expect(near(bar.back, back_) && near(bar.minimize, minimize_) && near(bar.close, close_) && near(bar.address.value_or(Box{}), address_), "the top bar at " #w); \
+    const PictureTopBar more = TopBarOf(w, back_width, 90, true);                                                          \
+    Expect(near(more.options.value_or(Box{}), options_) && near(more.address.value_or(Box{}), narrowed_) && near(more.minimize, minimize_), "its options at " #w); \
     Expect(near(ScrubberTrack(w, h), track) && (area.height == 0 ? ScrubberArea(w, h).height == 0 : near(ScrubberArea(w, h), area)), "the scrubber at " #w); \
     Expect(LabelsBackToTab(w) == (back_width > 26), "Back to Tab's words at " #w);                                          \
   }

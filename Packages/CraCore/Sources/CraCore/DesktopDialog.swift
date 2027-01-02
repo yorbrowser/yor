@@ -115,6 +115,10 @@ public struct DesktopDialog: Equatable, Sendable {
     public static let clearArchive = DesktopDialog(title: L10n.tr("Are you sure you’d like to Clear Archive?"), message: L10n.tr("This action is permanent."),
                                                    actions: [DialogAction(L10n.tr("Clear Archive"), role: .destructive), .cancel], icon: .archive)
 
+    /// AppDialog.downloadsClearing (#652).
+    public static let clearDownloads = DesktopDialog(title: L10n.tr("Are you sure you’d like to Clear Downloads?"), message: L10n.tr("This only empties the list. Your files stay on your computer."),
+                                                     actions: [DialogAction(L10n.tr("Clear Downloads"), role: .destructive), .cancel])
+
     /// PerformancePane.confirmClear.
     public static let clearPerformance = DesktopDialog(title: L10n.tr("Clear the performance recording?"), message: L10n.tr("This session's numbers are deleted."),
                                                        actions: [DialogAction(L10n.tr("Clear"), role: .destructive), .cancel])

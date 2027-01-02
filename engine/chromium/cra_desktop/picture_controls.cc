@@ -12,6 +12,7 @@
 #include "base/no_destructor.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/timer/timer.h"
 #include "base/values.h"
@@ -28,6 +29,8 @@
 #include "third_party/skia/include/core/SkPathBuilder.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
+#include "ui/menus/simple_menu_model.h"
+#include "ui/base/mojom/menu_source_type.mojom.h"
 #include "ui/compositor/layer.h"
 #include "ui/compositor/scoped_layer_animation_settings.h"
 #include "ui/gfx/canvas.h"
@@ -38,6 +41,7 @@
 #include "ui/gfx/text_utils.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/button/button.h"
+#include "ui/views/controls/menu/menu_runner.h"
 
 namespace cra_desktop {
 namespace {
@@ -76,7 +80,38 @@ void Minimize(const base::RepeatingClosure& leave) {
   }
 }
 
-enum class Glyph { kClose, kMinimize, kBack, kPlay, kPause, kSkipBack, kSkipAhead };
+// The options' two choices: the site's videos stay in their tabs, for today or for good (#3043). This one goes back to its own at once.
+class PictureOptions : public ui::SimpleMenuModel::Delegate {
+ public:
+  explicit PictureOptions(base::RepeatingClosure minimize) : minimize_(std::move(minimize)) {}
+
+  void Open(views::View* from) {
+    model_ = std::make_unique<ui::SimpleMenuModel>(this);
+    model_->AddTitle(Text("Automatic Picture-In-Picture"));
+    model_->AddItem(kToday, Text("Off for Today"));
+    model_->AddItem(kAlways, Text("Off Until I Turn It Back On"));
+    runner_ = std::make_unique<views::MenuRunner>(model_.get(), views::MenuRunner::HAS_MNEMONICS);
+    runner_->RunMenuAt(from->GetWidget(), nullptr, from->GetBoundsInScreen(), views::MenuAnchorPosition::kTopLeft, ui::mojom::MenuSourceType::kMouse);
+  }
+  bool IsOpen() const { return runner_ && runner_->IsRunning(); }
+
+  void ExecuteCommand(int command, int flags) override {
+    content::WebContents* contents = PictureInPictureWindowManager::GetInstance()->GetWebContents();
+    if (const std::string id = contents ? CraView::TabAnywhere(contents) : ""; !id.empty()) {
+      ShellLibrary::Get().Send("", base::WriteJson(base::DictValue().Set("do", "pictureOff").Set("id", id).Set("on", command == kToday)).value_or(""));
+    }
+    // Once the menu is done with: it goes with this window.
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce(&Minimize, minimize_));
+  }
+
+ private:
+  enum { kToday = 1, kAlways };
+  const base::RepeatingClosure minimize_;
+  std::unique_ptr<ui::SimpleMenuModel> model_;
+  std::unique_ptr<views::MenuRunner> runner_;
+};
+
+enum class Glyph { kClose, kMinimize, kOptions, kBack, kPlay, kPause, kSkipBack, kSkipAhead };
 
 // A round, borderless control: a white glyph, a translucent disc under the pointer, lighter while pressed. With words, a pill.
 class PictureButton : public views::Button {
@@ -135,6 +170,11 @@ class PictureButton : public views::Button {
         break;
       case Glyph::kMinimize:
         canvas->DrawLine(at(-4.7, 0), at(4.7, 0), Line(1.9));
+        break;
+      case Glyph::kOptions:
+        for (const int x : {-5, 0, 5}) {
+          canvas->DrawCircle(at(x, 0), 1.5, White());
+        }
         break;
       // A picture going back into its frame.
       case Glyph::kBack: {
@@ -347,6 +387,7 @@ class ArcControls : public PictureControls {
     layer()->SetName("CraPictureControls");
     back_ = AddChildView(std::make_unique<PictureButton>(Glyph::kBack, 13, Text("Back to Tab"), actions_.back));
     minimize_ = AddChildView(std::make_unique<PictureButton>(Glyph::kMinimize, 12, Text("Minimize"), base::BindRepeating(&Minimize, actions_.minimize)));
+    options_ = AddChildView(std::make_unique<PictureButton>(Glyph::kOptions, 12, Text("Automatic Picture-In-Picture"), base::BindRepeating(&ArcControls::ShowOptions, base::Unretained(this))));
     close_ = AddChildView(std::make_unique<PictureButton>(Glyph::kClose, 12, Text("Close"), actions_.close));
     play_ = AddChildView(std::make_unique<PictureButton>(Glyph::kPlay, 28, Text("Play"), actions_.toggle));
     skip_back_ = AddChildView(std::make_unique<PictureButton>(Glyph::kSkipBack, 28, Text("Skip back 15 seconds"), base::BindRepeating(actions_.skip, base::Seconds(-kPictureSkip))));
@@ -369,7 +410,7 @@ class ArcControls : public PictureControls {
 
   void Show(bool on, bool fade) override {
     // They stay while the pointer rests on a button.
-    if (!on && (scrubber_->dragging() || (IsMouseHovered() && std::ranges::any_of(Buttons(), [](const PictureButton* b) { return b->GetVisible() && b->IsMouseHovered(); })))) {
+    if (!on && (menu_.IsOpen() || scrubber_->dragging() || (IsMouseHovered() && std::ranges::any_of(Buttons(), [](const PictureButton* b) { return b->GetVisible() && b->IsMouseHovered(); })))) {
       return;
     }
     if (on == shown_) {
@@ -399,7 +440,9 @@ class ArcControls : public PictureControls {
     const std::u16string address = Address();
     back_->SetWords(LabelsBackToTab(width()) ? Text("Back to Tab") : std::u16string());
     const int wanted = address.empty() ? 0 : gfx::GetStringWidth(address, AddressFont()) + 8;
-    const PictureTopBar bar = TopBarOf(width(), back_->WidthWanted(), wanted);
+    const PictureTopBar bar = TopBarOf(width(), back_->WidthWanted(), wanted, actions_.controller->GetWebContents()->GetLastCommittedURL().SchemeIsHTTPOrHTTPS());
+    options_->SetVisible(bar.options.has_value());
+    options_->SetBoundsRect(Whole(bar.options.value_or(Box{})));
     back_->SetBoundsRect(Whole(bar.back));
     minimize_->SetBoundsRect(Whole(bar.minimize));
     close_->SetBoundsRect(Whole(bar.close));
@@ -430,7 +473,8 @@ class ArcControls : public PictureControls {
 
  private:
   static gfx::FontList AddressFont() { return Words(static_cast<int>(kPictureAddressSize), gfx::Font::Weight::MEDIUM); }
-  std::array<const PictureButton*, 6> Buttons() const { return {back_, minimize_, close_, play_, skip_back_, skip_ahead_}; }
+  void ShowOptions() { menu_.Open(options_); }
+  std::array<const PictureButton*, 7> Buttons() const { return {back_, options_, minimize_, close_, play_, skip_back_, skip_ahead_}; }
 
   // PictureInPictureLayout.address(of:)
   std::u16string Address() const {
@@ -439,7 +483,8 @@ class ArcControls : public PictureControls {
   }
 
   const PictureActions actions_;
-  raw_ptr<PictureButton> back_, minimize_, close_, play_, skip_back_, skip_ahead_;
+  PictureOptions menu_{actions_.minimize};
+  raw_ptr<PictureButton> back_, options_, minimize_, close_, play_, skip_back_, skip_ahead_;
   raw_ptr<PictureScrubber> scrubber_;
   gfx::Rect address_;
   bool shown_ = false;

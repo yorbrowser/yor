@@ -35,6 +35,7 @@ struct LibraryState: Encodable {
     /// Those of the downloads a click previews, in their order.
     var pictures: [MediaState.File]?
     var canClear: Bool
+    var canClearDownloads: Bool
     var media: MediaState?
     var boosts: [DesktopBoosts.Row]?
     var easels: EaselTiles?
@@ -83,7 +84,7 @@ extension Shell {
         return .init(page: page, pages: DesktopLibrary.offered(incognito: incognito).map { .init(id: $0, title: $0.title) }, fromHidden: !sidebarVisible,
                      prompt: page.searchPrompt, query: library.query, hasFilter: library.hasFilter, filterActive: library.filterActive,
                      filter: questions.map { .init(title: page == .archive ? L10n.tr("Filter Archived Tabs") : L10n.tr("Filter Downloads…"), questions: $0) },
-                     days: days, more: more, empty: empty.map { .init(title: $0.title, detail: $0.detail) }, pictures: page == .downloads ? libraryPictures.map { MediaState.File($0, now: now) } : nil, canClear: !store.shownArchive.isEmpty,
+                     days: days, more: more, empty: empty.map { .init(title: $0.title, detail: $0.detail) }, pictures: page == .downloads ? libraryPictures.map { MediaState.File($0, now: now) } : nil, canClear: !store.shownArchive.isEmpty, canClearDownloads: canClearDownloads,
                      media: mediaState(files, now: now), boosts: boosts, easels: easels,
                      besideLeaves: LibraryClickBeside.leaves(setting: store.settings.libraryClickBesideCloses, libraryOpen: true, button: .left, control: false, place: .page,
                                                              sheetOrMenuOpen: false, commandBarOpen: false, broughtCraForward: false) ? true : nil)
@@ -150,6 +151,9 @@ extension Shell {
                 store.createTab(url: url, title: archived.item.displayTitle, select: true, window: window)
                 leaveLibrary()
             }
+        case "clearDownloads":
+            guard canClearDownloads else { return false }
+            clearDownloads()
         // The toast's click.
         case "view":
             guard let id = command.id, store.item(id)?.isTab == true else { return false }

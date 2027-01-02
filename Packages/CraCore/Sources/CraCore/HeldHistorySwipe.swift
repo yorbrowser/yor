@@ -66,6 +66,17 @@ public struct HeldHistorySwipe {
         }
     }
 
+    /// How far a Magic Mouse's finger has gone, in the trackpad's measure, for the scroll points it has sent since the
+    /// list opened (#3109). Its events carry no place on the mouse. A row of a short list is then 40 points.
+    /// `inverted`: natural scrolling, where the points follow the finger.
+    public static func mouseTravel(_ points: CGSize, inverted: Bool) -> CGPoint {
+        let share: CGFloat = (inverted ? 1 : -1) / 500
+        return CGPoint(x: points.width * share, y: -points.height * share)
+    }
+
+    /// Whether letting go of a Magic Mouse's swipe navigates, for AppKit's amount (-1 to 1): Chromium's 0.3.
+    public static func mouseIsFarEnough(_ amount: CGFloat) -> Bool { abs(amount) >= 0.3 }
+
     private let direction: BackForwardMenu.Direction
     private let rows: Int
     private let inverted: Bool

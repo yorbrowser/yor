@@ -36,10 +36,10 @@ test("previews_test", async () => {
   await until("its menu makes it a favorite", () => ui.eval(`(() => { const b = [...document.querySelectorAll("[role=menuitem]")].find((e) => e.textContent.trim() === "Add to Favorites"); b?.click(); return !!b; })()`));
   await until("it counts to its meeting", () => ui.eval(`document.querySelector("${tile} small")?.textContent.endsWith("m ago")`));
   if (cookie !== "who=me") throw new Error(`read as the person: ${cookie}`);
-  await until("and the meeting shows", () => ui.eval(`!!document.querySelector(".sitePreview.meeting")?.textContent.includes("Stand-up")`));
+  await until("and the meeting shows", () => ui.eval(`!!document.querySelector("[data-meeting]")?.textContent.includes("Stand-up")`));
   picture("meeting");
   await until("the hidden page is gone", async () => !(await list()).some((t) => t.url.includes("/embed")));
-  await ui.eval(`document.querySelector(".sitePreview .dismiss").click()`);
+  await ui.eval(`document.querySelector("[data-meeting] .dismiss").click()`);
 
   // Another tab, then the pointer on the favorite.
   await ui.key("t", 84, { ctrl: true });

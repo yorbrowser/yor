@@ -16,11 +16,15 @@ public struct DesktopSync: Equatable, Sendable {
     public var transferring: Bool
     /// What the last action came to, in place of the footnote.
     public var notice: String?
+    /// "Sync settings" (#3310): off, this computer keeps its own. And whether the switch can move now.
+    public var syncsSettings: Bool
+    public var canChangeSettings: Bool
 
     public init(folder: String? = nil, error: String? = nil, asks: Bool = false, arriving: Bool = false, lastSync: Date? = nil, otherDevices: [String] = [],
-                transferring: Bool = false, notice: String? = nil) {
+                transferring: Bool = false, notice: String? = nil, syncsSettings: Bool = true, canChangeSettings: Bool = false) {
         (self.folder, self.error, self.asks, self.arriving) = (folder, error, asks, arriving)
         (self.lastSync, self.otherDevices, self.transferring, self.notice) = (lastSync, otherDevices, transferring, notice)
+        (self.syncsSettings, self.canChangeSettings) = (syncsSettings, canChangeSettings)
     }
 
     /// What a folder is picked for, its panel's title and the row's button.
@@ -36,8 +40,11 @@ public struct DesktopSync: Equatable, Sendable {
         }
     }
 
-    public static let stop = "syncStop"
-    static var footnote: String { L10n.tr("Spaces, tabs, settings and shortcuts sync. Logins and history stay on each computer.") }
+    public static let stop = "syncStop", settings = "syncSettings"
+    private var footnote: String {
+        folder == nil || syncsSettings ? L10n.tr("Spaces, tabs, settings and shortcuts sync. Logins and history stay on each computer.")
+            : L10n.tr("Spaces, tabs and shortcuts sync. Settings, logins and history stay on each computer.")
+    }
 
     /// `home`: the user's folder, written "~".
     func section(home: String, now: Date) -> DesktopSettings.Section {
@@ -45,6 +52,8 @@ public struct DesktopSync: Equatable, Sendable {
         var rows: [Row] = []
         if let folder {
             rows.append(Row(id: Self.stop, title: L10n.tr("Sync folder"), detail: Self.shown(folder, home: home), value: "", button: L10n.tr("Stop Syncing")))
+            rows.append(Row(id: Self.settings, title: L10n.tr("Sync settings"), detail: L10n.tr("Turn off to keep this computer’s settings its own."), value: syncsSettings ? "on" : "off",
+                            busy: canChangeSettings ? nil : true))
             rows.append(Row(id: "syncStatus", title: status(now: now), detail: "", value: "",
                             note: otherDevices.isEmpty ? "" : L10n.tr("Also on \(otherDevices.joined(separator: ", "))"), failed: error != nil))
         } else {
@@ -52,7 +61,7 @@ public struct DesktopSync: Equatable, Sendable {
         }
         rows.append(Row(id: "settingsFile", title: L10n.tr("Settings file"), detail: "", value: "",
                         buttons: [.init(value: Pick.export.rawValue, title: L10n.tr("Export…")), .init(value: Pick.import.rawValue, title: L10n.tr("Import…"))], busy: transferring))
-        return .init(title: L10n.tr("Sync"), rows: rows, footnote: notice.map { Self.words($0) } ?? Self.footnote)
+        return .init(title: L10n.tr("Sync"), rows: rows, footnote: notice.map { Self.words($0) } ?? footnote)
     }
 
     /// A path as the Mac writes one: the user's folder is "~".
@@ -102,6 +111,12 @@ extension DesktopDialog {
         .init(title: L10n.tr("Import these settings?"),
               message: describe(found) + " " + L10n.tr("Importing replaces this computer’s sidebar, settings and shortcuts, and adds its easels without removing any of this computer’s."),
               actions: [DialogAction(L10n.tr("Import")), .cancel])
+    }
+
+    /// SyncSection.askToSyncSettings: syncing settings again replaces this computer's own.
+    public static var useSyncedSettings: DesktopDialog {
+        .init(title: L10n.tr("Use your synced settings on this computer?"), message: L10n.tr("They replace the settings on this computer."),
+              actions: [DialogAction(L10n.tr("Use Synced Settings")), .cancel])
     }
 
     private static func describe(_ s: SyncBundleSummary) -> String {

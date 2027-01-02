@@ -1,7 +1,7 @@
 // What is dragged over the window: the row or what came from outside, where it would land, and what letting it go does.
 import numbers from "./drag.json";
 import { dropped, isOutside, landing, markRow, rowFrom, scrolls, type Carried, type Place } from "./drop";
-import { hand } from "./hand.svelte";
+import { carded, gapsOpen, hand } from "./hand.svelte";
 import { lifted as fingers } from "./touch";
 import { between, keep } from "./gap";
 import { moves } from "./motion";
@@ -164,26 +164,26 @@ export function departs(event: DragEvent) {
 }
 
 /** A row, and its place in its list. `live`: in a live folder. `shown`: its page is the one in the window. */
-interface Listed { row: Row; list: string; index: number; live: boolean; shown: boolean }
+interface Listed { row: Row; list: string; index: number; live: boolean; shown: boolean; pinned: boolean }
 /** On cards a row is found where it is at rest, not where the gap moved it. */
 const listed = new WeakMap<Element, () => Listed>();
 export const listing = (of: () => Listed) => (node: Element) => { listed.set(node, of); return () => { listed.delete(node); }; };
-const gaps = () => hand.cards && !!drag.id;
+const gaps = () => gapsOpen() && !!drag.id;
 let onItself = false;
 
 /** The pointer over a row of `list`. */
-export function overRow(event: DragEvent, row: Row, list: string, index: number, live: boolean, shown: boolean) {
+export function overRow(event: DragEvent, row: Row, list: string, index: number, live: boolean, shown: boolean, pinned: boolean) {
   if (!drag.id && !drag.outside || gaps()) return;
   event.stopPropagation();
   drag.listed = true;
   copying = copies(event) && !!drag.tab && drag.rows.length === 1;
   const node = event.currentTarget as HTMLElement, nav = node.closest("nav"), box = node.getBoundingClientRect();
   if (nav) scrollNear(event, nav);
-  onto({ row, list, index, live, shown }, (event.clientY - box.y) / box.height, event.clientX < box.x + box.width / 2);
+  onto({ row, list, index, live, shown, pinned }, (event.clientY - box.y) / box.height, event.clientX < box.x + box.width / 2);
   // A row dropped where nothing changes is no refusal; a link goes on to what takes it.
   if (drag.id || drag.over) event.preventDefault();
 }
-function onto({ row, list, index, live, shown }: Listed, share: number, leading: boolean) {
+function onto({ row, list, index, live, shown, pinned }: Listed, share: number, leading: boolean) {
   const carried: Carried = {
     what: drag.outside ? "link" : drag.tab && !hand.moves && drag.rows.every((r) => !r.folder && !r.split) ? "tabs" : "rows", count: drag.rows.length || 1,
     at: drag.from === list && !copying ? drag.at : undefined, folder: drag.rows.some((r) => r.folder), tidy: drag.rows.some((r) => r.kind === "tabs"),
@@ -193,7 +193,7 @@ function onto({ row, list, index, live, shown }: Listed, share: number, leading:
   // Opened, a folder would draw anew the row in sight under it that is on its way, whose drag would never end.
   const kept = !!row.peeked?.some((p) => drag.own.has(p.row.id));
   function settle() {
-    const { place, holds, opens } = landing(carried, under, share, rested && held === row.id, hand.most, hand.cards);
+    const { place, holds, opens } = landing(carried, under, share, rested && held === row.id, hand.most, carded(pinned));
     hold(holds ? row.id : undefined, settle);
     springs(opens && !kept ? row.id : undefined);
     if (place === "split") {
@@ -281,7 +281,7 @@ export function land(event: DragEvent, send: Send) {
   // A click whose pointer slipped is a click still (#7).
   const slips = !!tab && rows.length < 2 && (event.target as Element).closest?.<HTMLElement>("[data-row]")?.dataset.row === id || !!tab && gaps() && onItself;
   if (!over && !combine && !slips) refused();
-  if (over && hand.cards && id) drag.settles = drag.own;
+  if (over && gapsOpen() && id) drag.settles = drag.own;
   letGo = combine?.row ?? over?.list;
   endDrag();
   if (outside) {

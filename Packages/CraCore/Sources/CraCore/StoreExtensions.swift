@@ -8,6 +8,8 @@ public struct StoreExtension: Equatable, Sendable {
     public let version: String
     /// Its own picture, as the file has it.
     public let icon: Data?
+    /// The browser's profile folders that have it, for its settings and sign-ins (DesktopExtensionData).
+    public var profiles: Set<String> = []
     public init(id: String, name: String, version: String = "", icon: Data? = nil) { (self.id, self.name, self.version, self.icon) = (id, name, version, icon) }
     public var page: String { "https://chromewebstore.google.com/detail/\(id)" }
 }

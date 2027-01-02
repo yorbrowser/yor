@@ -281,6 +281,7 @@ extension Shell {
         case .setSetting where command.title == "clearData":
             settingsPage = nil
             store.createTab(url: BrowsingDataClear.pageURL)
+        case .setSetting where command.title == DesktopSync.settings: return syncSettings(command.url ?? "")
         case .setSetting where command.title == DesktopSync.stop: shared.sync.disable()
         case .setSetting where command.title.flatMap(DesktopSync.Pick.init) != nil: if let what = command.title.flatMap(DesktopSync.Pick.init) { pick(what) }
         case .folderPicked: return picked(command)

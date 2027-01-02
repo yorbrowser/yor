@@ -267,6 +267,14 @@ extension SoftwareUpdater {
     /// This launch ends before prepareLaunchFlags: the next one isn't the automatic restart's.
     static func forgetAutomaticRestart(defaults: UserDefaults = .standard) { defaults.removeObject(forKey: Keys.autoRelaunch) }
 
+    /// Whether the update the last Cra noted has yet to take this one's place. The arguments are the tests'.
+    static func updateIsComing(environment: [String: String] = ProcessInfo.processInfo.environment, defaults: UserDefaults = .standard,
+                               bundleID: String? = Bundle.main.bundleIdentifier,
+                               build: String? = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String) -> Bool {
+        UpdateMarker.isOurs(dataFolder: environment["CRA_DATA_DIR"], bundleID: bundleID)
+            && UpdateMarker.isStillComing(noted: defaults.string(forKey: Keys.pendingBuild), running: build)
+    }
+
     /// Reads what the launch before this one noted: an update it was about to start (UpdateMarker), and that the restart was
     /// automatic. The arguments are the tests'.
     func prepareLaunchFlags(environment: [String: String] = ProcessInfo.processInfo.environment, defaults d: UserDefaults = .standard,

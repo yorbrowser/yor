@@ -61,6 +61,7 @@ struct SafeStorageTests {
     static func main() {
         run("automaticRelaunchNeedsTheExistingItem", automaticRelaunchNeedsTheExistingItem)
         run("automaticRelaunchStartsWithoutAnItem", automaticRelaunchStartsWithoutAnItem)
+        run("aLaunchWithAnUpdateComingReadsTheKeyFirst") { try aLaunchWithAnUpdateComingReadsTheKeyFirst() }
         run("onlyAnAbsentItemIsMissing", onlyAnAbsentItemIsMissing)
         run("markerWriteFailureStillSetsUsesKeychain", markerWriteFailureStillSetsUsesKeychain)
         run("prepareWithAndWithoutMarkerWhenProfileBusy", prepareWithAndWithoutMarkerWhenProfileBusy)
@@ -207,6 +208,25 @@ struct SafeStorageTests {
             expect(SafeStorage.usesKeychain, "the profile is the Keychain's")
             expect(SafeStorage.canStartChromium(automaticUpdate: true) { .missing }, "a missing item doesn't keep Cra closed")
             expect(!SafeStorage.canStartChromium(automaticUpdate: true) { .refused }, "one that is there and refused does")
+            // The flags page's Relaunch (#3313): Chromium starts Cra again by itself, and deletes what it can't decrypt.
+            expect(!SafeStorage.canStartChromium(automaticUpdate: false, restartedByChromium: true) { .refused }, "a refused item stops Chromium's own restart")
+            expect(SafeStorage.canStartChromium(automaticUpdate: false, restartedByChromium: true) { .found(testSecret) }, "a readable one lets it start")
+        }
+    }
+
+    // promise: #3313
+    // An update has yet to install under this Cra: its key is read before Chromium starts, not when Chromium first needs it.
+    private static func aLaunchWithAnUpdateComingReadsTheKeyFirst() throws {
+        try withTempDir { root in
+            SafeStorage.prepare(profileIsFree: true, root: root, canMigrate: { true }, readSecret: { testSecret })
+            SafeStorage.prepare(profileIsFree: true, root: root, canMigrate: { false }, readSecret: { fatalError("unexpected migration") })
+            var reads = 0
+            func opens(_ secret: SafeStorage.StoredSecret, coming: Bool) -> Bool {
+                SafeStorage.canStartChromium(automaticUpdate: false, updateIsComing: coming) { reads += 1; return secret }
+            }
+            expect(opens(.found(testSecret), coming: true) && reads == 1, "the key is read while this Cra is still the one on disk")
+            expect(!opens(.refused, coming: true), "a refused one keeps Chromium from dropping what it can't decrypt")
+            expect(opens(.refused, coming: false) && reads == 2, "with no update coming Chromium asks for it itself")
         }
     }
 

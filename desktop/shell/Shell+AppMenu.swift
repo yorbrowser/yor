@@ -108,7 +108,7 @@ extension Shell {
         }
         return .init(selection: selection, tabs: store.visibleTabCount(in: space, upTo: 2, window: window, including: selected),
                      clearableToday: store.todayHasClearable(playing: audible, windowID: window), resettablePinned: !pinnedTabsAway.isEmpty,
-                     window: store.isBlank(window: window) ? .blank : incognito ? .incognito : .normal, makingSpace: makingSpace, cards: store.settings.folderCards)
+                     window: store.isBlank(window: window) ? .blank : incognito ? .incognito : .normal, makingSpace: makingSpace, cards: store.settings.cards(inToday: false))
     }
 }
 

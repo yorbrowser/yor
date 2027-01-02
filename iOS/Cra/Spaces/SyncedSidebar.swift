@@ -24,6 +24,7 @@ enum SyncedSidebar {
         var pins: PhonePins
         /// The Mac's Settings ▸ Tabs ▸ "More folder icons", which decides how its folders' icons are drawn (#1446).
         var moreFolderIcons = true
+        var sidebar: MobileShareInbox.Sidebar?
 
         var shown: SidebarDocument { pins.applied(to: document, handled: handled, now: Date()) }
     }
@@ -35,7 +36,7 @@ enum SyncedSidebar {
 
     /// The iCloud Documents container's folder with the Mac's bundle, and this phone's pins beside it. `-CraSyncDir demo`
     /// keeps its pins in the launch's data folder.
-    private static var documents: URL? {
+    static var documents: URL? {
         if let path = LaunchOptions.value("CraSyncDir") {
             if path == "demo" { return LaunchOptions.dataDirectory.appendingPathComponent("demo-sync", isDirectory: true) }
             return URL(fileURLWithPath: path, isDirectory: true)
@@ -135,17 +136,22 @@ enum SyncedSidebar {
     private static func remember(_ found: Found) -> State {
         guard let read = found.mac else { return found.state }
         mac = read
-        keepSpacesForTheShareSheet(read.document)
+        keepSpacesForTheShareSheet(read)
         NotificationCenter.default.post(name: changed, object: nil)
         return .spaces(read.shown)
     }
 
-    /// The share extension can't read the Mac's sidebar: the Spaces go into the App Group's inbox for its picker (#829).
-    private static func keepSpacesForTheShareSheet(_ document: SidebarDocument) {
-        let spaces = MobileSpaces.orderedSpaces(in: document).map { MobileShareInbox.MacSpace(id: $0.id, title: $0.title, emoji: $0.emoji, symbol: $0.symbol) }
-        DispatchQueue.global(qos: .utility).async {
+    private static let sharing = DispatchQueue(label: "dk.kildahl.cra.share-picker", qos: .utility)
+
+    private static func keepSpacesForTheShareSheet(_ read: Mac) {
+        let spaces = MobileSpaces.orderedSpaces(in: read.document).map { MobileShareInbox.MacSpace(id: $0.id, title: $0.title, emoji: $0.emoji, symbol: $0.symbol) }
+        let sidebar = read.sidebar
+        sharing.async {
             guard let folder = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: MobileShareInbox.appGroup) else { return }
-            MobileShareInbox.update(in: folder) { (inbox: inout MobileShareInbox) in inbox.macSpaces = spaces }
+            MobileShareInbox.update(in: folder, wait: 3) { inbox in
+                inbox.macSpaces = spaces
+                inbox.sidebar = sidebar
+            }
         }
     }
 
@@ -374,8 +380,13 @@ enum SyncedSidebar {
            manager.fileExists(atPath: folder.appendingPathComponent(SettingsSync.placeholderName(for: SettingsSync.settingsName)).path) {
             try? manager.startDownloadingUbiquitousItem(at: settings)
         }
-        return found(document, handled: Set(manifest.map { Array($0.phonePinsHandled.keys) } ?? []), in: pins,
-                     moreFolderIcons: MobileSpaces.macMoreFolderIcons(settings: coordinatedRead(settings)))
+        var result = found(document, handled: Set(manifest.map { Array($0.phonePinsHandled.keys) } ?? []), in: pins,
+                           moreFolderIcons: MobileSpaces.macMoreFolderIcons(settings: coordinatedRead(settings)))
+        if SharePinZone.enabled {
+            let hash = manifest?.files[SettingsSync.sidebarName]
+            result.mac?.sidebar = .init(hash: hash == SidebarBundle.hash(data) ? hash : nil, unlocked: SharePins.unlocked(in: document))
+        }
+        return result
     }
 
     private static func found(_ document: SidebarDocument, handled: Set<UUID>, in folders: [URL], moreFolderIcons: Bool) -> Found {

@@ -49,6 +49,19 @@
   {"name": "edge 10", "in": {"page":{"height":0.0401,"width":13,"x":0.01,"y":-0.01},"screen":{"height":0.009,"width":0.009,"x":-0.5,"y":0.0501},"self":{"direction":"forward","inverted":false,"rows":360,"startY":0.02,"travel":{"x":61,"y":0.01}}}, "out": {"menu":"null","track":"null"}},
   {"name": "edge 11", "in": {"page":{"height":0.86,"width":0.002,"x":0.035,"y":0.035},"screen":{"height":0.1551,"width":3,"x":0.04,"y":0.012},"self":{"direction":"forward","inverted":true,"rows":1440,"startY":0.035,"travel":{"x":0.035,"y":-0.965}}}, "out": {"menu":"null","track":"null"}}
 ]},
+{"id": "HeldHistorySwipe.mouseIsFarEnough(_:)", "takes": [["amount", "CGFloat"]], "gives": "Bool", "cases": [
+  {"name": "edge 1", "in": {"amount":25}, "out": true},
+  {"name": "edge 2", "in": {"amount":-0.506}, "out": true},
+  {"name": "edge 3", "in": {"amount":0.29}, "out": false}
+]},
+{"id": "HeldHistorySwipe.mouseTravel(_:inverted:)", "takes": [["points", "CGSize"], ["inverted", "Bool"]], "gives": "CGPoint", "cases": [
+  {"name": "edge 1", "in": {"inverted":false,"points":{"height":499,"width":12}}, "out": {"x":-0.024,"y":0.998}},
+  {"name": "edge 2", "in": {"inverted":false,"points":{"height":1.006,"width":9}}, "out": {"x":-0.018000000000000002,"y":0.002012}},
+  {"name": "edge 3", "in": {"inverted":true,"points":{"height":3,"width":82}}, "out": {"x":0.164,"y":-0.006}},
+  {"name": "edge 4", "in": {"inverted":false,"points":{"height":0,"width":0}}, "out": {"x":0,"y":0}},
+  {"name": "edge 5", "in": {"inverted":true,"points":{"height":0,"width":1.1}}, "out": {"x":0.0022,"y":0}},
+  {"name": "edge 6", "in": {"inverted":true,"points":{"height":648.513,"width":63.99}}, "out": {"x":0.12798,"y":-1.297026}}
+]},
 {"id": "HeldHistorySwipe.rows(history:direction:)", "takes": [["history", "String"], ["direction", "BackForwardMenu.Direction"]], "gives": "[BackForwardMenu.Row]", "cases": [
   {"name": "edge 1", "in": {"direction":"forward","history":"NULL"}, "out": []},
   {"name": "edge 2", "in": {"direction":"back","history":"url"}, "out": []},

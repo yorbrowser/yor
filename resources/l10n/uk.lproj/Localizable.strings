@@ -3698,3 +3698,17 @@
 "Copy Link to Easel" = "Скопіювати посилання на полотно";
 "Copied Group URL" = "URL-адресу групи скопійовано";
 "Clicking one opens its saved page in a new tab. The pin stays unchanged." = "Клацання закріпленої вкладки відкриває її збережену сторінку в новій вкладці. Закріплена вкладка не змінюється.";
+"Wait until sync is done, then try again." = "Дочекайтеся завершення синхронізації і спробуйте ще раз.";
+"Spaces, tabs and shortcuts sync. Settings, logins and history stay on each Mac." = "Синхронізуються простори, вкладки та гарячі клавіші. Налаштування, облікові записи й історія залишаються на кожному Mac.";
+"Use your synced settings on this Mac?" = "Використати синхронізовані налаштування на цьому Mac?";
+"They replace the settings on this Mac." = "Вони замінять налаштування на цьому Mac.";
+"Use Synced Settings" = "Використати синхронізовані налаштування";
+"Turn “%@” into Space" = "Перетворити «%@» на простір";
+"Tidy new tabs automatically" = "Автоматично впорядковувати нові вкладки";
+"New tabs are grouped by topic while you browse." = "Нові вкладки групуються за темами, поки ви переглядаєте сторінки.";
+"Sync settings" = "Синхронізувати налаштування";
+"Turn off to keep this Mac’s settings its own." = "Вимкніть, щоб цей Mac мав власні налаштування.";
+"Clear Downloads" = "Очистити завантаження";
+"Are you sure you’d like to Clear Downloads?" = "Справді очистити завантаження?";
+"This only empties the list. Your files stay on your Mac." = "Буде очищено лише список. Файли залишаться на вашому Mac.";
+"Copied Link" = "Посилання скопійовано";

@@ -22,7 +22,7 @@
   import { tintOf, tintOfEmoji } from "./tints.svelte";
   import type { Command, Download, Row, ShellState, Space, WindowTold } from "./host";
   import WindowButtons from "./WindowButtons.svelte";
-  import { clickFavorite, clickHeader, hand } from "./hand.svelte";
+  import { clickFavorite, clickHeader, hand, held, keysHeld, leavesList, usesList } from "./hand.svelte";
   import { tip } from "./hangs";
   import BarGlyph from "./BarGlyph.svelte";
   import FavoritesCard from "./FavoritesCard.svelte";
@@ -57,7 +57,9 @@
   import PeekBadge from "./PeekBadge.svelte";
   import SplitTile from "./SplitTile.svelte";
   import SidePin from "./SidePin.svelte";
+  import MeetingRow from "./MeetingRow.svelte";
   import SpaceIcon from "./SpaceIcon.svelte";
+  import { evenHeader } from "./picture";
   import Tidy from "./Tidy.svelte";
   import TabRow from "./TabRow.svelte";
 
@@ -76,7 +78,9 @@
   } = $props();
   $effect.pre(() => { marks.all = shell.pluginIcons ?? {}; });
   // With tabs picked, the open one shows as the others do unless it is one of them.
-  $effect.pre(() => { hand.picks = shell.picks?.ids ?? []; hand.canSplit = !!tab && (!!tab.easel || !!tab.url && tab.url !== "about:blank"); hand.cards = !!shell.cards; hand.most = shell.splitMost ?? 4; hand.moves = shell.dragMoves; hand.panes = shell.panes && shell.panes.panes.length > 1 ? shell.panes.panes.map((p) => p.id) : []; hand.closeKeys = shell.tipKeys?.closeTab; });
+  const heldThere = $derived(shell.held);
+  $effect.pre(() => { held.ctrl = heldThere === 1; held.alt = heldThere === 2; });
+  $effect.pre(() => { hand.picks = shell.picks?.ids ?? []; hand.canSplit = !!tab && (!!tab.easel || !!tab.url && tab.url !== "about:blank"); hand.cards = !!shell.cards; hand.today = !!shell.cardsToday; hand.even = !!shell.evenIcons; hand.most = shell.splitMost ?? 4; hand.moves = shell.dragMoves; hand.panes = shell.panes && shell.panes.panes.length > 1 ? shell.panes.panes.map((p) => p.id) : []; hand.closeKeys = shell.tipKeys?.closeTab; });
   const blank = () => { if (shell.picks) send({ do: "picks", title: "clear" }); };
   const perform = (title: string) => send({ do: "perform", title });
   // SidebarHeaderLayout: under 212 pt, beside the circles, ••• has the toggle and Reload; without Back and Forward there the toggle stays, smaller.
@@ -290,7 +294,7 @@
   });
 </script>
 
-<svelte:window ondragovercapture={edges} ondragleavecapture={(e) => { if (!e.relatedTarget) edges(); }} onkeydown={(e) => pastes(e)} onkeyup={(e) => pastes(e)} />
+<svelte:window ondragovercapture={edges} ondragleavecapture={(e) => { if (!e.relatedTarget) edges(); }} onkeydown={(e) => { keysHeld(e); pastes(e); }} onkeyup={(e) => { keysHeld(e); pastes(e); }} onblur={() => { held.ctrl = held.alt = false; }} />
 
 {#snippet newTab()}<button class={["new", { active: shell.bar && !shell.bar.push.text && (!space.selectedTab || tab), ringed: shell.ring === "newTab" }]} onpointerenter={(e) => pastes(e, true)} onpointermove={(e) => pastes(e, true)} onpointerleave={(e) => pastes(e, false)}
   onclick={(e) => (shell.newTabPaste && e.ctrlKey ? send({ do: "newTabPaste" }) : perform("newTab"))}>{#if shell.newTabPaste}<PermissionGlyph name="doc.on.clipboard" /><span>{shell.newTabPaste.title}<small>{shell.newTabPaste.text}</small></span>{:else}<Icon name="plus" line={1.5} />{t("New Tab")}{/if}</button>{/snippet}
@@ -337,11 +341,12 @@
         {/if}
         <!-- [FavoritesDropStrip] -->
         {#if space.favorites.length}<div class={["toFavorites", { aimed: drag.over?.row === "strip" }]} role="presentation" ondragover={(e) => { if (canFavorite && !space.favorites.some((f) => f.id === drag.id)) overPlace(e, space.favoritesList, space.favorites.length, "strip"); }}>{#if drag.over?.row === "strip"}<svg aria-hidden="true"><rect x="0.5" y="0.5" /></svg>{t("Add to Favorites")}{/if}</div>{/if}
+        {#if shell.meeting && !space.locked && space.favorites.some((f) => f.id === shell.meeting!.id)}<MeetingRow meeting={shell.meeting} dark={space.palette.dark} {send} />{/if}
         {#if shell.moveTo}<h1 class="blank" oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(space, shell), e.clientX, e.clientY); }}>
           <span class="name">{space.title}</span><button class="moveTo" onclick={(e) => open(spaceMenu(space, shell), e.clientX, e.clientY)}>{t("Move to…")}</button>
         </h1>{:else if !space.headerHidden}<h1 class={{ pins: pins(space), folded: space.folded, bareName: bareName(space), lit: shell.renaming === space.id || menuOpen && menuOf === space.id, band: drag.over?.row === "name" && takes(space) }}
             ondragover={(e) => { if (canFavorite) overName = true; if (!takes(space)) return; overPlace(e, space.pinnedList, 9999, "name"); }} oncontextmenu={(e) => { e.preventDefault(); menuFor(space, e.clientX, e.clientY); }}>
-          <span class="emoji" data-icon="sidebar {space.id}"><SpaceIcon icon={space} size={13} /></span>
+          <span class="emoji" data-icon="sidebar {space.id}"><SpaceIcon icon={space} size={13} even={hand.even ? evenHeader : undefined} /></span>
           {#if pins(space)}<svg class="chevron" width="20" height="20" viewBox="-10 -10 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M-4.800-2.400 0 2.400 4.800-2.400" /></svg>{/if}
           {#if shell.renaming === space.id}<Rename id={space.id} title={space.title} {send} /><span class="done">{t("Done")}</span>{:else}
             <button class="name" onclick={() => clickHeader(space, send)}>{space.title}</button>
@@ -349,7 +354,7 @@
         </h1>{/if}
         {#if space.locked}<div class="lock"><LockedSpace {space} {send} /></div>{:else}
         <Slides list={lists[space.id]} pinned={space.pinned} today={space.today} more={pinHere(space) ? "pin" : ""} />
-        <nav bind:this={lists[space.id]} data-space={space.id} class={{ carrying: !!drag.id || !!drag.outside, bare: space.headerHidden && !space.favorites.length, headless: space.headerHidden && !!space.favorites.length, pins: space.pinned.length > 0, noToday: !space.today.length && !drag.id && !drag.outside }} aria-label={space.title}>
+        <nav bind:this={lists[space.id]} data-space={space.id} onpointermovecapture={(e) => { keysHeld(e); usesList(send); }} ondragovercapture={() => usesList(send)} onpointerleave={() => leavesList(send)} class={{ carrying: !!drag.id || !!drag.outside, bare: space.headerHidden && !space.favorites.length, headless: space.headerHidden && !!space.favorites.length, pins: space.pinned.length > 0, noToday: !space.today.length && !drag.id && !drag.outside }} aria-label={space.title}>
           {#each [band(space)] as b (b?.part)}{#if b}<i class="band" data-part={b.part} style:top="{b.top}px" style:bottom={b.bottom} transition:fade={{ duration: 200 }}></i>{/if}{/each}
           {#if hand.cards}<DropGap list={lists[space.id]} />{/if}
           <DropLine list={lists[space.id]} />
