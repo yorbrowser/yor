@@ -419,6 +419,8 @@ struct ShellState: Encodable {
         /// Its pinned tabs are folded under its name.
         var folded: Bool?
         var places: [SpaceMenuState.Place] = []
+        /// With Cards in Today only, Move to Folder ▸ of a pinned tab.
+        var folders: [SpaceMenuState.Place]?
     }
     var window: UUID
     var incognito: Bool
@@ -517,6 +519,10 @@ struct ShellState: Encodable {
     var hidesDock: Bool?
     /// Folders are cards, and called groups.
     var cards: Bool?
+    /// Cards in Today only: Pinned keeps Arc's folders.
+    var cardsToday: Bool?
+    /// Normalize space icon sizes.
+    var evenIcons: Bool?
     /// A Today tab's "New Header with 1 Item", where headers are made by hand (#2526).
     var newHeader: String?
     /// Panes a split holds, where that isn't Arc's four.
@@ -965,13 +971,13 @@ final class Shell {
                                 favoritesList: space.favoritesContainerID, pinnedList: space.pinnedContainerID,
                                 todayList: space.todayContainerID,
                                 favorites: rows(store.shownFavoritesID(of: space)), lent: lent(space), sharedFavorites: store.children(of: store.shownFavoritesID(of: space)).first.flatMap { store.profileList(ofItem: $0.id) } != nil ? true : nil, favoritesCard: favoritesCard(space), pinned: rows(space.pinnedContainerID),
-                                today: rows(space.todayContainerID), tidy: tidyState(of: space.id), liveFolders: liveFolderKinds(in: space.id), menu: menu(of: space), containers: containerMenu(of: space), headerHidden: store.hidesSpaceHeader(space.id) ? true : nil, folded: store.isPinnedCollapsed(space.id) && !store.children(of: space.pinnedContainerID).isEmpty ? true : nil, places: places(in: space))
+                                today: rows(space.todayContainerID), tidy: tidyState(of: space.id), liveFolders: liveFolderKinds(in: space.id), menu: menu(of: space), containers: containerMenu(of: space), headerHidden: store.hidesSpaceHeader(space.id) ? true : nil, folded: store.isPinnedCollapsed(space.id) && !store.children(of: space.pinnedContainerID).isEmpty ? true : nil, places: places(in: space), folders: store.settings.folderCards && store.settings.folderCardsTodayOnly ? folders(in: space) : nil)
         }.map(veiled), pluginIcons: pluginIcons, sidebar: sidebarVisible || library.page != nil, sidebarWidth: sidebarWidth, floating: floatingState, tracks: floating.tracks || floatBar != nil, floatBar: floatBar, hidesTitle: hidesTitle ? true : nil, sideButtons: buttonsInSidebar ? true : nil, ring: ringState, folderPreview: folderPreviewState, folderPreviews: store.settings.folderPreviews ? true : nil, sitePreview: sitePreviewState, meeting: meetingState, switcherRing: switcherRing, reveals: reveals, openedRow: openedRow,
            bar: barState, toast: elsewhere ? nil : toastText,
            renaming: renaming.flatMap { store.item($0) == nil && store.space($0) == nil ? nil : $0 }, makingSpace: makingSpace, newSpace: newSpaceState, switcher: switcherState, settings: showsSheets ? settingsState : nil,
            theme: themeEditor.map { DesktopThemeEditorLook($0.editor, systemDark: shownDark) }, forcedDark: forcedDark, permission: permissionState, downloads: downloadsState, bin: downloadBinState, siteControls: siteControlsState, developerExtensions: developerExtensionsState, notifyMe: notifyMeState, translate: translateState, watches: store.settings.notifyMe && !incognito ? true : nil, sharePanel: Self.sharing == "panel" ? true : nil,
            panes: panesState, loosePins: loosePins, sidePins: sidePins, extensionIcons: extensionIcons, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) } + littleLeaving + lockedPages, importing: showsSheets ? importFlow?.state(systemDark: systemDark) : nil, dialog: elsewhere ? nil : asking.map { $0.dialog.look(held: $0.held) }, dialogTint: dialogTint, profiles: profileRows, profileDialog: elsewhere ? nil : profileDialogState, pops: pops, home: homeState, easels: easelStates, easelShrink: store.activeWindowID == window ? shared.easelShrink : nil, slide: slide, boost: boostState, boosted: isBoosted ? true : nil, page: pageExtras, back: goesBack(shownPage, nav), forward: nav.forward, loading: nav.loading,
-           hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, newHeader: store.settings.manualTabHeaders && !store.settings.folderCards ? L10n.plural("New Header with %lld Items", one: "New Header with %lld Item", 1) : nil, splitMost: store.splitPaneLimit == SplitPaneLimit.arc ? nil : store.splitPaneLimit, dragMoves: store.settings.sidebarDragMakesSplits ? nil : true, splitFull: store.selectedTabID.map { store.paneTabIDs(for: $0).count >= store.splitPaneLimit } == true ? true : nil, moveTo: moveTargets,
+           hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, cardsToday: store.settings.folderCards && store.settings.folderCardsTodayOnly ? true : nil, evenIcons: store.settings.normalizeSpaceIconSize ? true : nil, newHeader: store.settings.manualTabHeaders && !store.settings.folderCards ? L10n.plural("New Header with %lld Items", one: "New Header with %lld Item", 1) : nil, splitMost: store.splitPaneLimit == SplitPaneLimit.arc ? nil : store.splitPaneLimit, dragMoves: store.settings.sidebarDragMakesSplits ? nil : true, splitFull: store.selectedTabID.map { store.paneTabIDs(for: $0).count >= store.splitPaneLimit } == true ? true : nil, moveTo: moveTargets,
            newTabBelow: store.settings.newTabButtonAtTop ? nil : true, newTabPaste: newTabPaste, look: appearance, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
             stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, swipeOff: store.settings.swipeBetweenSpaces ? nil : true, tabCards: store.settings.tabHoverCard ? true : nil, tipKeys: tipKeys, tip: tip, picks: picksState, held: heldOverList, extensionLook: DesktopExtensionLook(store.settings, offset: shared.extensionLook.offset ?? .init(), corner: shared.extensionLook.corner ?? .init()), sidePanel: sidePanel, sidePanels: sidePanelPages, groups: groupsState, player: playerState, fullScreen: store.window(window).fullScreen ? true : nil, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true, refreshMenu: top.refreshMenu ? true : nil,
            appMenu: appMenu, reloadMenu: reloadMenu, editAddress: editAddress, update: updateWindow, updateCard: incognito ? nil : shared.updates.banner, essentials: essentials, capture: captureState, shutter: shutters == 0 ? nil : shutters, portrait: portraitState, shares: sharesState, shareCra: elsewhere ? nil : shareCraState, launches: launches ? true : nil, loadingSince: store.selectedTabID.flatMap { pageNavs[$0]?.since }, loadingStill: LoadingIndicator.animates(isKey: false, isMain: inFront, powerSaving: shared.savesPower) ? nil : true,

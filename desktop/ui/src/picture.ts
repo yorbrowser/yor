@@ -70,6 +70,46 @@ export async function reads(png: string): Promise<void> {
   } catch { /* Not a picture: it is drawn as it comes. */ } finally { reading.delete(png); }
 }
 
+/** [SpaceIconSize.contentMetrics] A drawing's ink: its box as parts of the square, and how full the square around that is. */
+export interface Ink { x: number; y: number; w: number; h: number; full: number }
+export function inkOf(rgba: ArrayLike<number>, side: number): Ink | undefined {
+  let left = side, top = side, right = -1, bottom = -1, sum = 0;
+  for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) {
+    const a = rgba[(y * side + x) * 4 + 3]!;
+    if (a <= 12) continue;
+    left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = y; sum += a / 255;
+  }
+  if (right < 0) return undefined;
+  const w = right - left + 1, h = bottom - top + 1;
+  return { x: left / side, y: top / side, w: w / side, h: h / side, full: Math.min(1, sum / Math.max(w, h) ** 2) };
+}
+/** [SpaceIconSize.opticalScale] Thin lines keep their size, a full square goes to 0.76. */
+export const optical = (full: number): number => 1 - 0.24 * Math.min(1, Math.max(0, (full - 0.28) / 0.62));
+/** [SpaceIconSize.fittedRect] How a drawing in its square is scaled, then moved by parts of its side, for its ink to fill it evenly. */
+export function evened(ink: Ink): { scale: number; x: number; y: number } {
+  return { scale: optical(ink.full) / Math.max(ink.w, ink.h), x: 0.5 - ink.x - ink.w / 2, y: 0.5 - ink.y - ink.h / 2 };
+}
+/** [SpaceIconSize.emojiFontSize] `drawn` puts an emoji at 100 of 128. */
+export const evenEmoji = (target: number, ink: Ink): number => Math.min(target * 1.15, Math.max(target * 0.62, (100 / 128) * target * optical(ink.full) / Math.max(ink.w, ink.h)));
+/** [SpaceIconSize.headerTarget, dockTarget] The box an icon fills beside a space's name, and at the sidebar's foot for its font size there. */
+export const evenHeader = 15, evenDock = (iconSize: number): number => Math.round((iconSize * 14) / 13);
+/** What each icon's ink is, once read: an emoji, a symbol's name or a picture. */
+export const inks = new SvelteMap<string, Ink>();
+const inking = new Set<string>();
+export async function readsInk(key: string, png: () => Promise<string> | string): Promise<void> {
+  if (inks.has(key) || inking.has(key)) return;
+  inking.add(key);
+  try {
+    const image = new Image();
+    image.src = `data:image/png;base64,${await png()}`;
+    await image.decode();
+    const pen = Object.assign(document.createElement("canvas"), { width: SIDE, height: SIDE }).getContext("2d")!;
+    pen.drawImage(image, 0, 0, SIDE, SIDE);
+    const ink = inkOf(pen.getImageData(0, 0, SIDE, SIDE).data, SIDE);
+    if (ink) inks.set(key, ink);
+  } catch { /* It keeps its own size. */ } finally { inking.delete(key); }
+}
+
 /** Covers drawn 2 × 2, by their address: the colours the open player takes [NowPlayingArtwork]. As many as the shell keeps covers. */
 export const palettes = new SvelteMap<string, string>();
 export async function mixes(src: string): Promise<void> {

@@ -58,7 +58,7 @@ export interface Space extends IconOf {
   /** None of its tabs are in here: LockedSpace stands for them. */
   locked?: boolean;
   /** Where Move to Folder ▸ goes. */
-  places?: { id: string; title: string; depth: number }[];
+  places?: { id: string; title: string; depth: number }[]; /** With Cards in Today only, Move to Folder ▸ of a pinned tab. */ folders?: { id: string; title: string; depth: number }[];
 }
 /** The Create a Space page's draft (Shell+NewSpace.swift): `chosen` once a theme was picked, `making` once Create Space was pressed. */
 export interface NewSpace extends IconOf { id: string; name: string; chosen?: boolean; ready: boolean; button: string; profile?: string; profileName: string; usual: string; engine?: string; engines: { keyword: string; name: string }[]; making?: boolean }
@@ -361,7 +361,7 @@ export interface ShellState {
   dragMoves?: boolean;
   /** A Today tab's "New Header with 1 Item". */ newHeader?: string;
   /** Folders are cards, and called groups. */
-  cards?: boolean;
+  cards?: boolean; /** Cards in Today only: Pinned keeps Arc's folders. */ cardsToday?: boolean; /** Normalize space icon sizes. */ evenIcons?: boolean;
   /** Where a Blank Window's tabs can move. */
   moveTo?: MoveTarget[];
   /** The + New Tab row is under the tabs. */

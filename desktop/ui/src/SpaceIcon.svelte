@@ -2,10 +2,10 @@
   // What stands for a space: an emoji, an SF Symbol's name, or a picture [SpaceIconTint]: of one colour, in the theme's ink.
   import type { Glyph } from "../icons";
   import type { IconOf } from "./host";
-  import { reads, tints } from "./picture";
+  import { drawn, evened, evenEmoji, inks, reads, readsInk, tints } from "./picture";
   import { found, known, more } from "./symbols";
   /** `size`: a symbol's points; a picture covers a quarter more, as an emoji does (SpaceIconImage.glyph). */
-  let { icon, size, picture: covers, foot }: { icon: IconOf; size: number; picture?: number; /** At the sidebar's foot a picture of several colours is in two shades of the ink while its space is closed. */ foot?: { open: boolean; dark: boolean } } = $props();
+  let { icon, size, picture: covers, foot, even }: { icon: IconOf; size: number; picture?: number; /** Normalize space icon sizes: the box every kind of icon fills as evenly [SpaceIconSize]. */ even?: number; /** At the sidebar's foot a picture of several colours is in two shades of the ink while its space is closed. */ foot?: { open: boolean; dark: boolean } } = $props();
   let late = $state.raw<{ name: string; glyph: Glyph }>();
   const now = $derived(icon.symbol ? known(icon.symbol) ?? (late?.name === icon.symbol ? late.glyph : undefined) : undefined);
   $effect(() => {
@@ -16,12 +16,20 @@
   $effect(() => { if (icon.image) void reads(icon.image); });
   const tint = $derived(icon.image ? tints.get(icon.image) : undefined);
   const two = $derived(foot && tint && !tint.one ? (foot.dark ? tint.dark : tint.light) : undefined);
-  const side = $derived(covers ?? Math.round(size * 1.25));
+  const side = $derived(even ?? covers ?? Math.round(size * 1.25));
+  const key = $derived(icon.image || (icon.symbol ? `symbol:${icon.symbol}` : icon.emoji));
+  $effect(() => {
+    if (even === undefined || !key || icon.symbol && !now) return;
+    const { image, symbol, emoji } = icon, glyph = now;
+    void readsInk(key, () => image || drawn(symbol ? { glyph } : { emoji }));
+  });
+  const ink = $derived(even === undefined ? undefined : inks.get(key));
+  const fit = $derived.by(() => { const at = ink && evened(ink); return at && `scale(${at.scale.toFixed(3)}) translate(${(at.x * 100).toFixed(1)}%, ${(at.y * 100).toFixed(1)}%)`; });
 </script>
 
-{#if icon.image}<i class={{ tinted: tint?.one ?? icon.tinted, two, shut: two && !foot!.open }} style:--shades={two} style:width="{side}px" style:height="{side}px" style:--picture={picture}></i>
-{:else if icon.symbol}<svg width={size * 1.2} height={size * 1.2} viewBox={now?.[0] ?? "0 0 1 1"} fill="currentColor" aria-hidden="true">{@html now?.[1] ?? ""}</svg>
-{:else}{icon.emoji}{/if}
+{#if icon.image}<i class={{ tinted: tint?.one ?? icon.tinted, two, shut: two && !foot!.open }} style:--shades={two} style:width="{side}px" style:height="{side}px" style:--picture={picture} style:transform={fit}></i>
+{:else if icon.symbol}<svg width={even ?? size * 1.2} height={even ?? size * 1.2} style:transform={fit} viewBox={now?.[0] ?? "0 0 1 1"} fill="currentColor" aria-hidden="true">{@html now?.[1] ?? ""}</svg>
+{:else if even !== undefined && ink}<span style:font-size="{evenEmoji(even, ink).toFixed(1)}px">{icon.emoji}</span>{:else}{icon.emoji}{/if}
 
 <style>
   i { display: block; background: var(--picture) center / contain no-repeat; }

@@ -14,7 +14,12 @@ export const canJoin = (open: boolean): boolean => !open && hand.canSplit && (ha
 /** Alt puts the open tab on the left of this split, in Today and not open [SplitRowView.joinPair]. */
 export const joinsSplit = (row: Row, open: boolean, pinned: boolean): boolean => !!row.split?.joins && !open && !pinned && hand.canSplit && !hand.panes.length;
 /** What every row needs to know of the window: the rows picked, whether a tab with a page is open to split with, folders as cards. */
-export const hand = $state<{ picks: string[]; canSplit: boolean; cards: boolean; /** Panes a split holds. */ most: number; /** Settings: a tab let go on another only moves. */ moves?: boolean; /** The split on screen's. */ panes: string[]; /** Close Tab's, for its button's help. */ closeKeys?: string }>({ picks: [], canSplit: false, cards: false, most: 4, panes: [] });
+export const hand = $state<{ picks: string[]; canSplit: boolean; cards: boolean; /** Cards in Today only: Pinned keeps Arc's folders. */ today?: boolean; /** Normalize space icon sizes. */ even?: boolean; /** Panes a split holds. */ most: number; /** Settings: a tab let go on another only moves. */ moves?: boolean; /** The split on screen's. */ panes: string[]; /** Close Tab's, for its button's help. */ closeKeys?: string }>({ picks: [], canSplit: false, cards: false, most: 4, panes: [] });
+
+/** [AppSettings.cards(inToday:)] Whether folders are on cards in Pinned, or in Today. */
+export const carded = (pinned: boolean): boolean => hand.cards && !(hand.today && pinned);
+/** The dragged rows leave the list for a gap. With Cards in Today only the line shows instead, in both parts. */
+export const gapsOpen = (): boolean => hand.cards && !hand.today;
 
 let pressed: string | undefined;
 /** [SidebarRowPress.selectsOnPress] A plain press opens the tab, before it is let go or dragged; a drag of picks, or one meant for

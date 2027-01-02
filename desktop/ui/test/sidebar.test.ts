@@ -289,6 +289,16 @@ describe("the rows' menus", () => {
     expect(tab.slice(3, 5)).toEqual(["Change Icon…", "Tab Color ▸"]);
     expect(tab.slice(tab.indexOf("Duplicate"), -3)).toEqual(["Duplicate", "Add to Favorites", "New Group with Tab", "Move to Group ▸", "Move to ▸", "—"]);
   });
+  it("with Cards in Today only, Pinned keeps Arc's folders, rows and menus (Discussion #2536)", () => {
+    tell({ cards: true, cardsToday: true, groups: { swatches, recents: [] } });
+    expect(w.row("Shelf").closest(".card")).toBeNull();
+    expect(w.row("Shelf").querySelector(".turn")).toBeNull();
+    expect(w.menu(w.row("Shelf"))).toContain("New Folder Inside");
+    expect(w.row("Tidied").closest(".card")).not.toBeNull();
+    expect(w.menu(w.row("Tidied"))).toContain("Pin");
+    expect(w.menu(w.row("Beta"))).toContain("New Group with Tab");
+    expect(w.menu(w.row("Inner"))).toContain("New Folder Inside");
+  });
   it("a card is round an open group, in its colour, and its header has the chevron", () => {
     tell({ cards: true, groups: { swatches, recents: [] } });
     expect(document.querySelectorAll("nav .card")).toHaveLength(3);

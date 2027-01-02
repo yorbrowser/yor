@@ -294,6 +294,7 @@ public enum DesktopSettings {
                 if id == "edgeToEdgeRoundedCorners", !SettingsGate.roundedCorners.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "autoHideToolbar" || id == "revealToolbarAtOnce", !SettingsGate.toolbarAutoHide.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "autoTidyTabs", !SettingsGate.autoTidyTabs.isOpen(SettingsGate.State(settings: settings)) { return nil }
+                if id == "folderCardsTodayOnly", !SettingsGate.todayOnlyCards.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "siteIconsOnFolders", !SettingsGate.siteIconsOnFolders.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "revealToolbarAtOnce", !settings.autoHideToolbar { return nil }
                 if id == "titleBarWait", settings.windowButtons != .hidden { return nil }
@@ -337,11 +338,11 @@ public enum DesktopSettings {
         case .about: [(nil, ["about"]), (nil, ["support"]), (nil, ["credits"]), (L10n.tr("Updates"), ["updates", "checkForUpdates"]), (L10n.tr("Opening and quitting"), ["warnBeforeQuitting"])]
         // Without what has no effect here: the haptics' and the engine's.
         case .environment: [(nil, ["soundEffects", "showLaunchAnimation", "swipeBetweenSpaces"]), (L10n.tr("Memory"), ["tabSleepTimerEnabled", "tabSleepAfter", "tabSleepForMemory", "tabSleepMemoryLevel", "keepActiveSites"]), (L10n.tr("Power"), ["powerSavingMode"])]
-        case .pages: [(nil, ["pageEdges", "edgeToEdgeRoundedCorners", "windowButtons", "titleBarWait", "autoHideToolbar", "revealToolbarAtOnce", "darkenWebsites", "lightWebsites", "showReaderButton"]), (nil, ["shareThemeWithWebsites", "boostsEnabled"]), (nil, ["notifyMe", "watchedPages"])]
+        case .pages: [(nil, ["pageEdges", "edgeToEdgeRoundedCorners", "windowButtons", "titleBarWait", "autoHideToolbar", "revealToolbarAtOnce", "darkenWebsites", "lightWebsites", "showReaderButton", "normalizeSpaceIconSize"]), (nil, ["shareThemeWithWebsites", "boostsEnabled"]), (nil, ["notifyMe", "watchedPages"])]
         case .addressBar: [(nil, ["editAddressInPlace", "suggestionsUnderToolbarAddress", "toolbarShowsFullURL"])]
         case .sidebar: [(nil, ["spaceHeader", "translucentSidebar", "sidebarFollowsPage", "sidebarSide", "floatingSidebarOutline"]), (L10n.tr("Tabs"), ["tabSize", "tabColors", "selectedTabGlow", "tabHoverCard"]),
                         (L10n.tr("Favorites"), ["favoriteLogoOutline", "favoritesPerRow", "stretchLastFavoritesRow", "narrowSidebar"]),
-                        (L10n.tr("Folders"), ["folderCards", "siteIconsOnFolders", "showLoadedTabsInClosedFolders", "moreFolderIcons"]),
+                        (L10n.tr("Folders"), ["folderCards", "folderCardsTodayOnly", "siteIconsOnFolders", "showLoadedTabsInClosedFolders", "moreFolderIcons"]),
                         (L10n.tr("Player"), ["sidebarPlayer", "nowPlayingTint", "nowPlayingStyle", "nowPlayingArtworkGradient"])]
         case .commandBar: [(nil, ["commandBarSiteColor", "siteSearchHistory", "dialogsInSpaceColor", "commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"]), (nil, ["excludedSites", "quickActions"])]
         case .previews: [(nil, ["folderPreviews", "calendarHoverPreview", "favoritePreviews", "outlookCalendarPreviews", "outlookMailPreviews", "recentPagesPreviews", "notionCalendarPreviews", "pullRequestPreviews"])]
@@ -521,6 +522,8 @@ public enum DesktopSettings {
         case "tabHoverCard": .toggle(L10n.tr("Tab card on hover"), L10n.tr("Hover a tab for a card with its name and quick actions."), \.tabHoverCard)
         case "tabColors": .toggle(L10n.tr("Tab colors"), L10n.tr("Right-click a tab ▸ Tab Color tints its row."), \.tabColors)
         case "swipeBetweenSpaces": .toggle(L10n.tr("Swipe between spaces in the sidebar"), L10n.tr("Two fingers across the sidebar go from space to space."), \.swipeBetweenSpaces)
+        case "folderCardsTodayOnly": .toggle(L10n.tr("Cards in Today only"), L10n.tr("Pinned folders keep their plain look."), \.folderCardsTodayOnly)
+        case "normalizeSpaceIconSize": .toggle(L10n.tr("Normalize space icon sizes"), L10n.tr("Emojis, symbols and pictures look equally large."), \.normalizeSpaceIconSize)
         case "siteIconsOnFolders": .toggle(L10n.tr("Site icons on folders"), L10n.tr("A folder shows its first tab’s site icon."), \.siteIconsOnFolders)
         // Without the Mac's suggestions, which are Apple's own AI.
         case "moreFolderIcons": .toggle(L10n.tr("More folder icons"), L10n.tr("Change Icon… offers emoji, and an icon can take the folder’s place."), \.moreFolderIcons)
@@ -585,11 +588,11 @@ public enum DesktopSettings {
             .slider(L10n.tr("Title bar delay"), L10n.tr("How long the pointer rests at the top before the title bar slides in."), DesktopFloatingBar.titleWaits, step: 50, unit: " ms",
                     \.titleBarWait) { $0.titleBarWait = $1 }
         case "revealToolbarAtOnce": .toggle(L10n.tr("Show the toolbar without waiting"), L10n.tr("The hidden toolbar slides in without a pause."), \.revealToolbarAtOnce)
+        case "littleWindowInSpaceColor":
+            .toggle(L10n.tr("Little Window in the space’s color"), L10n.tr("The toolbar takes the color of the space it opens into."), \.littleWindowInSpaceColor)
         case "autoHideLittleWindowToolbar":
             .toggle(L10n.tr("Hide the Little Window toolbar until you need it"), L10n.tr("The toolbar slides in when the pointer reaches the top."), \.autoHideLittleWindowToolbar)
         case "autoHidePeekToolbar":
-        case "littleWindowInSpaceColor":
-            .toggle(L10n.tr("Little Window in the space’s color"), L10n.tr("The toolbar takes the color of the space it opens into."), \.littleWindowInSpaceColor)
             .toggle(L10n.tr("Hide the Peek toolbar until you need it"), L10n.tr("The Peek’s toolbar slides in when the pointer reaches the top."), \.autoHidePeekToolbar)
         case "littleWindowArchiveAfter":
             .menu(L10n.tr("Archive Little Windows after"), L10n.tr("Unused Little Windows close after this long."),

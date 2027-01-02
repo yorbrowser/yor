@@ -59,6 +59,7 @@
   import SidePin from "./SidePin.svelte";
   import SpaceIcon from "./SpaceIcon.svelte";
   import Tidy from "./Tidy.svelte";
+  import { evenHeader } from "./picture";
   import TabRow from "./TabRow.svelte";
 
   let { shell, menuOpen = false, making = false, create, more, moreOpen = false, appMenuHere, space, tab, width, pager, still, send, open, pick, settled, gone, glassy = false, away = false, told, captions, lowers }: {
@@ -78,7 +79,7 @@
   // With tabs picked, the open one shows as the others do unless it is one of them.
   const heldThere = $derived(shell.held);
   $effect.pre(() => { held.ctrl = heldThere === 1; held.alt = heldThere === 2; });
-  $effect.pre(() => { hand.picks = shell.picks?.ids ?? []; hand.canSplit = !!tab && (!!tab.easel || !!tab.url && tab.url !== "about:blank"); hand.cards = !!shell.cards; hand.most = shell.splitMost ?? 4; hand.moves = shell.dragMoves; hand.panes = shell.panes && shell.panes.panes.length > 1 ? shell.panes.panes.map((p) => p.id) : []; hand.closeKeys = shell.tipKeys?.closeTab; });
+  $effect.pre(() => { hand.picks = shell.picks?.ids ?? []; hand.canSplit = !!tab && (!!tab.easel || !!tab.url && tab.url !== "about:blank"); hand.cards = !!shell.cards; hand.today = !!shell.cardsToday; hand.even = !!shell.evenIcons; hand.most = shell.splitMost ?? 4; hand.moves = shell.dragMoves; hand.panes = shell.panes && shell.panes.panes.length > 1 ? shell.panes.panes.map((p) => p.id) : []; hand.closeKeys = shell.tipKeys?.closeTab; });
   const blank = () => { if (shell.picks) send({ do: "picks", title: "clear" }); };
   const perform = (title: string) => send({ do: "perform", title });
   // SidebarHeaderLayout: under 212 pt, beside the circles, ••• has the toggle and Reload; without Back and Forward there the toggle stays, smaller.
@@ -343,7 +344,7 @@
           <span class="name">{space.title}</span><button class="moveTo" onclick={(e) => open(spaceMenu(space, shell), e.clientX, e.clientY)}>{t("Move to…")}</button>
         </h1>{:else if !space.headerHidden}<h1 class={{ pins: pins(space), folded: space.folded, bareName: bareName(space), lit: shell.renaming === space.id || menuOpen && menuOf === space.id, band: drag.over?.row === "name" && takes(space) }}
             ondragover={(e) => { if (canFavorite) overName = true; if (!takes(space)) return; overPlace(e, space.pinnedList, 9999, "name"); }} oncontextmenu={(e) => { e.preventDefault(); menuFor(space, e.clientX, e.clientY); }}>
-          <span class="emoji" data-icon="sidebar {space.id}"><SpaceIcon icon={space} size={13} /></span>
+          <span class="emoji" data-icon="sidebar {space.id}"><SpaceIcon icon={space} size={13} even={hand.even ? evenHeader : undefined} /></span>
           {#if pins(space)}<svg class="chevron" width="20" height="20" viewBox="-10 -10 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M-4.800-2.400 0 2.400 4.800-2.400" /></svg>{/if}
           {#if shell.renaming === space.id}<Rename id={space.id} title={space.title} {send} /><span class="done">{t("Done")}</span>{:else}
             <button class="name" onclick={() => clickHeader(space, send)}>{space.title}</button>

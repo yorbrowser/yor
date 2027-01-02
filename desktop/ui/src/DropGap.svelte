@@ -3,10 +3,10 @@
   import { untrack } from "svelte";
   import { drag } from "./drag.svelte";
   import { lay } from "./gapList";
-  import { hand } from "./hand.svelte";
+  import { gapsOpen } from "./hand.svelte";
   let { list }: { list?: HTMLElement } = $props();
   $effect(() => {
-    const on = hand.cards && !!drag.id && !!drag.listed;
+    const on = gapsOpen() && !!drag.id && !!drag.listed;
     void [drag.over, drag.combine, drag.lifted];
     if (!list) return;
     const nav = list;

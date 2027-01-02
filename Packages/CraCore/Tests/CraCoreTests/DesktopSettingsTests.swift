@@ -33,6 +33,17 @@ import Testing
         #expect(DesktopSettings.setting(id, to: "nonsense", in: AppSettings()) == nil)
     }
 
+    /// Discussion #2536: under Open folders on cards, and only with it.
+    @Test func cardsInTodayOnlyIsUnderCards() {
+        func ids(_ cards: Bool) -> [String] {
+            var settings = AppSettings()
+            settings.folderCards = cards
+            return DesktopSettings.sections(.sidebar, settings).flatMap(\.rows).map(\.id)
+        }
+        let with = ids(true)
+        #expect(with.firstIndex(of: "folderCardsTodayOnly") == with.firstIndex(of: "folderCards").map { $0 + 1 } && !ids(false).contains("folderCardsTodayOnly"))
+    }
+
     /// #3250: under Tidy Tabs, and only with it.
     @Test func tidyingByItselfIsUnderTidyTabs() throws {
         func ids(_ tidy: Bool) -> [String] {

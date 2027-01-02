@@ -68,7 +68,7 @@ extension Shell {
         let tabs = ids.compactMap { id in store.item(id)?.tab.map { (id, $0) } }
         return .init(count: ids.count, anyEasel: tabs.contains { Easel.id(fromURL: $0.1.url) != nil }, clickedInToday: inToday,
                      allMuted: !tabs.isEmpty && tabs.allSatisfy { $0.1.muted }, anySound: tabs.contains { $0.1.muted || audible.contains($0.0) },
-                     anyInSplit: ids.contains { store.splitContaining($0) != nil }, paneLimit: store.splitPaneLimit, cards: store.settings.folderCards,
+                     anyInSplit: ids.contains { store.splitContaining($0) != nil }, paneLimit: store.splitPaneLimit, cards: store.settings.cards(inToday: ids.contains { !store.isPinned($0) }),
                      anyFolder: ids.contains { store.item($0)?.isFolder == true })
     }
 
@@ -93,7 +93,7 @@ extension Shell {
 
     /// SidebarMenus.newHeaderItem: it asks for a name.
     func newHeader(with ids: [UUID]) -> Bool {
-        guard !store.settings.folderCards, store.tabsForNewHeader(ids) != nil else { return false }
+        guard !ids.contains(where: store.cards(for:)), store.tabsForNewHeader(ids) != nil else { return false }
         return ask(.newHeader) { [weak self] n, name in
             if n == 0, self?.store.createTabHeader(named: name, with: ids) != nil { self?.clearPicks() }
         }

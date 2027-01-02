@@ -304,6 +304,14 @@ void Menus() {
   Expect(Act(folder, "newFolderInside"), "a folder in the folder");
   Expect(Act(IdOf("New Folder"), "deleteFolder") && !Has("\"New Folder\"") && !Has("\"renaming\":"), "deleted");
   Expect(!Act(tab, "deleteFolder") && !Act(folder, "archive") && !Act(folder, "nonsense"), "nothing a row's menu hasn't");
+  // Cards in Today only (Discussion #2536): a pinned folder is Arc's, and so is what New Folder makes.
+  const auto setting = [](const char* row, const char* to) { return Send(std::string("{\"do\":\"setSetting\",\"title\":\"") + row + "\",\"url\":\"" + to + "\"}"); };
+  Expect(setting("folderCards", "on") && Has("\"cards\":true") && !Has("\"cardsToday\":") && Act(folder, "colour:green"), "on cards a pinned folder takes a colour");
+  Expect(setting("folderCardsTodayOnly", "on") && Has("\"cardsToday\":true"), "in Today only");
+  Expect(!Act(folder, "colour:blue"), "it takes no other");
+  Expect(Act(here, "newFolder") && Has("\"New Folder\"") && Act(IdOf("New Folder"), "deleteFolder"), "and New Folder makes a pinned folder, not a group");
+  Expect(setting("folderCardsTodayOnly", "off") && setting("folderCards", "off") && !Has("\"cards\":true"), "off again");
+  Expect(setting("normalizeSpaceIconSize", "on") && Has("\"evenIcons\":true") && setting("normalizeSpaceIconSize", "off") && !Has("\"evenIcons\""), "the spaces' icons of one size");
   // The space's menu (Shell+SpaceMenu.swift), from another space.
   Expect(Send("{\"do\":\"perform\",\"title\":\"previousSpace\"}"), "to the other space");
   const std::string second = state.substr(state.find("\"focusedSpace\":\"") + 16, 36);

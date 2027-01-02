@@ -823,7 +823,7 @@
     {#if more}<MoreMenu {...more} developer={!!shell.refreshMenu} page={!!tab} {right} tones={space.palette.menu} keys={shell.tipKeys} width={around} {send} close={() => (more = undefined)} />{/if}
     {#if making}<CreateMenu {...making} rows={createMenu(space, shell)} tones={space.palette.menu} keys={shell.tipKeys} width={around} {send} close={() => (making = undefined)} />{/if}
     {#if menu}<Menu {...menu} blurs={!!told.blurs} {send} pick={pickIcon} colour={pickColour} close={closeMenu} />{/if}
-    {#key turn.icon(picking && picked)}{#if picking && picked}<IconPicker {...picking} {...picked} {send} close={() => (picking = undefined)} />{/if}{/key}
+    {#key turn.icon(picking && picked)}{#if picking && picked}<IconPicker {...picking} {...picked} palette={space.palette} {send} close={() => (picking = undefined)} />{/if}{/key}
     {#key turn.colour(colouring && coloured)}{#if colouring && coloured}{const { row } = $derived(coloured)}{const group = $derived(colouring.act === "colour")}{const { id, act } = $derived(colouring)}
       <ColorPicker start={hexOf(group ? row.tint?.id : row.tile ?? "#FFFFFF", shell.groups?.swatches ?? [], space.palette.dark)} wide={group} own={group ? (row.tint?.own && row.tint.id.startsWith("#") ? row.tint.id : undefined) : undefined} recents={group ? shell.groups?.recents : []}
         row={colouring.row} picks={(hex, again) => send({ do: "act", id, title: again ? "noColour" : `${act}:${hex}` })} back={colourBack} close={() => (colouring = undefined)} />{/if}{/key}

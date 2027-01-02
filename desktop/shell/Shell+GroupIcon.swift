@@ -8,7 +8,7 @@ extension Shell {
             guard let key, let picture = Self.picture(TabIcons.picture(key)) else { return (nil, nil) }
             return (picture, TabCustomIcon.followsTheme(key: key) ? true : nil)
         }
-        switch GroupIcon.shown(group, item: store.item, cards: store.settings.folderCards, siteIcons: store.settings.siteIconsOnFolders) {
+        switch GroupIcon.shown(group, item: store.item, cards: store.cards(for: group.id), siteIcons: store.settings.siteIconsOnFolders) {
         // An extension that groups its tabs isn’t heard of here yet, so no group has one that made it.
         case .folder, .maker: return nil
         case .empty: return .init(empty: true)
@@ -22,7 +22,7 @@ extension Shell {
     }
 
     private func picksLikeATab(_ item: SidebarItem) -> Bool {
-        GroupIcon.picksLikeATab(item, item: store.item, cards: store.settings.folderCards, siteIcons: store.settings.siteIconsOnFolders)
+        GroupIcon.picksLikeATab(item, item: store.item, cards: store.cards(for: item.id), siteIcons: store.settings.siteIconsOnFolders)
     }
 
     /// GroupLookPicker.look.

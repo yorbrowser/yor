@@ -11,6 +11,8 @@
   import look from "./newSpace.json";
   import { colours } from "./palette";
   import SpaceIcon from "./SpaceIcon.svelte";
+  import { hand } from "./hand.svelte";
+  import { evenHeader } from "./picture";
   import { settling } from "./swipe";
 
   let { page, space, profiles, width, top, pull = 0, held = false, theming = false, send, open, pick }: { page: NewSpace; space: Space; profiles: Profile[]; width: number; /** Where the sidebar's own row ends. */ top: string;
@@ -91,7 +93,7 @@
   <p data-leaves="subtitle">{density.glyphs ? t("Separate your tabs for life,\nwork, projects, and more.") : t("Separate your tabs for life, work, projects, and more.")}</p>
   <div class="field" data-leaves="field">
     <button class={["icon", { none: !picks }]} data-icon="sidebar {page.id}" aria-label={t("Choose Icon")} onclick={() => pick({ id: page.id, at: "sidebar" })}>
-      {#if picks}<SpaceIcon icon={page} size={14} picture={16} />{:else}<svg width={look.iconSide} height={look.iconSide} viewBox="0 0 18 18" fill="none" stroke="currentColor" aria-hidden="true"><rect x="0.500" y="0.500" width="17" height="17" rx={look.iconCorner} stroke-dasharray={look.iconDash} stroke-dashoffset={look.iconDash / 2} />
+      {#if picks}<SpaceIcon icon={page} size={14} picture={16} even={hand.even ? evenHeader : undefined} />{:else}<svg width={look.iconSide} height={look.iconSide} viewBox="0 0 18 18" fill="none" stroke="currentColor" aria-hidden="true"><rect x="0.500" y="0.500" width="17" height="17" rx={look.iconCorner} stroke-dasharray={look.iconDash} stroke-dashoffset={look.iconDash / 2} />
         <path d="M5.750 9h6.500M9 5.750v6.500" stroke-width="1.500" stroke-linecap="round" /></svg>{/if}</button>
     <input bind:this={field} bind:value={name} oninput={() => does("name", { text: name })} aria-label={t("Name of the space")} placeholder={t("Space name...")} spellcheck="false" autocomplete="off" />
   </div>
@@ -114,7 +116,7 @@
     <button class="create" disabled={!page.ready} style:--fill={page.button} onclick={() => does("create")}>{t("Create Space")}</button>
     <button class="cancel" onclick={cancel}>{t("Cancel")}</button>
   </footer>
-  <div class="card" bind:this={card} aria-hidden="true">{#if picks}<SpaceIcon icon={page} size={32} picture={40} />{/if}</div>
+  <div class="card" bind:this={card} aria-hidden="true">{#if picks}<SpaceIcon icon={page} size={32} picture={40} even={hand.even ? 32 : undefined} />{/if}</div>
 </div>
 
 <style>
