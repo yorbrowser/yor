@@ -9,6 +9,7 @@
 static void usleep(double us) { Sleep(static_cast<DWORD>(us / 1000)); }
 using useconds_t = double;
 #else
+#include <dlfcn.h>
 #include <unistd.h>
 #endif
 
@@ -2752,8 +2753,9 @@ int main(int argc, char** argv) {
   }
 #endif
   const bool syncs = mode.starts_with("sync-") && argc > 2;
-  Expect(syncs || mode == "update" || (mode == "plugins" && argc > 2) || mode == "sidebar" || mode == "privacy" || mode == "locked" || mode == "behind" || mode == "released" || mode == "library" || mode == "opening" || mode == "easels" || mode.starts_with("histories") || mode.starts_with("translate") || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || (mode == "agents" && argc > 2) || mode == "system" || mode == "make" || mode == "check" || mode == "fresh" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "sleep" || (mode == "places" && argc > 2) || mode == "onboarding" || mode == "panels" || mode == "french" || mode == "other" || mode == "chosen",
+  Expect(syncs || mode == "update" || (mode == "plugins" && argc > 2) || mode == "sidebar" || mode == "privacy" || mode == "locked" || mode == "behind" || mode == "released" || (mode == "secrets" && argc > 2) || mode == "library" || mode == "opening" || mode == "easels" || mode.starts_with("histories") || mode.starts_with("translate") || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || (mode == "agents" && argc > 2) || mode == "system" || mode == "make" || mode == "check" || mode == "fresh" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "sleep" || (mode == "places" && argc > 2) || mode == "onboarding" || mode == "panels" || mode == "french" || mode == "other" || mode == "chosen",
          "usage: shell_test make|check|fresh|live|live-again|archive|import|kept|sleep|sidebar|library|opening|privacy|locked|behind|released|easels|translate|translate-again|histories|histories-again|reading|places <ids>|onboarding|french|other|chosen");
+#include "secrets_checks.inc"
   if (mode == "sidebar") std::ofstream(std::string(getenv("CRA_DATA_DIR")) + "/settings.json") << R"({"hasSeenImportPrompt": true, "nowPlayingArtworkGradient": true})";
   if (mode == "sidebar") std::ofstream(std::string(getenv("CRA_DATA_DIR")) + "/quick-action-scripts.json") << R"({"hop": "return 'https://example.org/hop/' + args[0];"})";
 #include "privacy_checks.inc"
@@ -2925,6 +2927,12 @@ int main(int argc, char** argv) {
   }
   if (mode == "check") {
     Expect(Has("\"title\":\"Restore your sidebar?\"") == (getenv("CRA_TEST_DAMAGED") != nullptr), "asked about the sidebar only when it was damaged");
+  if (mode == "secrets") {
+    Secrets(argv[2]);
+    cra_shell_stop();
+    std::printf("shell_test secrets %s: ok\n", argv[2]);
+    return 0;
+  }
     if (getenv("CRA_TEST_DAMAGED")) Answer(0);
     Expect(!Has("\"dialog\":{"), "once");
   }

@@ -31,7 +31,7 @@ extension Shell {
             let urls = store.allTabs().compactMap { $0.tab?.url } + store.history.values.map(\.url) + store.archive.compactMap { $0.item.tab?.url }
             sites = Array(CraLog.sitesSeen) + urls.compactMap(SiteNames.siteHost)
         }
-        let zip = DesktopDiagnostics.zip(files, in: folder, home: NSHomeDirectory(), hiding: sites)
+        let zip = DesktopDiagnostics.zip(files, in: folder, home: NSHomeDirectory(), hiding: sites, secrets: shared.secrets.known)
         // A test's, in place of the dialog.
         if process.environment["CRA_TEST_EXPORT_DATA"] == "1" {
             try? zip.write(to: AppPaths.file("diagnostics.zip"))

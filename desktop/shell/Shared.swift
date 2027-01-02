@@ -147,6 +147,8 @@ final class Shared {
     var globalKey: DesktopGlobalKey.Answer?
     var savesPower = false
     let performance = PerformanceRecorder()
+    /// The person's keys, in the computer's own store.
+    let secrets = SecretStore(keeper: ComputerSecrets.keeper)
     /// What the menu of the icon asked for before there was a window.
     @ObservationIgnored var launchAsked: ShellCommand?
     /// One of Cra's windows is in front of the other applications'.
