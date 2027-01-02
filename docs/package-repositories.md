@@ -49,8 +49,10 @@ dnf and zypper follow. Without GitHub, the server would need about 460 MB for ea
 
 ### The key
 
-A gpg key made for this and nothing else, on the computer of the person who publishes. Not Yor's update key (`DESKTOP_UPDATE_KEY`). It is never
-on the server, in a repository or in GitHub's secrets: the lists are signed before they leave. **Lost**, no new version can reach the people who have the
+A gpg key made for this and nothing else. Not Yor's update key (`DESKTOP_UPDATE_KEY`). It is a secret of `yorbrowser/packages`, whose
+`lists.yml` looks every three hours for a newer stable release, makes the lists, signs and pushes them; by hand, `try-key` only tries the key.
+It is never on the server or in a repository's files, and its owner keeps a copy away from GitHub. Whoever can change that repository's workflows
+can sign with it. **Lost**, no new version can reach the people who have the
 repository until they add it again. **Leaked**, whoever has it and the server can install programs as root on their computers.
 
 ### The server
