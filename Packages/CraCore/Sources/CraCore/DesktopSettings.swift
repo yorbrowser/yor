@@ -85,7 +85,10 @@ public enum DesktopSettings {
         public var install: DesktopUpdate.Install
         /// DesktopUpdate.lastCheck.
         public var checked: String
-        public init(version: DesktopVersion?, mode: DesktopUpdate.Mode, install: DesktopUpdate.Install = .setup, checked: String) { (self.version, self.mode, self.install, self.checked) = (version, mode, install, checked) }
+        public var betas: Bool
+        public init(version: DesktopVersion?, mode: DesktopUpdate.Mode, install: DesktopUpdate.Install = .setup, checked: String, betas: Bool = false) {
+            (self.version, self.mode, self.install, self.checked, self.betas) = (version, mode, install, checked, betas)
+        }
         var detail: String {
             if install.isPackage, mode == .automatic { return L10n.tr("Yor says when a version is out. Your computer asks for your password to install it.") }
             return install == .package && mode != .off ? L10n.tr("Yor says when a version is out. You update it the way you installed it.") : mode.detail
@@ -220,6 +223,8 @@ public enum DesktopSettings {
                                buttons: [.init(value: "sponsors", title: "GitHub Sponsors"), .init(value: "kofi", title: "Ko-fi")])
                 case "updates":
                     return updates.map { Row(id: id, title: L10n.tr("Update Cra"), detail: $0.detail, value: $0.mode.rawValue, options: DesktopUpdate.Mode.allCases.map { .init(value: $0.rawValue, title: $0.title) }) }
+                case "betaVersions":
+                    return updates.map { Row(id: id, title: L10n.tr("Beta versions"), detail: L10n.tr("Get new features before everyone else. Betas can have bugs."), value: $0.betas ? "on" : "off") }
                 case "checkForUpdates":
                     return updates.map { Row(id: id, title: $0.version.map { L10n.tr("Cra \($0)") } ?? L10n.tr("Cra"), detail: $0.checked, value: "", button: L10n.tr("Check for Updates…"), busy: $0.version == nil ? true : nil) }
                 // DesktopGlobalKey's, which knows the keys and what the system answered.
@@ -335,7 +340,7 @@ public enum DesktopSettings {
         case .sync: [(L10n.tr("Sync"), ["sync"]), (L10n.tr("Your data"), ["importData", "exportSpaces", "exportData"])]
         case .general: [(L10n.tr("Address bar"), ["addressBarPlacement"]), (L10n.tr("New tab opens"), ["newTabOpens"]), (nil, ["newTabPageAddress"]),
                          (L10n.tr("Browsing"), ["defaultBrowser", "searchEngine", "language"]), (L10n.tr("When Cra opens"), ["openAtLogin", "restoreWindows", "startOnNewTab"])]
-        case .about: [(nil, ["about"]), (nil, ["support"]), (nil, ["credits"]), (L10n.tr("Updates"), ["updates", "checkForUpdates"]), (L10n.tr("Opening and quitting"), ["warnBeforeQuitting"])]
+        case .about: [(nil, ["about"]), (nil, ["support"]), (nil, ["credits"]), (L10n.tr("Updates"), ["updates", "betaVersions", "checkForUpdates"]), (L10n.tr("Opening and quitting"), ["warnBeforeQuitting"])]
         // Without what has no effect here: the haptics' and the engine's.
         case .environment: [(nil, ["soundEffects", "showLaunchAnimation", "swipeBetweenSpaces"]), (L10n.tr("Memory"), ["tabSleepTimerEnabled", "tabSleepAfter", "tabSleepForMemory", "tabSleepMemoryLevel", "keepActiveSites"]), (L10n.tr("Power"), ["powerSavingMode"])]
         case .pages: [(nil, ["pageEdges", "edgeToEdgeRoundedCorners", "windowButtons", "titleBarWait", "autoHideToolbar", "revealToolbarAtOnce", "darkenWebsites", "lightWebsites", "showReaderButton", "normalizeSpaceIconSize"]), (nil, ["shareThemeWithWebsites", "boostsEnabled"]), (nil, ["notifyMe", "watchedPages"])]

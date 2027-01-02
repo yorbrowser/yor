@@ -270,6 +270,9 @@ extension Shell {
         case .setSetting where command.title == "updates":
             guard let mode = command.url.flatMap(DesktopUpdate.Mode.init) else { return false }
             shared.updates.set(mode)
+        case .setSetting where command.title == "betaVersions":
+            guard command.url == "on" || command.url == "off" else { return false }
+            shared.updates.set(betas: command.url == "on")
         case .setSetting where command.title == "about":
             order("copy", text: shared.diagnostics.line)
             toast(L10n.tr("Cra version copied to clipboard"))

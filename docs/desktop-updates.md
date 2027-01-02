@@ -14,7 +14,9 @@ banner and the words are the Mac's (`SoftwareUpdater`, `UpdaterWindow`, `UpdateB
 | Another package, or a folder Yor can't write in | Yor only says that a version is out, and opens its page |
 | A build with no version (`yor/version`) | "Development builds don’t update." |
 
-- **Which one**: the highest version above the one running. Prereleases count only while the one running is one; drafts never.
+- **Which one**: the highest version above the one running. Drafts never count. Alphas and betas count only with Settings ▸ System ▸ About ▸ Updates ▸
+  *Beta versions*, off until it is turned on, or on a beta installed by hand until it is turned off. Turned off, nobody goes back: that Yor waits
+  for a stable version above its own. The repositories for apt, dnf, zypper and pacman, and winget, have stable versions only.
 - **What is asked**: `api.github.com` for the list of releases, then `github.com` for the files. No cookie, no identifier, `Yor`
   as the agent. Settings ▸ System ▸ About ▸ Updates: *Automatic*, *Only tell me* (nothing is downloaded before a click), *Off*
   (GitHub is asked only by "Check for Updates…").

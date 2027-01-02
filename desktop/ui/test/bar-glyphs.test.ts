@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { glyphs, squircle } from "../src/BarGlyph.svelte";
 import { core, css, mac, number } from "./mac";
@@ -42,5 +43,23 @@ describe("a page's bar", () => {
     expect(bar.style.getPropertyValue("--urlHover")).toBe("rgb(9 9 9)");
     expect(css("PaneBar.svelte", ".nav:disabled")).toBe("opacity: 0.45;");
     expect(mac("PaneToolbarView")).toContain("model.kind == .normal ? 0.45 : 0.4");
+  });
+  it("turns the arrow of Refresh a quarter while it is held, as the Mac's two do, and never the ✕", async () => {
+    const shown = (loading: boolean) => w.retell((s) => {
+      const id = s.spaces[0]!.selectedTab!, item = (kind: string) => ({ kind, enabled: true, onHover: false }) as never;
+      const bar = { left: [item("back"), item("reload")], right: [], lead: "", host: "a.test", path: "", loading };
+      return { ...s, panes: { panes: [{ id, title: "A", frame: { x: 0, y: 0, width: 900, height: 600 }, focused: true, empty: false, options: [], bar }], pins: [], pill: 0, pillHover: 0, glow: false, dividers: [] } as never };
+    });
+    const turning = () => [...document.querySelectorAll<HTMLElement>("[data-bar] .left button")].map((b) => b.classList.contains("turns"));
+    shown(false);
+    expect(turning()).toEqual([false, true]);
+    shown(true);
+    await new Promise((done) => setTimeout(done, 600));
+    expect(turning()).toEqual([false, false]);
+    const all = readFileSync("src/app.css", "utf8");
+    expect(all).toContain(".turns:not(:disabled):active svg { rotate: 90deg; }");
+    expect(all).toContain(".nav.turns svg { transition: rotate 0.15s ease-in-out; }");
+    expect(mac("PaneToolbarView")).toContain("imageView.pressTurn(true)");
+    expect(mac("Sidebar/List/SidebarRowViews")).toContain("spring?.settlingDuration ?? 0.15");
   });
 });
