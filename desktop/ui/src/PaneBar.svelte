@@ -102,7 +102,7 @@
   style:background-color={bar.fill} style:--barInk={bar.ink} style:--barDim={bar.dim} style:--barHover={bar.hover} style:--urlHover={bar.addressHover ?? bar.hover} style:--rule={bar.rule}>
   <div class="group left" style:left={lead ? `${lead + 2.5}px` : undefined}>
     {#each left as item (item.kind)}
-      <button class="nav" data-control {@attach item.kind === "back" || item.kind === "forward" ? histories(item.kind === "forward", pane.id) : undefined} disabled={!item.enabled} aria-label={name(item)} title={says(item)} onclick={(e) => press(item, e)} onauxclick={(e) => twice(item, e)} oncontextmenu={(e) => more(item, e)}>
+      <button class={["nav", { turns: item.kind === "reload" && !stops }]} data-control {@attach item.kind === "back" || item.kind === "forward" ? histories(item.kind === "forward", pane.id) : undefined} disabled={!item.enabled} aria-label={name(item)} title={says(item)} onclick={(e) => press(item, e)} onauxclick={(e) => twice(item, e)} oncontextmenu={(e) => more(item, e)}>
         {#if item.kind === "reload"}
           {#key stops}<span class="glyph" in:swap out:swap><BarGlyph name={stops ? "close" : "reload"} {size} /></span>{/key}
         {:else}<BarGlyph name={drawn[item.kind]!} size={item.kind === "toggleSidebar" ? 14 : pane.empty ? 15.5 : size} />{/if}
