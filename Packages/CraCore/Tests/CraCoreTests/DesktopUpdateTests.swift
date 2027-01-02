@@ -22,16 +22,37 @@ import Testing
     @Test func theHighestReleaseAboveThisOne() throws {
         let all = list([("v9.0.0", false, false), ("desktop-v0.1.0-alpha.3", false, true), ("desktop-v0.1.0-alpha.10", false, true), ("desktop-v0.1.0-alpha.11", true, true),
                         ("desktop-v0.1.0-alpha.2", false, true), ("desktop-vnext", false, true)])
-        let found = try DesktopUpdate.newest(in: all, above: v("0.1.0-alpha.2"))
+        let found = try DesktopUpdate.newest(in: all, above: v("0.1.0-alpha.2"), betas: true)
         #expect(found == .init(version: v("0.1.0-alpha.10"), notes: ["One thing", "Another"]))
-        #expect(try DesktopUpdate.newest(in: all, above: v("0.1.0-alpha.10")) == nil)
-        #expect(throws: (any Error).self) { try DesktopUpdate.newest(in: Data(#"{"message":"API rate limit exceeded"}"#.utf8), above: v("0.1.0")) }
+        #expect(try DesktopUpdate.newest(in: all, above: v("0.1.0-alpha.10"), betas: true) == nil)
+        #expect(throws: (any Error).self) { try DesktopUpdate.newest(in: Data(#"{"message":"API rate limit exceeded"}"#.utf8), above: v("0.1.0"), betas: false) }
     }
 
     @Test func aReleaseIsNotOfferedAnAlpha() throws {
         let all = list([("desktop-v0.2.0-alpha.1", false, true), ("desktop-v0.1.2", false, true), ("desktop-v0.1.1", false, false)])
-        #expect(try DesktopUpdate.newest(in: all, above: v("0.1.0"))?.version == v("0.1.1"))
-        #expect(try DesktopUpdate.newest(in: all, above: v("0.1.0-alpha.9"))?.version == v("0.2.0-alpha.1"))
+        #expect(try DesktopUpdate.newest(in: all, above: v("0.1.0"), betas: false)?.version == v("0.1.1"))
+        #expect(try DesktopUpdate.newest(in: all, above: v("0.1.0-alpha.9"), betas: true)?.version == v("0.2.0-alpha.1"))
+    }
+
+    @Test func betasComeOnlyOnceAskedFor() throws {
+        let all = list([("desktop-v1.1.0-beta.1", false, true), ("desktop-v1.0.7", false, false)])
+        func next(_ running: String, _ betas: Bool?) throws -> String? {
+            var record = DesktopUpdate.Record()
+            record.betas = betas
+            return try DesktopUpdate.newest(in: all, above: v(running), betas: record.takesBetas(running: v(running)))?.version.description
+        }
+        #expect(try next("1.0.6", nil) == "1.0.7" && next("1.0.6", false) == "1.0.7" && next("1.0.6", true) == "1.1.0-beta.1")
+        // On the beta, the stable versions under it are no update; its own release is.
+        #expect(try next("1.1.0-beta.1", nil) == nil && next("1.1.0-beta.1", false) == nil)
+        let out = list([("desktop-v1.1.0-beta.2", false, true), ("desktop-v1.1.0", false, false)])
+        for betas in [true, false] { #expect(try DesktopUpdate.newest(in: out, above: v("1.1.0-beta.1"), betas: betas)?.version == v("1.1.0")) }
+        // A beta put in by hand gets the next ones, until the switch says no.
+        #expect(DesktopUpdate.Record().takesBetas(running: v("1.1.0-beta.1")) && !DesktopUpdate.Record().takesBetas(running: v("1.0.6")) && !DesktopUpdate.Record().takesBetas(running: nil))
+        // Kept in update.json; an older file has none.
+        var kept = DesktopUpdate.Record()
+        kept.betas = true
+        #expect(try JSONDecoder().decode(DesktopUpdate.Record.self, from: JSONEncoder().encode(kept)).betas == true)
+        #expect(try JSONDecoder().decode(DesktopUpdate.Record.self, from: Data(#"{"mode":"tell"}"#.utf8)).betas == nil)
     }
 
     @Test func addressesAreMadeHere() {
@@ -277,9 +298,11 @@ import Testing
         func rows(_ updates: DesktopSettings.Updates?) -> [DesktopSettings.Row] { DesktopSettings.sections(.about, AppSettings(), updates: updates).first { $0.title == "Updates" }?.rows ?? [] }
         #expect(rows(nil).isEmpty)
         let shown = rows(.init(version: v("0.1.0-alpha.3"), mode: .tell, checked: "Not checked yet."))
-        #expect(shown.map(\.id) == ["updates", "checkForUpdates"])
+        #expect(shown.map(\.id) == ["updates", "betaVersions", "checkForUpdates"])
         #expect(shown[0].value == "tell" && shown[0].options?.map(\.value) == ["automatic", "tell", "off"])
-        #expect(shown[1].title == "Cra 0.1.0-alpha.3" && shown[1].detail == "Not checked yet." && shown[1].busy == nil)
+        #expect(shown[1].title == "Beta versions" && shown[1].value == "off" && shown[1].options == nil && shown[1].button == nil)
+        #expect(rows(.init(version: v("1.0.6"), mode: .automatic, checked: "", betas: true))[1].value == "on")
+        #expect(shown[2].title == "Cra 0.1.0-alpha.3" && shown[2].detail == "Not checked yet." && shown[2].busy == nil)
         #expect(rows(.init(version: nil, mode: .automatic, checked: "")).last?.busy == true)
         // It never says that it downloads what it doesn't.
         let version = v("0.1.0"), told = "Yor says when a version is out. You update it the way you installed it."

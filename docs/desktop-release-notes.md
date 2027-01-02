@@ -1,4 +1,4 @@
-Yor 1.0.6, for Linux and Windows, on x86-64: the icon has its white outline.
+Yor 1.0.6, for Linux and Windows, on x86-64: the icon has its white outline, and beta versions for who wants them.
 
 | System | File | Install |
 |---|---|---|
@@ -14,6 +14,7 @@ From an older version: install it over yours. Your data stays, also when Yor is 
 New in this one:
 
 - **The icon's outline.** The Y has its white outline again, with the thin violet line that keeps it visible on light task bars, and so does the one on the new tab page.
+- **Beta versions.** Settings ▸ System ▸ About ▸ Updates has a switch for them, off until you turn it on. 1.1.0 will come there first; everyone else stays on 1.0.
 - **Linux repositories.** Add Yor's [repository](https://yorbrowser.com/download#packages) for apt, dnf, zypper or pacman once, and new versions come with your system's updates.
 
 [What 1.0.5 brought](https://github.com/yorbrowser/yor/releases/tag/desktop-v1.0.5): a new icon, tabs that tidy themselves, folders that become spaces, and Split Views with one key.

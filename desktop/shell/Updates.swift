@@ -143,7 +143,8 @@ final class Updates {
     /// This version's own page.
     var notes: String { version.map(source.page) ?? "https://github.com/\(DesktopUpdate.repository)/releases" }
     var settings: DesktopSettings.Updates {
-        .init(version: version, mode: record.mode, install: install, checked: DesktopUpdate.lastCheck(record.checked, updates: version != nil, now: Date()))
+        .init(version: version, mode: record.mode, install: install, checked: DesktopUpdate.lastCheck(record.checked, updates: version != nil, now: Date()),
+              betas: record.takesBetas(running: version))
     }
 
     func set(_ mode: DesktopUpdate.Mode) {
@@ -151,6 +152,14 @@ final class Updates {
         guard mode == .off else { return }
         // Nothing of it is installed later on.
         if phase.release != nil { drop(to: .idle) }
+    }
+
+    /// Betas asked for are looked for at once; turned off, one that waits isn't installed.
+    func set(betas: Bool) {
+        keep { $0.betas = betas }
+        if !betas, phase.release?.version.isPrerelease == true { drop(to: .idle) }
+        guard record.mode != .off, phase.readyVersion == nil, !phase.isBusy else { return }
+        Task { await look(byHand: false) }
     }
 
     // MARK: What is asked of it
@@ -219,7 +228,7 @@ final class Updates {
         let mine = turn
         let answer = try? await fetch(URL(string: source.list), limit: 8 << 20, kind: "application/vnd.github+json")
         guard mine == turn else { return }
-        let found = answer.flatMap { answer in answer.status == 200 ? Result { try DesktopUpdate.newest(in: answer.data, above: version) } : nil }
+        let found = answer.flatMap { answer in answer.status == 200 ? Result { try DesktopUpdate.newest(in: answer.data, above: version, betas: record.takesBetas(running: version)) } : nil }
         guard case .success(let release)? = found else {
             retryAt = Date().addingTimeInterval(DesktopUpdate.retryInterval)
             if byHand { phase = .failed(L10n.tr("Cra couldn’t reach GitHub to look for updates. Try again later."), nil) }
