@@ -1,6 +1,6 @@
 # Max pour Yor 1.1.0 : audit d'Arc Max et plan
 
-État au 2 janvier 2027. Ce document est un audit et un plan. Ce qui est écrit dans le produit, et ce qui a été essayé, est dit au § 9.
+État au 2 janvier 2027. Ce document est un audit et un plan, écrit avant le code. Ce qui est fait, et ce qui a été essayé, est dit au § 9.
 
 Repères utilisés :
 
@@ -641,6 +641,15 @@ Réutilisés sans changer leur comportement : `AskOnPage`, `AskOnPagePrompt`, `A
 | Conditions d'un fournisseur | À éclaircir | Gemini après la première bêta |
 
 ## 9. Plan de la 1.1.0
+
+**État au 2 janvier 2027, branche `max-1.1.0`.** Les lots 1 à 12 sont écrits, avec Claude, GPT, Mistral, OpenRouter et les modèles locaux. Ils sont essayés par
+les tests de CraCore, ceux de l'interface et `shell_test max`, contre un faux serveur qui parle le format de chaque fournisseur (`desktop/tests/max_server.py`).
+
+- **Jamais essayé** : un vrai fournisseur, avec une vraie clé. À faire pour chacun avant de l'annoncer comme pris en charge.
+- **En attente d'un moteur** : la lecture d'une vraie page et de sa sélection, l'aperçu placé sous un vrai lien, les Instant Links dans une vraie page de résultats.
+- **Différences avec le plan** : les images ne sont pas montrées dans un aperçu ; un nom de domaine qui mène à une adresse privée n'est pas reconnu, seule une
+  adresse privée écrite l'est ; toute page avec un champ de mot de passe est refusée, même si ce champ est dans une fenêtre cachée.
+- **Reste du lot 13** : essais réels, coûts mesurés, textes du site (hors de ce dépôt).
 
 Tailles relatives : S, M, L. Aucun calendrier n'est proposé. Base de départ : la 1.0.5 fusionnée dans `main`.
 

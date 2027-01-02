@@ -10,7 +10,7 @@ Objectif : toutes les fonctions de Cra pour Mac, utilisables au quotidien sur Wi
 - **Public :** usage personnel d'abord, publication ensuite (étape 6).
 - **Indispensables :** extensions Chrome, synchro avec Cra Mac et iPhone, Netflix et Disney+ (sans garantie, voir Risques).
 - **Pour la 1.0.0 :** Windows ARM et Linux ARM aussi (22 décembre 2026) : un moteur, un shell et des paquets de plus pour chacun, essayés sur de vraies machines ARM.
-- **Pas indispensable :** Arc Max (IA). À reprendre après l'étape 5, avec un modèle local.
+- **Pas indispensable :** Arc Max (IA). Fait pour la 1.1.0, avec la clé de la personne ou un modèle local ([desktop-max.md](desktop-max.md)).
 
 ## Où on en est
 
@@ -194,7 +194,7 @@ pour réutiliser ceux qui ne dépendent pas de macOS : c'est la mesure de l'avan
 | Trousseau | DPAPI, par Chromium | Secret Service ou KWallet, par Chromium |
 | Passkeys Touch ID / iCloud | Windows Hello | clé de sécurité, téléphone, extension (1Password, Bitwarden) |
 | Synchro iCloud | dossier synchronisé, déjà prévu par Cra | dossier synchronisé (Syncthing, Nextcloud…) |
-| Apple Intelligence (Arc Max), après l'étape 5 | modèle local | modèle local |
+| Apple Intelligence (Arc Max) | clé de la personne ou modèle local | clé de la personne ou modèle local |
 | Netflix, Disney+… par WebKit et FairPlay **[à vérifier]** | Widevine | Widevine |
 | Sparkle | mise à jour intégrée, depuis les Releases GitHub du dépôt | la même, depuis les Releases GitHub |
 | Effet de verre | Mica ou Acrylic | transparence si le bureau la permet, sinon couleur unie |

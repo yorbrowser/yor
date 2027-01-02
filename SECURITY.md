@@ -25,6 +25,9 @@ In scope: anything Cra adds on top of Chromium, for example
 - extensions, native messaging hosts and the Chrome Web Store install flow
 - Cra's layer and patches in the engine (`engine/chromium`) and the switches Cra starts Chromium with
 - passkeys, Safe Storage and other Keychain use
+- Yor's Max (Windows and Linux): the key you add, kept in the system's keyring, which must never reach a log, a page, an
+  export or the sync folder; a page whose text makes a model's answer do anything but be shown; and anything sent from a
+  private window, a page with a password field or an excluded site
 
 Out of scope: bugs in Chromium itself, which belong with the
 [Chromium project](https://www.chromium.org/Home/chromium-security/reporting-security-bugs/).

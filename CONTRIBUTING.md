@@ -27,6 +27,8 @@ you can send. Code is welcome too, within the few rules below.
   search queries go to the search engine as a normal search would), shown only when Apple
   Intelligence is turned on. On the iPhone: Browse for Me and Summarize, shown on every iPhone
   that can run Apple Intelligence and asking to turn it on when it's off.
+  Yor, for Windows and Linux, is the one exception: [Max](docs/desktop-max.md), its own code in `desktop/` and in CraCore's
+  `DesktopMax*.swift`, uses the person's own key or local model, and is off until they add one. Cra for Mac and iPhone never does.
 - **Translations by their own maintainers.** Cra's own text follows the system language once a
   language is 90 % translated, each language kept by a volunteer (see
   [Translating Cra](#translating-cra)). Web pages and Chromium's own dialogs already follow the
@@ -57,7 +59,7 @@ new feature fits when:
 - **Nothing leaves the Mac.** No account, server or cloud AI, and no new kind of data in the
   opt-in usage stats or the daily check-in that counts users (docs/sharing.md). Its switch is
   reported like every other one, so how many people use it shows. On-device Apple Intelligence is fine, and the feature stays hidden when it's
-  off, like Tidy Tabs.
+  off, like Tidy Tabs. Yor's Max, above, is the exception on Windows and Linux.
 - **It stays out of the way.** People who never use it don't see new settings, badges or
   prompts.
 - **One person can keep it working.** Cra has one maintainer and a UI that changes most

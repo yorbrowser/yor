@@ -68,7 +68,7 @@ a `.deb`, `.rpm` or Arch package, Yor tells you when a version is out, and insta
 | Spaces, each with its theme | ✅ | ✅ | ✅ |
 | Pinned tabs, favorites, folders | ✅ | ✅ | ✅ |
 | Today tabs and auto-archive | ✅ | ✅ | ✅ |
-| Tidy Tabs: sort the open tabs into groups | ✅ | ✅ | ✅ by rules on your computer, with no AI |
+| Tidy Tabs: sort the open tabs into groups | ✅ | ✅ | ✅ by rules on your computer, or with your own model if you turn on Max |
 | Profiles | ✅ | ✅ | ✅ |
 | Live folders (GitHub, GitLab, Jira, RSS…) | ✅ | ✅ | ✅ |
 | Hidden sidebar that slides out | ✅ | ✅ | ✅ |
@@ -104,7 +104,7 @@ a `.deb`, `.rpm` or Arch package, Yor tells you when a version is out, and insta
 | Netflix, Disney+ and other DRM streaming | ✅ | ✅ | ✅ Netflix on Windows and Linux; Disney+ not tried yet |
 | Translate a page | ✅ | ✅ | ✅ on your computer |
 | Developer Mode | ✅ | ✅ | ✅ |
-| Reader, sites as apps, Notify Me | ➖ | ✅ | ✅ Notify Me compares by rules, with no AI |
+| Reader, sites as apps, Notify Me | ➖ | ✅ | ✅ Notify Me compares by rules, or with your own model if you turn on Max |
 
 ### Library and tools
 
@@ -115,7 +115,7 @@ a `.deb`, `.rpm` or Arch package, Yor tells you when a version is out, and insta
 | Captures: a part of a page, or all of it | ✅ | ✅ | ✅ |
 | Drag a download out, rename it | ✅ | ✅ | ✅ |
 | Agents (MCP) | ➖ | ✅ | ✅ |
-| Arc Max / AI on your device | ✅ | ✅ | ❌ planned after 1.0.0, with your own key |
+| Arc Max / AI on your device | ✅ | ✅ | ✅ from 1.1.0, [with your own key or a model on your computer](#max-ai-with-your-own-key) |
 
 ### System
 
@@ -139,11 +139,21 @@ a `.deb`, `.rpm` or Arch package, Yor tells you when a version is out, and insta
 
 - Windows and Linux on ARM computers, beside Intel and AMD
 
-**After it**
-
-- AI features, with your own key (OpenAI, Claude, Mistral…)
-
 The whole list, line by line against the Mac's, is in [docs/desktop-parity.md](docs/desktop-parity.md) (in French).
+
+## Max: AI with your own key
+
+Yor sends nothing to an AI until you connect one. In **Settings ▸ Max**, paste a key from Claude, OpenAI, Mistral or OpenRouter, or pick a model
+that runs on your computer (Ollama, LM Studio, or anything that speaks OpenAI's format). Then you can:
+
+- ask about a page, two pages side by side, a selected passage or a file, and have a page summarized
+- get answers in the command bar, and open several results at once
+- preview a link with <kbd>Shift</kbd>, have tabs tidied, and tabs, folders and downloads named
+- search the Library with a sentence, make an Easel from a folder, write a Boost from a sentence, and have Notify Me judge a condition
+
+Requests go straight from your computer to the service you chose, which bills you for them. Yor has no server in between and takes no cut. It shows an
+estimate of what you spent this month, and can tell you once when it passes an amount you pick. Nothing stops unless you set a limit yourself.
+Private windows, pages with a password field and the sites you exclude are never sent.
 
 ## Import
 
@@ -180,6 +190,8 @@ Arc's shortcuts, with <kbd>Ctrl</kbd> for ⌘ and <kbd>Ctrl</kbd> <kbd>Alt</kbd>
 - No account, and no usage statistics. Your spaces and tabs are files on your computer.
 - At rest, Yor asks the network only for Chromium's own components (Widevine, revoked certificates, lists of unsafe files),
   Google's lists of dangerous sites, once a day, and GitHub for its updates, which can be turned off in Settings ▸ System. [A test](desktop/tests/network_test.mjs) checks what the engine asks for.
+- Max is off until you add a key or a model of your own. After that, what you ask about goes from your computer to the service you chose, under its
+  own rules. Your key stays in your system's keyring, and is never synced or exported.
 - Every address is compared with those lists on your computer. Only when one looks like an address on them does Yor ask Google about it, with
   a part of its fingerprint and never the address.
 - Your spaces and settings stay on your computer when you uninstall, unless you ask the uninstaller to delete them.

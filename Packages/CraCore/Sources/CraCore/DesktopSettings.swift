@@ -533,8 +533,8 @@ public enum DesktopSettings {
         // The shell moves the favorites as it turns (SidebarStore.setFavoritesShared).
         case "favoritesInDraggedOutWindows": .toggle(L10n.tr("Show Favorites in dragged-out windows"), L10n.tr("Drag a tab out and its window has your Favorites too."), \.favoritesInDraggedOutWindows)
         case "sharedFavorites": .toggle(L10n.tr("Share Favorites across Spaces"), L10n.tr("Spaces on the same profile share their Favorites."), \.sharedFavorites)
-        // No Apple Intelligence: TidyTabs+Rules.swift.
-        case "tidyTabs": .toggle(L10n.tr("Tidy Tabs"), L10n.tr("With six or more Today tabs, Tidy beside Clear sorts them into groups, by subject and by site. It works on this computer, without AI."), \.tidyTabs)
+        // By TidyTabs+Rules.swift, or the person's own model (MaxTidy.swift).
+        case "tidyTabs": .toggle(L10n.tr("Tidy Tabs"), L10n.tr("With six or more Today tabs, Tidy beside Clear sorts them into groups, by subject and by site. It works on this computer, by rules, or with your own model once you turn that on in Max."), \.tidyTabs)
         // #3250: the same rules, without the button (AutomaticTidyService).
         case "autoTidyTabs": .toggle(L10n.tr("Tidy new tabs automatically"), L10n.tr("New tabs are grouped by topic while you browse."), \.autoTidyTabs)
         case "autoArchiveToast": .toggle(L10n.tr("Show a toast when tabs are archived"), L10n.tr("A toast says how many tabs were archived."), \.autoArchiveToast)

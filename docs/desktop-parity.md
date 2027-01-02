@@ -8,10 +8,10 @@ Les approximations déjà connues sont dans [windows-linux-plan.md](windows-linu
 
 | État | Lignes | Sens |
 |---|---|---|
-| fait | 205 | le code est là, de l'interface au moteur |
+| fait | 207 | le code est là, de l'interface au moteur |
 | partiel | 44 | marche, mais il manque ce que dit la ligne |
 | absent | 0 | rien à l'écran |
-| sans objet | 17 | n'a pas de sens hors du Mac |
+| sans objet | 15 | n'a pas de sens hors du Mac |
 | **total** | **266** | |
 
 Il reste donc **44 lignes** à finir. Une ligne « fait » en regroupe souvent plusieurs du Mac : ces nombres comparent des sujets, pas un
@@ -449,7 +449,7 @@ Sans objet hors du Mac : l'iPhone, Mission Control, Liquid Glass, les espaces du
 | Easels | fait | La page de la Bibliothèque ; voir la partie 14 |  |  |  | `EaselGrid.svelte`, `easels_test` |
 | Téléchargement : animation, vignette, glisser le fichier dehors | fait | Barre latérale cachée : un bouton de la Bibliothèque vient sur la page le recevoir |  |  |  | `DownloadFlight.svelte`, `drag_file.cc` |
 | Téléchargement : renommer, annuler le nom | fait |  |  |  |  | `DownloadRenameCard.svelte`, `Shell+Downloads.swift` |
-| Noms de téléchargement remis au propre | sans objet | Fait par Apple Intelligence |  |  |  | `TidyDownloadsService.swift` |
+| Noms de téléchargement remis au propre | fait | Par Max, avec le modèle de la personne ; éteint au départ |  |  |  | `MaxTidy.swift` |
 | Captures d'écran récentes dans la liste | fait |  |  |  |  | `DesktopDownloads.swift`, `Shell+Downloads.swift` |
 | Share Cra, carte de membre | fait | Un lien à copier ; la carte a le partage du système là où il existe (Windows) |  |  |  | `MemberCard.svelte`, `ShareCra.svelte`, `Shell+Member.swift`, `troubleshooting_test` |
 
@@ -537,12 +537,12 @@ Sans objet hors du Mac : l'iPhone, Mission Control, Liquid Glass, les espaces du
 | Easels : dessiner, coller, page vivante | fait |  |  |  |  | `Easel.svelte`, `Shell+Easels.swift`, `easel_live.cc`, `easels_test` |
 | Lecteur de texte (Reader) | fait | L'article est posé dans la page, sans les styles ni les scripts du site |  |  |  | `DesktopReader.swift`, `Reader.svelte`, `reader_test` |
 | Traduire une page | fait | Sur l'ordinateur, avec le traducteur de Mozilla (Bergamot) et ses modèles, téléchargés par langue avec l'accord de la personne (25 Mo environ par sens) ; 58 langues, tout passe par l'anglais ; une sélection aussi ; le moteur reste à recompiler pour l'essayer en entier |  |  |  | `Shell+Translate.swift`, `Translator.swift`, `translator/page.js`, `cra_desktop/translator.cc`, `translate_test`, `scripts/test-desktop-translator.sh` |
-| Être prévenu quand une page change | partiel | Sans Apple Intelligence : les prix, les nombres et les mots de la phrase sont comparés par des règles, en anglais et en français ; le moteur reste à recompiler pour l'essayer | oui | S | J | `PageWatchWords.swift`, `watched_pages.cc`, `watch_test` |
+| Être prévenu quand une page change | partiel | Sans Max : les prix, les nombres et les mots de la phrase sont comparés par des règles, en anglais et en français ; le moteur reste à recompiler pour l'essayer | oui | S | J | `PageWatchWords.swift`, `watched_pages.cc`, `watch_test` |
 | Installer un site comme application | fait | Les applications web de Chrome, avec la fenêtre de question de Cra ; le moteur reste à recompiler pour l'essayer |  |  |  | `web_apps.cc`, `Shell+WebApps.swift`, `apps_test` |
 | Prochaine réunion, Join Meeting | fait |  |  |  |  | `Shell+SitePreviews.swift`, `SitePreview.svelte`, `previews_test` |
 | Agents : MCP, contrôle des pages, marques | partiel | Les outils du Mac, par `yor-mcp` : une socket Unix 0600 sur Linux, un tube nommé réservé à la personne sur Windows. Un programme est reconnu à sa place sur le disque, sans signature. Une fenêtre réduite ne dessine pas toujours ses pages sous Wayland ; pas d'images animées dans les réglages, ni les icônes des agents ; le moteur reste à recompiler pour l'essayer | oui | S | L | `Services/MCP*.swift`, `Shell+Agents.swift`, `AgentsPipes.swift`, `yor_mcp.c`, `Agents.svelte`, `AgentSettings.svelte`, `agents.cc`, `agents_test` |
-| Rangement des onglets (Tidy Tabs, le balai) | fait | Par des règles, sans IA : le sujet que des onglets de plusieurs sites partagent, le genre de site, le site. Le bouton, l'onde et le balayage sont ceux du Mac ; Ctrl+Z défait | oui |  |  | `TidyTabs+Rules.swift`, `Shell+Tidy.swift`, `Tidy.svelte` |
-| Titres, résumés, questions sur la page | sans objet | Apple Intelligence ; le projet n'accepte pas d'IA en ligne |  |  |  | `MaxPane.swift` |
+| Rangement des onglets (Tidy Tabs, le balai) | fait | Par des règles, ou par le modèle de la personne avec Max : le sujet que des onglets de plusieurs sites partagent, le genre de site, le site. Le bouton, l'onde et le balayage sont ceux du Mac ; Ctrl+Z défait | oui |  |  | `TidyTabs+Rules.swift`, `Shell+Tidy.swift`, `Tidy.svelte` |
+| Titres, résumés, questions sur la page | fait | Par Max, avec la clé de la personne ou un modèle sur son ordinateur ([desktop-max.md](desktop-max.md)) ; essayé sur de faux services seulement |  |  |  | `Shell+Max.swift`, `shell_test max` |
 | AppleScript, Événements Apple | sans objet | Automatisation de macOS |  |  |  | `AppleScripting.swift` |
 
 ## 15. À la place d'une chose du Mac (Windows et Linux)

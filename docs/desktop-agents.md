@@ -1,7 +1,8 @@
 # Agents in Yor (Windows and Linux)
 
 Yor lets the agents you already run, like Claude Code, Codex or Cursor, use the browser as it is, over the
-[Model Context Protocol](https://modelcontextprotocol.io). It runs no model and calls no AI service itself. The tools, their
+[Model Context Protocol](https://modelcontextprotocol.io). For agents, Yor runs no model and calls no AI service itself
+(what uses your own key is [Max](desktop-max.md), a separate page of the settings). The tools, their
 limits and what each may reach are those of Cra for Mac: [mcp.md](mcp.md) has them all. Here is what differs.
 
 Open **Settings ▸ AI ▸ Agents** (or **Connect an Agent…** in the menu or the command bar) and click your agent. Yor writes itself
