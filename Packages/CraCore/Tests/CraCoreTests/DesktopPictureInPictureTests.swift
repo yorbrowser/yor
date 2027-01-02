@@ -197,9 +197,10 @@ struct DesktopPictureInPictureTests {
             let centre = PictureInPictureLayout.centreControls(width: min(size.width, size.height * 16 / 9))
             let back: CGFloat = PictureInPictureLayout.labelsBackToTab(width: size.width) ? 110 : 26
             let bar = PictureInPictureLayout.topBar(width: size.width, buttonSize: 26, backWidth: back, addressWidth: 90)
+            let more = PictureInPictureLayout.topBar(width: size.width, buttonSize: 26, backWidth: back, addressWidth: 90, showsOptions: true)
             text += "LAYOUT(\(size.width), \(size.height), \(back), "
                 + "(PictureCentre{\(centre.playPointSize), \(centre.playDiameter), \(centre.skipPointSize), \(centre.skipDiameter), \(centre.gap), \(centre.showsSkips)}), "
-                + "(Box\(box(bar.back))), (Box\(box(bar.minimize))), (Box\(box(bar.close))), (Box\(box(bar.address ?? .zero))), "
+                + "(Box\(box(bar.back))), (Box\(box(bar.minimize))), (Box\(box(bar.close))), (Box\(box(bar.address ?? .zero))), (Box\(box(more.options ?? .zero))), (Box\(box(more.address ?? .zero))), "
                 + "(Box\(box(PictureInPictureScrubber.track(in: size), in: size.height))), (Box\(box(PictureInPictureScrubber.dragArea(in: size), in: size.height))))\n"
         }
         for size in [CGSize(width: 224, height: 126), CGSize(width: 440, height: 248), CGSize(width: 900, height: 506), CGSize(width: 224, height: 398)] {

@@ -54,8 +54,8 @@ struct DesktopTabSleepTests {
         #expect(list == ids.filter { $0 != ids[3] && $0 != ids[4] })
         // Notifications don't keep it, a call does; a refusal doesn't keep a second press from asking.
         #expect(asks(&sleep, .unloadOthers, Array(ids.prefix(2)), pressed) == Array(ids.prefix(2)))
-        #expect(sleep.answered(ids[0], .init(typed: "", beforeUnload: "", reasons: ["has notification permission"]), now: pressed, facts: .init()))
-        #expect(!sleep.answered(ids[1], .init(typed: "", beforeUnload: "", reasons: ["has an active WebRTC connection"]), now: pressed, facts: .init()))
+        #expect(sleep.answered(ids[0], .init(typed: "", beforeUnload: "", reasons: ["has notification permission"]), now: pressed, facts: .init()) == true)
+        #expect(sleep.answered(ids[1], .init(typed: "", beforeUnload: "", reasons: ["has an active WebRTC connection"]), now: pressed, facts: .init()) == false)
         #expect(asks(&sleep, .unloadOthers, [ids[1]], at(13)) == [ids[1]])
         // Shown and left again since the press.
         _ = sleep.shows([ids[6]], now: at(13))

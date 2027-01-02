@@ -158,7 +158,7 @@ int main() {
   const auto near = [](const Box& a, const Box& b) {
     return std::abs(a.x - b.x) < 1e-6 && std::abs(a.y - b.y) < 1e-6 && std::abs(a.width - b.width) < 1e-6 && std::abs(a.height - b.height) < 1e-6;
   };
-#define LAYOUT(w, h, back_width, centre, back_, minimize_, close_, address_, track, area)                                   \
+#define LAYOUT(w, h, back_width, centre, back_, minimize_, close_, address_, options_, narrowed_, track, area)                                   \
   {                                                                                                                        \
     const PictureCentre c = CentreOf(w, h), is = centre;                                                                   \
     Expect(c.play_size == is.play_size && c.play == is.play && c.skip_size == is.skip_size && c.skip == is.skip && c.gap == is.gap && c.skips == is.skips, "the centre at " #w); \
@@ -168,6 +168,8 @@ int main() {
     Expect(LabelsBackToTab(w) == (back_width > 26), "Back to Tab's words at " #w);                                          \
   }
 #define CAPTION(w, h, font, rest, shown) Expect(CaptionFont(w) == font && near({0, CaptionBottom(w, h, false), 0, 0}, {0, rest, 0, 0}) && near({0, CaptionBottom(w, h, true), 0, 0}, {0, shown, 0, 0}), "the subtitles at " #w);
+    const PictureTopBar more = TopBarOf(w, back_width, 90, true);                                                          \
+    Expect(near(more.options.value_or(Box{}), options_) && near(more.address.value_or(Box{}), narrowed_) && near(more.minimize, minimize_), "its options at " #w); \
 #define CAPTIONBOX(alpha, radius) Expect(kCaptionAlpha == alpha && kCaptionRadius == radius, "their box");
 #define RATE(up, rate) Expect(ScrubberRate(up) == rate, "the seek rate at " #up);
 #define FRAME(aspect, free, left, frame) Expect(near(PictureFrame(aspect, free, left), frame), "where it opens: " #aspect " " #left);

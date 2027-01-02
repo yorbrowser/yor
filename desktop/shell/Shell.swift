@@ -178,7 +178,7 @@ struct ShellCommand: Decodable {
         case spring
         /// The sidebar's player (Shell+Player.swift): `title` pressed on the card of the tab `id`. From the engine: a page's media
         /// session, what it takes, and its video sent back from the window to play on in its tab.
-        case player, pageMedia, pageControls, pictureMinimized
+        case player, pageMedia, pageControls, pictureMinimized, pictureOff
         /// Shell+Capture.swift: `title` done in the capture mode or the portrait's popover `n`. From the engine: the picture `n` of a
         /// page, `x` by `y`; one the interface drew; whether one is on the clipboard or in a file; Capture Image… at a place. Share…'s list.
         case capture, portrait, captured, captureDrawn, captureKept, captureImage, share
@@ -1155,7 +1155,7 @@ final class Shell {
         case .easel: return run(easel: command)
         case .easelLive: return shared.easelLive(command, from: self)
         case .filePicked: return command.path.flatMap(pickedForEasel) ?? picked(file: command.path)
-        case .pictureFound, .pictureInPicture, .pictureLines: return shared.picture(command)
+        case .pictureFound, .pictureInPicture, .pictureLines, .pictureOff: return shared.picture(command)
         case .windowCovered:
             (covered, minimized) = (command.on == true, command.on == true && command.n == 1)
             NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: nil)

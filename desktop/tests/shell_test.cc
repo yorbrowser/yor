@@ -2276,6 +2276,24 @@ void Player() {
   Expect(!press(song, "togglecamera") && !press(quiet, "toggle") && !press(song, "volume"), "nothing it hasn't");
   Expect(press(song, "pictureInPicture") && told("\"do\":\"pictureLook\"") && page("pictureInPicture", song, ",\"on\":true") && !Has("\"player\":{"), "its video goes out, and the card with it");
   Expect(page("pictureInPicture", song, ",\"on\":false") && page("pictureMinimized", song, "") && Has("\"player\":{"), "Minimize brings it back");
+// Its player's options (#3043): this site's videos stay in their tabs from now on.
+void PictureOffForASite() {
+  const auto told = [](const std::string& what) { return orders.find(what) != std::string::npos; };
+  const auto page = [](const std::string& verb, const std::string& id, const std::string& more) { return Send("{\"do\":\"" + verb + "\",\"id\":\"" + id + "\"" + more + "}"); };
+  Expect(Send("{\"do\":\"openTab\",\"url\":\"https://clips.example/\",\"title\":\"Clips\"}"), "a page with videos");
+  const std::string clips = IdOf("Clips");
+  Expect(page("pageCommitted", clips, ",\"url\":\"https://clips.example/\"") && Send("{\"do\":\"openTab\",\"url\":\"https://example.com/calm\",\"title\":\"Calm\"}"), "and another");
+  const std::string calm = IdOf("Calm");
+  Expect(page("pictureOff", clips, ",\"on\":true") && !Send("{\"do\":\"pictureOff\",\"id\":\"00000000-0000-0000-0000-000000000009\"}"), "off for today, for a tab there is");
+  orders.clear();
+  Expect(page("selectTab", clips, "") && page("selectTab", calm, "") && !told("\"do\":\"pictureLook\",\"id\":\"" + clips), "left, its video is not asked for");
+  Expect(page("selectTab", clips, "") && Send("{\"do\":\"siteAct\",\"title\":\"autoPictureInPicture\"}") && page("selectTab", calm, "") && told("\"do\":\"pictureLook\",\"id\":\"" + clips), "turned on again at its controls, it is");
+  orders.clear();
+  Expect(page("pictureOff", clips, "") && page("selectTab", clips, "") && page("selectTab", calm, "") && !told("\"do\":\"pictureLook\",\"id\":\"" + clips), "off for good");
+  Expect(page("selectTab", clips, "") && Send("{\"do\":\"siteAct\",\"title\":\"autoPictureInPicture\"}") && page("selectTab", calm, ""), "and on");
+  Expect(Act(clips, "archive") && Act(calm, "archive"), "both put away");
+}
+
   Expect(Send("{\"do\":\"setSetting\",\"title\":\"sidebarPlayer\",\"url\":\"off\"}") && !Has("\"player\":{") && Send("{\"do\":\"setSetting\",\"title\":\"sidebarPlayer\",\"url\":\"on\"}"), "the setting");
   orders.clear();
   Expect(press(song, "dismiss") && !Has("\"player\":{") && told("\"text\":\"pause\""), "the cross pauses it");
@@ -2902,6 +2920,7 @@ int main(int argc, char** argv) {
     // The live folders' plugins are read once the window is there, and told then.
     Until([] { return Has("\"liveFolders\":["); }, "the plugins are read");
     const int before = calls;
+      PictureOffForASite();
     Expect(!Send("not json") && !Send("{\"do\":\"openTab\"}"), "refuses what it can't run");
     Expect(Send("{\"do\":\"openTab\",\"url\":\"https://example.com/a\",\"title\":\"First\"}"), "opens a tab");
     Expect(Send("{\"do\":\"openTab\",\"url\":\"https://example.com/b\",\"title\":\"Second\"}"), "opens another");

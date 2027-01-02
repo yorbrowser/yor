@@ -42,7 +42,11 @@ extension Shared {
     /// From the engine.
     func picture(_ command: ShellCommand) -> Bool {
         guard let id = command.id else { return false }
-        if command.do == .pictureLines {
+        if command.do == .pictureOff {
+            // Its player's options (#3043): this site's videos stay in their tabs, today (`on`) or until it is turned on again.
+            guard let url = store.item(id)?.tab?.url, let site = AppSettings.siteKey(for: url), !site.isEmpty else { return false }
+            if command.on == true { store.settings.pauseAutoPictureInPictureToday(url: url) } else { store.settings.setAutoPictureInPicture(false, site: site) }
+        } else if command.do == .pictureLines {
             tellEngine("pictureCaption", id: id, text: PictureInPictureCaptions.line(from: command.title ?? ""))
         } else if command.do == .pictureFound {
             if let next = pictures.answered(id, command.title, audible: audible.contains(id)) { run(next) } else { stopsAwaiting(id) }
