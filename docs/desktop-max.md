@@ -646,7 +646,9 @@ Réutilisés sans changer leur comportement : `AskOnPage`, `AskOnPagePrompt`, `A
 les tests de CraCore, ceux de l'interface et `shell_test max`, contre un faux serveur qui parle le format de chaque fournisseur (`desktop/tests/max_server.py`).
 
 - **Jamais essayé** : un vrai fournisseur, avec une vraie clé. À faire pour chacun avant de l'annoncer comme pris en charge.
-- **En attente d'un moteur** : la lecture d'une vraie page et de sa sélection, l'aperçu placé sous un vrai lien, les Instant Links dans une vraie page de résultats.
+- **Dans le vrai navigateur** (`max_test`, moteur de la 1.0.5, Linux) : la question, la sélection, l'aperçu sous un lien, le Boost, la comparaison, l'Easel avec une page
+  endormie et la page à mot de passe refusée.
+- **Pas essayé dans un vrai navigateur** : les Instant Links sur les vraies pages de Google, la surveillance jugée par Max, et Windows, où seul le shell est essayé, sous Wine.
 - **Différences avec le plan** : les images ne sont pas montrées dans un aperçu ; un nom de domaine qui mène à une adresse privée n'est pas reconnu, seule une
   adresse privée écrite l'est ; toute page avec un champ de mot de passe est refusée, même si ce champ est dans une fenêtre cachée.
 - **Reste du lot 13** : essais réels, coûts mesurés, textes du site (hors de ce dépôt).
