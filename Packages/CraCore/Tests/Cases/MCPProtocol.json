@@ -101,6 +101,18 @@
   {"name": "word x", "in": {"failed":false,"text":"x"}, "out": {"content":[{"text":"x","type":"text"}],"isError":false}},
   {"name": "word y", "in": {"failed":false,"text":"y"}, "out": {"content":[{"text":"y","type":"text"}],"isError":false}}
 ]},
+{"id": "MCPProtocol.content(json:)", "takes": [["value", "Any"]], "gives": "[String: Any]", "cases": [
+  {"name": "edge 1", "in": {"value":{"ok":{":":[10001],"initialize":0.01,"tabId":"page_evaluate is off here.","text":null}}}, "out": {"content":[{"text":"{\"ok\":{\":\":[10001],\"initialize\":0.01,\"tabId\":\"page_evaluate is off here.\",\"text\":null}}","type":"text"}],"isError":false}},
+  {"name": "edge 2", "in": {"value":{"dispatchAttempted":"Params","result":[],"structuredContent":[10,"dispatchAttempted","content.#FFF"],"type":true}}, "out": {"content":[{"text":"{\"dispatchAttempted\":\"Params\",\"result\":[],\"structuredContent\":[10,\"dispatchAttempted\",\"content.#FFF\"],\"type\":true}","type":"text"}],"isError":false}},
+  {"name": "edge 3", "in": {"value":{"fullPage":{"content":"","error":false,"name":9,"text":{"jsonrpc":":","params":["a,b;c"],"version":{":":"true","name":":"},"x":70}}}}, "out": {"content":[{"text":"{\"fullPage\":{\"content\":\"\",\"error\":false,\"name\":9,\"text\":{\"jsonrpc\":\":\",\"params\":[\"a,b;c\"],\"version\":{\":\":\"true\",\"name\":\":\"},\"x\":70}}}","type":"text"}],"isError":false}},
+  {"name": "edge 4", "in": {"value":{"type":{"id":[0,":"],"mimeType":0},"url":-2}}, "out": {"content":[{"text":"{\"type\":{\"id\":[0,\":\"],\"mimeType\":0},\"url\":-2}","type":"text"}],"isError":false}},
+  {"name": "edge 5", "in": {"value":{"dispatchAttempted":"Params","result":[],"structuredContent":"string","type":true}}, "out": {"content":[{"text":"{\"dispatchAttempted\":\"Params\",\"result\":[],\"structuredContent\":\"string\",\"type\":true}","type":"text"}],"isError":false}},
+  {"name": "edge 6", "in": {"value":{"result":false,"url":[]}}, "out": {"content":[{"text":"{\"result\":false,\"url\":[]}","type":"text"}],"isError":false}},
+  {"name": "edge 7", "in": {"value":[" boolean ",["_cra/",[]],[4,"structuredContent"]]}, "out": {"content":[{"text":"[\" boolean \",[\"_cra/\",[]],[4,\"structuredContent\"]]","type":"text"}],"isError":false}},
+  {"name": "edge 8", "in": {"value":[4095.5]}, "out": {"content":[{"text":"[4095.5]","type":"text"}],"isError":false}},
+  {"name": "word isError", "in": {"value":{"type":{"id":[0,"isError"],"mimeType":0},"url":-2}}, "out": {"content":[{"text":"{\"type\":{\"id\":[0,\"isError\"],\"mimeType\":0},\"url\":-2}","type":"text"}],"isError":false}},
+  {"name": "word y", "in": {"value":{"type":{"id":[0,"y"],"mimeType":0},"url":-2}}, "out": {"content":[{"text":"{\"type\":{\"id\":[0,\"y\"],\"mimeType\":0},\"url\":-2}","type":"text"}],"isError":false}}
+]},
 {"id": "MCPProtocol.dragPath(_:)", "takes": [["value", "(Any)?"]], "gives": "[CGPoint]?", "cases": [
   {"name": "from the tests 1", "in": {"value":["a","b"]}, "out": null},
   {"name": "from the tests 2", "in": {"value":[{"x":1,"y":2},{"x":3,"y":4}]}, "out": [{"x":1,"y":2},{"x":3,"y":4}]},

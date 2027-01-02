@@ -184,7 +184,48 @@ enum TidyDownloadsServiceTests {
         stalledDownloadTimeLeft()
         quietRowKeepsAddress()
         try heldDownload(root)
+        try clearDownloads(root)
         print("Tidy Downloads lifecycle/filesystem/undo: 42 cases passed")
+    }
+
+    // promise: #652
+    /// Clear Downloads: finished and failed downloads leave both lists and downloads.json, one still running stays, no file
+    /// is touched, and the Downloads folder's rows go with the time kept. An incognito window clears only its own.
+    private static func clearDownloads(_ root: URL) throws {
+        let now = Date(), history = DownloadHistory(clock: ManualScheduler(now: now))
+        history.clearAll(incognito: false, now: now)
+        history.clearAll(incognito: true, now: now)
+        precondition(!history.canClear(incognito: false) && !history.canClear(incognito: true), "nothing left to clear")
+        var cleared: [Date] = [], hidden: [String] = []
+        history.folderCleared = { cleared.append($0) }
+        let gone = NotificationCenter.default.addObserver(forName: DownloadHistory.hidRow, object: nil, queue: nil) {
+            if let row = $0.object as? DownloadHistory.Listed { hidden.append(row.name) }
+        }
+        defer { NotificationCenter.default.removeObserver(gone) }
+
+        let mine = root.appendingPathComponent("clear mine.txt"), secret = root.appendingPathComponent("clear secret.txt")
+        for file in [mine, secret] { try Data("kept".utf8).write(to: file) }
+        history.add(path: mine.path)
+        history.add(path: secret.path, incognito: true)
+        history.report(id: 901, name: "running.bin", path: "", received: 1, total: 2, percent: 50, complete: false, cancelled: false, failed: false, now: now)
+        history.report(id: 902, name: "failed.bin", path: "", received: 1, total: 2, percent: 50, complete: false, cancelled: false, failed: true, now: now)
+        let old = DownloadHistory.Entry(id: UUID(), path: root.appendingPathComponent("from Mail.pdf").path, date: now.addingTimeInterval(-60))
+        let later = DownloadHistory.Entry(id: UUID(), path: root.appendingPathComponent("later.pdf").path, date: now.addingTimeInterval(60))
+        history.folder = [old, later]
+
+        precondition(history.canClear(incognito: false) && history.canClear(incognito: true))
+        history.clearAll(incognito: false, now: now)
+        precondition(history.entries.map(\.path) == [secret.path] && history.live.map(\.id) == [901], "a running download stays")
+        precondition(history.folder == [later] && cleared == [now], "the folder's rows from before go, and when is kept")
+        precondition(hidden.sorted() == ["clear mine.txt", "failed.bin"], "the bin over the Library button hears of each")
+        precondition(!DownloadHistory(clock: ManualScheduler(now: now)).entries.contains { $0.path == mine.path }, "gone from downloads.json")
+
+        history.clearAll(incognito: true, now: now)
+        precondition(history.entries.isEmpty && history.live.map(\.id) == [901] && cleared == [now], "incognito keeps no time")
+        precondition([mine, secret].allSatisfy { FileManager.default.fileExists(atPath: $0.path) }, "every file stays")
+        history.folder = []
+        precondition(!history.canClear(incognito: false), "a running download alone is nothing to clear")
+        history.removedByChrome(id: 901)
     }
 
     // promise: #3137

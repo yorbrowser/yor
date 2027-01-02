@@ -36,6 +36,28 @@ Repris de la dernière fusion de Cra (moteur -16), il reste, hors des tableaux :
 - **Une extension qui ne répond plus** : le Mac l'éteint et la rallume (`ExtensionPulse`, #1766) ; rien ici. (M, C++)
 - **Recherche des réglages** : ouvrir la feuille des listes de blocage sur la ligne trouvée. (S)
 
+### Les changements de Cra repris pour la 1.0.5
+
+Cra 1.0.9 et la suite de sa branche principale, jusqu'à `1b514da4f` (2 janvier 2027).
+
+| Sujet | Où | Essais |
+|---|---|---|
+| Rangement automatique des nouveaux onglets (#3250), par les règles de CraCore : il n'y a pas de modèle ici | `Shell+Tidy.swift`, `AutomaticTidyService.swift` | `shell_test library` |
+| Turn “…” into Space sur un dossier (#3239) | `Shell+Rows.swift`, `menus.ts` | `shell_test library`, `menu-keys.test.ts` |
+| Alt pour joindre ou séparer une Split View (#3255), Ctrl pour archiver un onglet épinglé (#3228) | `hand.svelte.ts`, `TabRow.svelte`, `SplitRow.svelte` | `sidebar-details.test.ts` |
+| Clear Downloads (#652) | `DesktopDownloads.swift`, `Shell+Downloads.swift` | `DesktopDownloadsTests`, `shell_test library` |
+| Onglet ouvert pour un seul téléchargement : il se ferme (#3135) | `downloads.cc`, `Shell+Downloads.swift` | `shell_test library` |
+| Garder ses propres réglages quand le reste se synchronise (#3310) | `DesktopSync.swift`, `Shell+Sync.swift` | `DesktopSyncTests`, `shell_test sync-desk-again` |
+| Copied Link de Yor, sans celui de Chromium (#3156) | `page_menu.cc`, `apply-desktop.py` | `shell_test library` |
+| Vidéo d'un Peek dans le lecteur (#3323) | `Shell+Player.swift`, `Shell+Peek.swift` | `DesktopPlayerTests`, `shell_test library` |
+| Polices d'un conteneur : celles de son profil (#3311) | `web_fonts.cc`, `Shell+Blocking.swift` | `shell_test containers` |
+| Précédent s'allume pour l'historique propre d'une page (#3109) | `cra_view.cc` | |
+| Dark websites : ce qu'une page cache dans la couleur de son cadre reste caché (#3227) | `cra-dark-hidden-text` | |
+| Une extension dans un conteneur garde ses bases (#1749) ; fenêtre privée fermée trop tôt | `extension-shared-databases`, `cra-web-request-context-gone` | |
+| Journaux des cinq dernières sessions (#3313) | `CraLog.swift` | |
+
+Sans objet ici : le menu du Dock, la Magic Mouse, macOS 27, le trousseau d'Apple.
+
 ### Les changements de Cra repris pour la 1.0.4
 
 Cra jusqu'à `b60f6846d` (1er janvier 2027).
@@ -57,7 +79,6 @@ Pas encore repris :
 
 - **Unload Other Tabs** : la commande est cachée. (S)
 - **Mise à jour prête** : elle ne laisse pas la place à une plus récente. (S)
-- **Onglet ouvert pour un seul téléchargement** : il ne se ferme pas seul. (M, C++)
 - **Cards in Today only** ; **nouveau choix d'icône** et taille unique des icônes ; **Little Window à la couleur de l'espace**. (M)
 - **Join** de l'agenda en rangée sous les favoris : ici une carte, comme avant. (M)
 - **Image dans l'image** coupée pour un site depuis le lecteur. (S)

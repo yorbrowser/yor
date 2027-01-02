@@ -22,7 +22,7 @@ expect-log group icons on: Project=folder, Docs=folder, Trip=globe$
 
 # The menus: Arc's on a pinned folder and a pinned tab, Dia's on a group and a tab in Today.
 cra://debug?folderMenu=1&label=pinned
-expect-log folder menu pinned: Open All in New Tabs\|──\|Change Icon…\|Rename…\|New Folder Inside\|Icon Color ▸\|──\|Share Folder…[^|]*\|Duplicate\|Move to ▸\|──\|Delete Folder \(archives tabs\)$
+expect-log folder menu pinned: Open All in New Tabs\|──\|Change Icon…\|Rename…\|New Folder Inside\|Turn “[^|]*” into Space\|Icon Color ▸\|──\|Share Folder…[^|]*\|Duplicate\|Move to ▸\|──\|Delete Folder \(archives tabs\)$
 cra://debug?folderMenu=3&label=today
 expect-log folder menu today: Colors [^|]*ring=red x=red\|──\|Rename…\|Change Icon…\|──\|Pin\|──\|New Tab in Group\|New Group\|──\|.*\|Share Group…[^|]*\|Move to ▸\|──\|Close$
 cra://debug?tabMenu=3&label=mail
@@ -106,12 +106,10 @@ cra://action/settings
 wait 1
 cra://debug?settingsPane=design/sidebar
 wait 1
-cra://debug?settingsRows=on&find=Open folders on cards|Cards in Today only
-expect-log settings rows on: Open folders on cards=shown, Cards in Today only=shown$
+until-log cra://debug?settingsRows=on&find=Open%20folders%20on%20cards|Cards%20in%20Today%20only settings rows on: Open folders on cards=shown, Cards in Today only=shown$
 cra://debug?folderCardsOn=0
 wait 1
-cra://debug?settingsRows=off&find=Open folders on cards|Cards in Today only
-expect-log settings rows off: Open folders on cards=shown, Cards in Today only=hidden$
+until-log cra://debug?settingsRows=off&find=Open%20folders%20on%20cards|Cards%20in%20Today%20only settings rows off: Open folders on cards=shown, Cards in Today only=hidden$
 
 # Off, every folder is Arc's; on again, Cards in Today only is as it was, after a relaunch too; without it all are on cards.
 cra://debug?folderCards=off

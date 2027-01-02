@@ -114,6 +114,7 @@ extension Shell {
         switch parts[0] {
         case "middleClick" where item.isTab: middleClose(id)
         case "close" where item.isTab: close(id, fromItsMenu: true)
+        case "joinSplit" where item.isTab: return join(pane: id)
         case "shareEasel":
             guard let easel = item.tab.flatMap({ Easel.id(fromURL: $0.url) }) else { return false }
             share(easel: easel)
@@ -171,6 +172,11 @@ extension Shell {
         let id = group.id, cards = store.settings.folderCards, pinned = store.isPinned(id)
         switch name {
         case "share": share(FolderShareLink.url(for: FolderShareLink.folder(group) { store.children(of: $0) }), kind: TabGroupEdits.containerName(cards: cards))
+        // Turn “…” into Space (#3239), on a theme of New Space's own.
+        case "intoSpace":
+            return store.turnFolderIntoSpace(id, theme: SpaceColorPresets.newSpaceTheme(), window: window) { key in
+                TabIcons.picture(key).flatMap { DesktopIcon.isStoredPicture($0) ? ($0, TabCustomIcon.followsTheme(key: key)) : nil }
+            } != nil
         case "pinGroup": if pinned { store.unpinGroup(id) } else { store.pinGroup(id) }
         case "openAll":
             guard !PinnedTabOpening.folderTabs(id, item: { store.item($0) }).isEmpty else { return false }
@@ -202,6 +208,21 @@ extension Shell {
             closeInOrder(FolderPeek.closedByMinus(inSight: shown, isLoaded: store.hasPage, tabsInside: inside)) { self.close($0) }
         default: return false
         }
+        return true
+    }
+
+    /// ⌥ on a split of two and more beside the open tab (SidebarRowViews.joinSplit): the open tab goes on its left.
+    func joinsOpenTab(_ split: SidebarItem) -> Bool {
+        guard split.isSplit, split.title == nil, split.split?.icon == SpaceIcon.none, !store.isPinned(split.id), !store.isFavorite(split.id) else { return false }
+        return SidebarRowPress.canPrependTab(to: split, limit: store.splitPaneLimit, grid: store.settings.splitGrid)
+    }
+
+    private func join(pane id: UUID) -> Bool {
+        guard let split = store.splitContaining(id), joinsOpenTab(split), let open = store.selectedTabID, store.item(open)?.isEmptyTab == false,
+              store.splitContaining(open) == nil, store.spaceID(ofItem: split.id) == store.focusedSpaceID else { return false }
+        clearPicks(anchor: id)
+        store.addToSplit(split.id, tabID: open, at: 0)
+        store.selectTab(id)
         return true
     }
 

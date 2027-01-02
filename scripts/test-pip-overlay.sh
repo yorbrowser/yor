@@ -13,5 +13,5 @@ xcrun swiftc -swift-version 5 -parse-as-library -D CRA_PIP_OVERLAY_HARNESS ${CRA
   Sources/Cra/UI/PictureInPicture/PictureInPicturePinchHelper.swift Sources/Cra/UI/PictureInPicture/ChromiumPictureInPictureSeal.swift Sources/Cra/Services/TestGesture.swift Sources/Cra/UI/Windows/InWindowPanel.swift Sources/Cra/UI/ReduceMotion.swift \
   Tests/PictureInPictureSupport/AppServices.swift Tests/PictureInPictureOverlayTests.swift \
   -o "$TEST_DIR/pip-overlay-tests"
-CRA_DATA_DIR="$TEST_DIR" "$TEST_DIR/pip-overlay-tests"
+DYLD_INSERT_LIBRARIES="$(scripts/keyboard-stays/build.sh)" CRA_DATA_DIR="$TEST_DIR" "$TEST_DIR/pip-overlay-tests"
 [ -z "${CRA_TEST_KEEP:-}" ] || cp "$TEST_DIR/pip-overlay-tests" "$CRA_TEST_KEEP/"

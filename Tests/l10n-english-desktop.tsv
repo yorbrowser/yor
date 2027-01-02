@@ -20,6 +20,7 @@ desktop/shell/Shell+LiveFolders.swift	POST	the request's method
 desktop/shell/Shell+Floating.swift	Ctrl+S	the keys as a keyboard has them, when the command has none
 desktop/shell/Shell+KeyRing.swift	Enter	a key's name to the page
 desktop/shell/Shell+KeyRing.swift	Escape	a key's name to the page
+desktop/shell/Shell+Blocking.swift	Default	Chromium's folder for the default profile
 desktop/shell/Shell+Library.swift	Default	Chromium's folder for the default profile
 desktop/shell/Shell+Onboarding.swift	Onboarding	who the import is from, kept in no text
 desktop/shell/Shell+Onboarding.swift	login item: not written	a log line

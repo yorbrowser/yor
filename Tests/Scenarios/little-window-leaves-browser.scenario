@@ -5,6 +5,7 @@
 # `cover` is that app, with a window over the browser window; over=<n> counts other apps' windows still over it
 # (0 without the fix). The Little Window opens on the main display and the browser window on the test display
 # (CRA_TEST_SCREEN; the nightly's virtual one), as with the pointer on another display.
+requires alone reads which windows lie over the Little Window; another Cra coming to the front beside it put its three there (2 Jan 2027)
 budget rss=700 stalls50=20
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "defaultLinkDestination": {"littleWindow": {}}}
 env CRA_TEST_LITTLE_SCREEN=main

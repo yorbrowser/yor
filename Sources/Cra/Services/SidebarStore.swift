@@ -2986,7 +2986,8 @@ extension SidebarStore {
     /// Items of one space, in sidebar order, moved together (picked tabs dropped on a space):
     /// favorites and pinned tabs join the end of their section, Today tabs lead the new Today,
     /// each keeping its order. What the space already lists stays where it is, favorites it shares (#154) too.
-    func moveTabs(_ ids: [UUID], toSpace sid: UUID, following: UUID? = nil) {
+    /// `endOfToday`: Today's go to its end, one by one, so a group that unpacks there keeps its place among them.
+    func moveTabs(_ ids: [UUID], toSpace sid: UUID, following: UUID? = nil, endOfToday: Bool = false) {
         let ids = SpaceDock.taken(ids.filter { items[$0] != nil }) { isInSpace($0, sid) }
         guard let space = spaces[sid], let first = ids.first else { return }
         let from = spaceID(ofItem: first)
@@ -2999,7 +3000,12 @@ extension SidebarStore {
         let pinned = ids.filter { !isFavorite($0) && isPinned($0) }
         moveItems(favorites, to: space.favoritesContainerID, index: nil)
         moveItems(pinned, to: space.pinnedContainerID, index: nil)
-        moveItems(ids.filter { !isFavorite($0) && !pinned.contains($0) }, to: space.todayContainerID, index: 0)
+        let todays = ids.filter { !favorites.contains($0) && !pinned.contains($0) }
+        if endOfToday {
+            for id in todays { moveItem(id, to: space.todayContainerID, index: items[space.todayContainerID]?.children.count) }
+        } else {
+            moveItems(todays, to: space.todayContainerID, index: 0)
+        }
         // A container tab dragged or moved into a space on a profile keeps its container until the person answers that
         // space's question, which comes at once (SpaceContainerRule.arrival; Discussion #1749, Victor 16 Dec 2026).
         if moved.contains(where: { spaceID(ofItem: $0) == sid && SpaceContainerRule.arrival(
@@ -3020,6 +3026,39 @@ extension SidebarStore {
             updateWindow(w.id) { $0.selectedTabPerSpace[from] = next }
             if let next, w.focusedSpaceID == from { noteShown(next, window: w.id) }
         }
+    }
+
+    /// What Turn “…” into Space would make of a folder or group, nil where it can't (FolderIntoSpace): an incognito
+    /// window or a Blank Window has no other Space to go to.
+    func spacePlan(forFolder id: UUID) -> FolderIntoSpace.Plan? {
+        guard let from = spaceID(ofItem: id), !isStandalone(space: from) else { return nil }
+        return FolderIntoSpace.plan(id, cards: cards(for: id)) { self.items[$0] }
+    }
+
+    /// Turn “…” into Space (#3239): a Space with the folder's name and icon on its Space's profile takes what the folder
+    /// holds, in order, Pinned's into Pinned and Today's into Today. The folder goes, and the window shows the new Space,
+    /// with the open tab still open when it was in the folder. `picture` reads a picture picked for the group. Returns the
+    /// new Space.
+    @discardableResult
+    func turnFolderIntoSpace(_ id: UUID, theme: SpaceTheme? = nil, window: UUID? = nil,
+                             picture: (_ key: String) -> (png: Data, inInk: Bool)? = { _ in nil }) -> UUID? {
+        guard let plan = spacePlan(forFolder: id), let from = spaceID(ofItem: id) else { return nil }
+        let w = self.window(window).id
+        let image = plan.pictureKey.flatMap(picture)
+        let made = createSpace(title: plan.title, emoji: plan.icon.emoji, symbol: plan.icon.symbol, iconImage: image?.png,
+                               tintsIconImage: image?.inInk ?? false, theme: theme, focus: false).id
+        if let profile = SpaceProfiles.forNewSpace(from: spaces[from], profiles: profiles) { setProfile(profile, forSpace: made) }
+        let open = selectedTabID(window: w)
+        moveTabs(plan.rows, toSpace: made, following: w, endOfToday: true)
+        // A ⌘-click group may have gone by itself as its last tabs left.
+        if items[id]?.children.isEmpty == true {
+            detach(id)
+            items[id] = nil
+            forgetClosedPinnedTab(id)
+        }
+        if let open, spaceID(ofItem: open) == made { selectTab(open, window: w) } else { focusSpace(made, window: w) }
+        touch()
+        return made
     }
 
     /// Arc's command bar "Move to Today in <space>": the tab goes to that space and the
@@ -4585,11 +4624,15 @@ extension SidebarStore {
 
     /// Sorts `tabIDs` (the loose tabs the model saw, in prompt order) as the plan says: new groups
     /// under the loose tabs left over, tabs joining groups Today already had. A plan that changes
-    /// nothing still counts as a run, as Arc's did.
-    func applyTidy(_ plan: TidyTabs.Plan, tabIDs: [UUID], in sid: UUID) {
+    /// nothing still counts as a run, as Arc's did. `automatic` (TidyTabs.Automatic): nobody pressed Tidy, so the rows that
+    /// stay keep their places and the button is still offered for them.
+    func applyTidy(_ plan: TidyTabs.Plan, tabIDs: [UUID], in sid: UUID, automatic: Bool = false) {
         guard let space = spaces[sid] else { return }
         let today = space.todayContainerID
-        if plan.newGroups.isEmpty && plan.joins.isEmpty { markTidied(sid, tabIDs: tabIDs); return }
+        if plan.newGroups.isEmpty && plan.joins.isEmpty {
+            if !automatic { markTidied(sid, tabIDs: tabIDs) }
+            return
+        }
         let before = items[today]?.children ?? []
         let looseOrder = Dictionary(uniqueKeysWithValues: looseTodayTabs(sid).enumerated().map { ($0.element.id, $0.offset) })
         func ids(_ indices: [Int]) -> [UUID] {
@@ -4623,14 +4666,14 @@ extension SidebarStore {
             newGroups.append(g.id)
             moved += tabs
         }
-        if var t = items[today] {
+        if !automatic, var t = items[today] {
             let rest = t.children.filter { !newGroups.contains($0) }
             t.children = TidyTabs.order(today: rest, isGroup: { self.items[$0]?.isTabGroup == true }, grouped: [], newGroups: newGroups)
             items[today] = t
         }
         lastTidy = moved.isEmpty ? nil : (sid, before, moved)
         if !moved.isEmpty { lastMadeGroup = nil }
-        markTidied(sid, tabIDs: tabIDs)
+        if !automatic { markTidied(sid, tabIDs: tabIDs) }
         touch()
     }
 

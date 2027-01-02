@@ -195,6 +195,14 @@ public enum DownloadList {
         entries.filter { !range.contains($0.date) || ($0.profile ?? profile) != profile }
     }
 
+    /// What Clear Downloads leaves of both lists (#652, the menu of the Library's Downloads button): finished, failed and
+    /// cancelled ones go, one still running, paused or waiting for Keep or Discard stays. A normal window clears its own
+    /// downloads and an incognito one its own, as each lists only those (#899).
+    public static func cleared(entries: [Entry], live: [Live], incognito: Bool) -> (entries: [Entry], live: [Live]) {
+        (entries.filter { $0.incognito != incognito },
+         live.filter { $0.incognito != incognito || (!$0.failed && !$0.cancelled) })
+    }
+
     /// What downloads.json keeps: never an incognito download (#899).
     public static func saved(_ entries: [Entry]) -> [Entry] { entries.filter { !$0.incognito } }
 

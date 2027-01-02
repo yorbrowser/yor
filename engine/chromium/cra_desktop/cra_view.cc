@@ -105,6 +105,7 @@
 #include "cra_desktop/translator.h"
 #include "cra_desktop/watched_pages.h"
 #include "cra_desktop/web_apps.h"
+#include "cra_desktop/web_fonts.h"
 #include "content/public/browser/focused_node_details.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/render_widget_host.h"
@@ -710,6 +711,11 @@ class CraView::Page : public content::WebContentsObserver {
       FocusPane();
     }
   }
+  // The first click or key on a page makes the history it added by itself reachable, with no load to say so. Chromium tells this
+  // first and lets those entries in after (#3109).
+  void FrameReceivedUserActivation(content::RenderFrameHost* frame) override {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce(&Page::TellNav, weak_factory_.GetWeakPtr()));
+  }
   void TitleWasSet(content::NavigationEntry* entry) override { TellPage(); }
   void DidChangeVisibleSecurityState() override { TellPage(); }
   void MediaPictureInPictureChanged(bool on) override {
@@ -1029,6 +1035,7 @@ CraView::Side* CraView::SideFor(const std::string& folder) {
     return nullptr;
   }
   StartBlocking(profile);
+  StartWebFonts(profile);
   BrowserWindowCreateParams params(*profile, /*from_user_gesture=*/false);
   params.omit_from_session_restore = true;
   params.should_trigger_session_restore = false;
@@ -1078,6 +1085,7 @@ void CraView::NewIncognitoWindow(const std::string& folder) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce([](base::WeakPtr<Profile> profile) {
       if (profile) {
         StartBlocking(profile.get());
+        StartWebFonts(profile.get());
         chrome::NewIncognitoWindow(profile.get());
       }
     }, profile->GetWeakPtr()));
@@ -1348,7 +1356,7 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
     const base::DictValue* run = told ? told->FindDict("run") : nullptr;
     if (!run || !run->FindString("do") || RunBlocking(*run) || RunDefaultBrowser(*run) || RunInstallAnswer(*run) || RunImport(EngineProfile(), *run) ||
         RunMedia(*run) || RunFetch(*run) || RunEaselLive(*run) || RunHiddenPage(*run) || RunAgents(*run) || RunIcons(*run) || RunAppIcon(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run) || RunDarkWebsites(*run) || RunLinkHandlers(*run) || RunMemory(*run) || RunWebApps(*run) || RunWatchedPages(*run) || RunTranslator(*run) || RunProfileExtensions(*run) ||
-        RunGlobalKey(*run) || RunSystemWatch(*run) || RunTaskbar(*run) || RunPerfWatch(*run)) {
+        RunGlobalKey(*run) || RunSystemWatch(*run) || RunTaskbar(*run) || RunPerfWatch(*run) || RunWebFonts(*run)) {
       return;
     }
     if (*run->FindString("do") == "pictureTucks") {

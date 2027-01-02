@@ -157,6 +157,8 @@ source_set("cra_desktop") {
     "watched_pages.h",
     "web_apps.cc",
     "web_apps.h",
+    "web_fonts.cc",
+    "web_fonts.h",
     "wheels.cc",
     "wheels.h",
     "protected_video.cc",

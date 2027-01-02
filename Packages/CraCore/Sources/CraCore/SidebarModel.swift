@@ -1004,6 +1004,9 @@ public struct AppSettings: Codable, Equatable {
     public var mediaFolders: [MediaLibrary.Folder] = MediaLibrary.Folder.allCases
     /// Files taken off Library ▸ Media with Arc's "Hide from Arc" (the file stays on disk).
     public var mediaHidden: [String] = []
+    /// When Clear Downloads last emptied the downloads (#652): the Library button's list leaves out what was in the
+    /// Downloads folder by then. A time and not the files' names, and Library ▸ Media keeps showing them.
+    public var downloadsClearedAt: Date?
     /// Arc's Settings ▸ Links ▸ "Archive Little Arcs after:".
     public var littleWindowArchiveAfter: LittleWindowArchive = .sixHours
     /// Arc's Settings ▸ Advanced "When opening Arc, restore windows from previous session", on by default.
@@ -1307,6 +1310,9 @@ public struct AppSettings: Codable, Equatable {
     /// Arc Max's Tidy Tabs (tidyTabsEnabled), done by the Mac's Apple Intelligence model: the Today
     /// divider's Tidy button. On by default; the button only shows while Apple Intelligence is on.
     public var tidyTabs: Bool = true
+    /// Max ▸ "Tidy new tabs automatically", Cra's own, not in Arc or Dia (#3250): with Tidy Tabs on, new Today tabs are
+    /// sorted into groups without the button (`TidyTabs.Automatic`). Off by default: it moves tabs nobody asked to move.
+    public var autoTidyTabs: Bool = false
     /// Arc Max's Tidy Tab Titles (renamePinnedTabsEnabled): a tab you pin gets a shorter name from the
     /// Mac's Apple Intelligence model. Off by default: it renames, where Tidy waits for a click.
     public var tidyTabTitles: Bool = false
@@ -1750,6 +1756,7 @@ extension AppSettings {
         tabContainersEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .tabContainersEnabled)) ?? true
         mediaFolders = (try? c.decodeIfPresent([MediaLibrary.Folder].self, forKey: .mediaFolders)) ?? MediaLibrary.Folder.allCases
         mediaHidden = (try? c.decodeIfPresent([String].self, forKey: .mediaHidden)) ?? []
+        downloadsClearedAt = (try? c.decodeIfPresent(Date.self, forKey: .downloadsClearedAt)) ?? nil
         littleWindowArchiveAfter = (try? c.decodeIfPresent(LittleWindowArchive.self, forKey: .littleWindowArchiveAfter)) ?? .sixHours
         restoreWindows = try c.decodeIfPresent(Bool.self, forKey: .restoreWindows) ?? true
         startOnNewTab = try c.decodeIfPresent(Bool.self, forKey: .startOnNewTab) ?? false
@@ -1848,6 +1855,7 @@ extension AppSettings {
         perfRecording = try c.decodeIfPresent(Bool.self, forKey: .perfRecording) ?? Self.perfRecordingDefault
         perfHidesSiteNames = try c.decodeIfPresent(Bool.self, forKey: .perfHidesSiteNames) ?? false
         tidyTabs = try c.decodeIfPresent(Bool.self, forKey: .tidyTabs) ?? true
+        autoTidyTabs = try c.decodeIfPresent(Bool.self, forKey: .autoTidyTabs) ?? false
         tidyTabTitles = try c.decodeIfPresent(Bool.self, forKey: .tidyTabTitles) ?? false
         responsiveTabTitles = try c.decodeIfPresent(Bool.self, forKey: .responsiveTabTitles) ?? false
         tidyDownloads = try c.decodeIfPresent(Bool.self, forKey: .tidyDownloads) ?? false

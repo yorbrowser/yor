@@ -56,4 +56,16 @@ struct DismissingClickTests {
         #expect(!newTab, "another bar: New Tab's opens")
         #expect(address, "the address leaves any bar it closed closed")
     }
+
+    /// A double-click on the address: its first click opened the bar, its second press took the keys and closed it, and
+    /// its release asks for the bar to select the word in. New Tab's second click still closes it, however quick (#3240).
+    @Test func aDoubleClickOnTheAddressGetsTheBarBack() {
+        var d = DismissingClick()
+        d.panelClosed(byMouseDownAt: 100)
+        let address = d.isClosingClick(lastMouseDown: 100, inDoubleClick: true)
+        #expect(!address, "the second click of a double-click on the address selects a word in the bar")
+        d.panelClosed(byMouseDownAt: 200, newTabBar: true)
+        let newTab = d.isClosingClick(lastMouseDown: 200, onNewTab: true, inDoubleClick: true)
+        #expect(newTab, "two quick clicks on New Tab leave the bar closed")
+    }
 }

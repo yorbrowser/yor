@@ -1640,7 +1640,6 @@ final class MCPInput {
 
     private func content(_ value: [String: Any]) -> [String: Any] {
         observed = (value["status"] as? String).flatMap(MCPInputOutcome.init(rawValue:))
-        let data = try! MCPJSON.data(withJSONObject: value, options: [.withoutEscapingSlashes])
-        return MCPProtocol.content(String(decoding: data, as: UTF8.self))
+        return try! MCPProtocol.content(json: value)
     }
 }

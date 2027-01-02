@@ -58,7 +58,9 @@ void ContainerSettings() {
   Expect(!Contain("add"), "only from Settings");
   Expect(Send("{\"do\":\"openSettings\",\"title\":\"containers\"}") && Has("\"add\":\"Add Container to Default\"") && Has("\"title\":\"Turquoise\""), "Settings \u25b8 Containers");
   Expect(Contain("name", kPersonal, ",\"text\":\"Me\"") && Has("\"name\":\"Me\"") && Contain("colour", kPersonal, ",\"text\":\"red\"") && !Contain("colour", kPersonal, ",\"text\":\"beige\""), "a name and a colour");
+  orders.clear();
   Expect(Contain("add") && Has("\"name\":\"Container 6\"") && !Contain("add", kPersonal), "one more");
+  Until([] { return Ordered("\"do\":\"webFonts\"") && Ordered(std::string("\\\"Container ") + kPersonal + "\\\":\\\"Default\\\""); }, "each container has its profile's fonts (#3311)");
   Expect(Send("{\"do\":\"setSetting\",\"title\":\"tabContainersEnabled\",\"url\":\"off\"}") && Has("\"off\":true") && !Has("\"defaultContainer\""), "off, the menus have none");
   Expect(Send("{\"do\":\"setSetting\",\"title\":\"tabContainersEnabled\",\"url\":\"on\"}") && Has("\"defaultContainer\""), "on again");
   Expect(Contain("clear", kPersonal) && !Has("\"settings\":{") && Has("chrome://settings/clearBrowserData") && Has(kFolder), "Clear Data\u2026 is Chromium's page, in the container");

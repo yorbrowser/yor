@@ -157,6 +157,20 @@ public struct DesktopPlayer: Equatable, Sendable {
         if !sessions[id, default: .init()].keepsCard(atNewAddressWhileAudible: audible), entry(id) != nil { remove(id) }
     }
 
+    /// A Peek's page is the tab `new` now (#3323): what its session said, and its card, go along.
+    public mutating func renamed(_ old: UUID, to new: UUID) {
+        let card = entry(old), session = sessions[old], calls = capturing.contains(old), made = callCards.contains(old)
+        gone(old)
+        guard let session = session ?? (calls ? .init() : nil) else { return }
+        sessions[new] = session
+        if calls { capturing.insert(new) }
+        guard calls || session.cardPlays || card?.playing == true, entry(new) == nil else { return }
+        var entry = Entry(id: new, playing: card?.playing ?? true)
+        if let card { (entry.hasPrevious, entry.hasNext, entry.volume, entry.call, entry.media, entry.clock, entry.outside) = (card.hasPrevious, card.hasNext, card.volume, card.call, card.media, card.clock, card.outside) }
+        add(entry)
+        if made { callCards.insert(new) }
+    }
+
     /// The page is no more.
     public mutating func gone(_ id: UUID) {
         remove(id)

@@ -76,6 +76,9 @@ enum TestRoot { case today }
     static func proceduralExpression(_ selectors: [String]) -> String? { "cra-procedural:" + selectors.joined(separator: ",") }
 }
 
+/// The fonts page's listener (#3311): web-fonts-container.scenario runs the real one.
+@MainActor enum WebFontsSetting { static func watch(_ browser: CraBrowser, store: SidebarStore) {} }
+
 /// CraCore's LinkTabPlacement as the manager names it: its slot is the stub store's, and its order for a page's new
 /// tab (LinkTabPlacement+Popups.swift) is the real one.
 enum LinkTabPlacement { typealias Slot = SidebarStore.LinkSlot }

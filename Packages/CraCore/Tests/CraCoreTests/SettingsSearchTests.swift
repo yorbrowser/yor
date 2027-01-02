@@ -9,6 +9,17 @@ import Testing
     }
 
     /// The character counts, not the key: "/" is ⇧7 on a Turkish or German keyboard.
+    /// A busy Cra handled the click on the magnifier and the letters typed after it together, before the field could take
+    /// the keyboard, and lost the letters.
+    @Test func keysWaitForTheSearchField() {
+        #expect(SettingsSearch.holds(searching: true, fieldReady: false, modifiers: []))
+        #expect(SettingsSearch.holds(searching: true, fieldReady: false, modifiers: .shift))
+        #expect(SettingsSearch.holds(searching: true, fieldReady: false, modifiers: .option), "⌥ types characters")
+        #expect(!SettingsSearch.holds(searching: true, fieldReady: false, modifiers: .command), "⌘W still closes Settings")
+        #expect(!SettingsSearch.holds(searching: true, fieldReady: true, modifiers: []))
+        #expect(!SettingsSearch.holds(searching: false, fieldReady: false, modifiers: []))
+    }
+
     @Test(.bug("https://github.com/crabrowser/cra/issues/2568"))
     func slashOpensTheSearch() {
         #expect(SettingsSearch.opens(typing: "/", modifiers: []))

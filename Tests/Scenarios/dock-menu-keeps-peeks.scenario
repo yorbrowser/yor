@@ -1,0 +1,23 @@
+# promise: #3328
+# A Peek belongs to its browser window: the Dock icon's menu doesn't count it as a Little Window, and Close Little
+# Windows there closes only the Little Windows, leaving the Peek up with its page.
+budget rss=900 stalls50=20
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "peekInEveryTab": true, "defaultLinkDestination": {"littleWindow": {}}}
+pace 0.5
+
+cra://open?url=${PAGE}?n=main
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+cra://debug?cdp=Runtime.evaluate&params={"expression":"String(!!window.open('${PAGE}?n=peek'))","userGesture":true}
+until-log cra://debug?peeks=open Cra peeks open: shown \S+n=peek$
+cra://debug?dockMenu=peek
+expect-log dock menu peek: New Window=on, New Incognito Window=on from Cra\.AppDelegate$
+
+cra://debug?externalURL=${PAGE}?n=little
+until-log cra://debug?windowState=both window state both: little shown=2
+cra://debug?dockMenu=close&pick=closeLittleWindows
+expect-log dock menu close: closeLittleWindows picked
+until-log cra://debug?windowState=closed window state closed: little shown=1
+cra://debug?peeks=kept
+expect-log Cra peeks kept: shown \S+n=peek$
+cra://debug?dockMenu=closed
+expect-log dock menu closed: New Window=on, New Incognito Window=on from Cra\.AppDelegate$

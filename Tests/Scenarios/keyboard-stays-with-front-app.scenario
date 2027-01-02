@@ -1,0 +1,19 @@
+# A copy of Cra that runs behind other apps never gets the keyboard from macOS (scripts/keyboard-stays), though it opens what
+# asks for it: a Little Window and the command bar. Cra itself still sees them as key, so every other scenario reads the
+# same. Before, what a person typed meanwhile landed in the copy, and so did a screen scenario's keys (2 Jan 2027).
+budget rss=700 stalls50=20
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "defaultLinkDestination": {"littleWindow": {}}}
+cra://open?url=${PAGE}?n=main
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+keyboard-stays
+cra://debug?externalURL=${PAGE}?n=little
+wait 2
+cra://debug?littleShown=front
+expect-log little shown front: windows=1
+keyboard-stays
+cra://action/closeLittleWindows
+wait 1
+cra://action/newTab
+until-log cra://debug?commandBarRows=opened Cra command bar rows opened: open=1 mode=newTab
+keyboard-stays
+reject-log fault:

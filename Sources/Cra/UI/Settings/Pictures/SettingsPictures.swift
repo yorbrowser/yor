@@ -82,6 +82,21 @@ extension SettingsArt {
         }
     }
 
+    /// #3250: two tabs gathered under a name, with the tab on screen still loose above them.
+    static var autoTidyTabs: some View {
+        let t = ArtTint.sky
+        return ArtCanvas(tint: t) {
+            ArtSidebar(tint: t) {
+                ArtTabRow(favicon: red, title: 0.55, selected: true, height: 7)
+                ArtTabRow(favicon: yellow, title: 0.4, height: 7)
+                Capsule().fill(Color.black.opacity(0.35)).frame(width: 18, height: 2.5).padding(.leading, 3).padding(.top, 2)
+                ArtTabRow(favicon: blue, title: 0.6, height: 7)
+                ArtTabRow(favicon: green, title: 0.5, height: 7)
+            }
+            .at(18, 3)
+        }
+    }
+
     /// Discussion #2536: a pinned folder as Arc has it, its tab one level in, and under the line a group on its card.
     static var todayOnlyCards: some View {
         let t = ArtTint.peach

@@ -124,6 +124,13 @@ extension AppDialog {
                   actions: [DialogAction(L10n.tr("Clear Archive"), role: .destructive), .cancel], icon: .archive)
     }
 
+    /// The question before Clear Downloads, in the words of Clear Archive's (#652).
+    static func downloadsClearing() -> AppDialog {
+        AppDialog(title: L10n.tr("Are you sure you’d like to Clear Downloads?"),
+                  message: L10n.tr("This only empties the list. Your files stay on your Mac."),
+                  actions: [DialogAction(L10n.tr("Clear Downloads"), role: .destructive), .cancel])
+    }
+
     static func easelDeletion() -> AppDialog {
         AppDialog(title: L10n.tr("Are you sure you want to delete this Easel?"),
                   message: L10n.tr("Doing so will delete the Easel permanently."),

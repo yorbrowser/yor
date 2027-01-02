@@ -26,11 +26,11 @@ export interface Row {
   /** A New Tab: the Cra mark is its icon. */
   mark?: boolean;
   /** A split, its panes the children; `named`: it shows its own name or icon in their place. */
-  split?: { vertical: boolean; named: boolean; name?: string; emoji?: string; symbol?: string; full: boolean; /** The pane that had the focus last. */ last?: string };
+  split?: { vertical: boolean; named: boolean; name?: string; emoji?: string; symbol?: string; full: boolean; /** Alt on it puts the open tab on its left. */ joins?: boolean; /** The pane that had the focus last. */ last?: string };
   /** Its colour as drawn, or its group's; `own` when it is on it. */
   tint?: { id: string; own?: boolean; box: string; title?: string };
   /** What its menu can't do; a Tidy Tabs group or one of links; a page is loaded for it; a closed folder's tabs. */
-  off?: string[]; kind?: "tabs" | "links"; awake?: boolean; count?: number; /** Not loaded, and those are faded. */ faded?: boolean; /** A favorite's Tile Color. */ tile?: string;
+  off?: string[]; /** The Space a folder can turn into, by name. */ intoSpace?: string; kind?: "tabs" | "links"; awake?: boolean; count?: number; /** Not loaded, and those are faded. */ faded?: boolean; /** A favorite's Tile Color. */ tile?: string;
   /** A folder's glyph: "folder:star" (Arc's own), an SF Symbol's name or "emoji:🌱". */
   look?: { icon?: string; alone?: boolean; style?: "white" | "black"; logo?: { id?: string; url?: string; icon?: string; inked?: boolean; profile?: string; empty?: boolean }; picks?: "logo" | "folder" | "picked"; /** More folder icons: its icon picker has emoji, and whether what it picks takes the folder's place. */ replaces?: boolean };
   /** What a closed folder keeps in sight, and where each one is. */
@@ -119,7 +119,7 @@ export interface BlockListsState {
 export interface PinShortcut { id: string; name: string; detail: string; keys: string[]; gone: boolean }
 export interface ShortcutRow { id: string; name: string; /** What it does. */ detail: string; keys: string[]; custom: boolean; priority: string; /** Whose its keys are too, in words. */ conflict?: string }
 export type LibraryPage = "media" | "downloads" | "easels" | "spaces" | "boosts" | "archive";
-export type LibraryAct = "open" | "show" | "leave" | "search" | "more" | "filter" | "chip" | "restore" | "preview" | "view" | "remove" | "copyLink" | "openFolder" | "moveSpace"
+export type LibraryAct = "open" | "show" | "leave" | "search" | "more" | "filter" | "chip" | "restore" | "preview" | "view" | "remove" | "copyLink" | "openFolder" | "clearDownloads" | "moveSpace"
   | "easelOpen" | "easelShare" | "easelDelete" | "mediaOn" | "mediaClosed" | "mediaFolder" | "mediaOpen" | "mediaCopy" | "mediaShow" | "mediaHide" | "mediaDrag";
 export interface LibraryRow { id: string; title: string; detail: string; url?: string; download?: Download; tip?: string }
 /** Library ▸ Media (Shell+Media.swift): its folders on every page, its files on its own. */
@@ -169,7 +169,7 @@ export interface EaselTiles { folder: string; tiles: { id: string; title: string
 export interface LibraryState {
   page: LibraryPage; pages: { id: LibraryPage; title: string }[]; fromHidden: boolean; prompt: string; query: string; hasFilter: boolean; filterActive: boolean;
   filter?: { title: string; questions: { title: string; chips: { id: string; label: string; on: boolean }[] }[] };
-  days: { day: string; rows: LibraryRow[] }[]; more: boolean; empty?: { title: string; detail?: string }; canClear: boolean; media?: MediaState; boosts?: BoostRow[]; easels?: EaselTiles;
+  days: { day: string; rows: LibraryRow[] }[]; more: boolean; empty?: { title: string; detail?: string }; canClear: boolean; canClearDownloads?: boolean; media?: MediaState; boosts?: BoostRow[]; easels?: EaselTiles;
   /** The downloaded pictures a click previews. */
   pictures?: MediaFile[];
   /** A left press on the page beside leaves it. */
@@ -729,6 +729,7 @@ export type Command =
   | { do: "activateWindow" }
   /** A menu hangs from the sidebar. */
   | { do: "sidebarHold"; on: boolean }
+  | { do: "listInUse"; on: boolean }
   /** [SidebarSpring] A drag rested on the row `id`: `title` "open"; and its "end", let go in `id` or in none. */
   | { do: "spring"; title: "open" | "end"; id?: string }
   /** Its edge: "begin", "drag" `x` from there at `y` px/s, "end", or "reset" to its default. */

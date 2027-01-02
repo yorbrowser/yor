@@ -9,12 +9,12 @@ cd "$(dirname "$0")/.."
 RELEASE_BY_HAND="${ENGINE_VERSION:-}${ENGINE_RELEASE:-}"
 ENGINE_VERSION="${ENGINE_VERSION:-159.0.8154.113}"
 # Bump the suffix when the build changes but the Chrome version does not.
-ENGINE_RELEASE="${ENGINE_RELEASE:-engine-${ENGINE_VERSION}-44}"
+ENGINE_RELEASE="${ENGINE_RELEASE:-engine-${ENGINE_VERSION}-47}"
 # The SHA-256 of each file of that release, which scripts/publish-engine.sh writes here: a file changed on GitHub
 # afterwards isn't used. Another release or address (ENGINE_RELEASE, ENGINE_URL) has none here: ENGINE_SHA256 gives it.
-PINNED_RELEASE="engine-159.0.8154.113-44"
-SHA256_arm64="382a4ba86b17068b19f2ab26bf5ad5b3924c156a65f848dec237a036eb3878e6"
-SHA256_x64="119246b9b3a774e5b2fe3dfade8e45724c077c653cc9f5330529aed43ed966b3"
+PINNED_RELEASE="engine-159.0.8154.113-47"
+SHA256_arm64="62da9563e5d5dd0a02e7a65dd0e90ddec980f9c56d2b195c66e6af90b3f9199e"
+SHA256_x64="4167772624fd405a7964da1043275e3c50ed8e5f3045fb1e5be4693173ecbdc1"
 CPU="${ENGINE_CPU:-$([ "$(uname -m)" = arm64 ] && echo arm64 || echo x64)}"
 DIR="${ENGINE_DIR:-vendor/engine}"
 URL="${ENGINE_URL:-https://github.com/crabrowser/cra/releases/download/${ENGINE_RELEASE}/cra_framework_${CPU}.tar.xz}"

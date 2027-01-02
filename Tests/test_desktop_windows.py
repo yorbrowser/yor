@@ -78,17 +78,19 @@ class Icon(unittest.TestCase):
         for width, _, data in found[:-1]:
             self.assertEqual(len(data), 40 + width * width * 4 + (width + 31) // 32 * 4 * width)
 
-    def test_they_are_one_tile_whose_white_outline_shows(self):
+    def test_they_are_the_mark_alone_as_large_as_the_icon(self):
         for logo in icon.LOGOS:
             size, _, rgba = icon.pixels(logo.read_bytes())
             at = [tuple(rgba[n * 4:][:4]) for n in range(size * size)]
-            self.assertLess(at[0][3], 128, logo.name)   # round corners
-            solid = [n // size for n in range(size * size) if at[n][3] > 200]
-            self.assertGreaterEqual(max(solid) - min(solid) + 1, size - max(2, size // 32), logo.name)
-            if size <= 32:   # where the tile was as white as the outline, and the outline gone
-                edge = [at[n] for n in (size * (size // 2) + 1, size * (size - 2) + size // 2 - size // 4)]
-                white = sum(1 for p in at if p[3] > 200 and min(p[:3]) > 225)
-                self.assertTrue(all(max(p[0], p[1]) < 215 for p in edge) and white >= size, (logo.name, edge, white))
+            rows = [n // size for n in range(size * size) if at[n][3] > 64]
+            self.assertGreaterEqual(max(rows) - min(rows) + 1, size - max(2, size // 32), logo.name)
+            # Nothing behind it: the corners, and between its arms.
+            self.assertTrue(all(at[n][3] == 0 for n in (0, size - 1, size * (size - 1), size * size - 1, size * (size // 8) + size // 2)), logo.name)
+            self.assertFalse([p for p in at if p[3] > 200 and min(p[:3]) > 225], logo.name)   # no white
+            # Its stem shows on a dark task bar.
+            stem = at[size * (size * 3 // 4) + size // 2]
+            self.assertGreater(stem[3], 250, logo.name)
+            self.assertGreater(0.2126 * stem[0] + 0.7152 * stem[1] + 0.0722 * stem[2], 60, logo.name)
 
     def test_chromes_own_logos_are_yors(self):
         for name, data in icon.product_logos().items():

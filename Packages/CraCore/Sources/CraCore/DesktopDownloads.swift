@@ -110,6 +110,28 @@ public struct DesktopDownloads: Sendable {
         }
     }
 
+    /// Whether Clear Downloads has anything to take off here; a normal window also has the folder's rows. Each kind of window has its own downloads here, so all of them are this one's.
+    public var canClear: Bool {
+        let left = cleared
+        return left.entries.count < entries.count || left.live.count < live.count
+    }
+    /// An Incognito window's own files, cleared there: the Downloads folder's rows leave them out until Yor quits (#899).
+    public private(set) var hiddenThisRun: Set<String> = []
+    private var cleared: (entries: [DownloadList.Entry], live: [DownloadList.Live]) { DownloadList.cleared(entries: entries, live: live, incognito: false) }
+
+    /// DownloadHistory.clearAll (#652): what is still on its way stays, and so do the files. Gives the ended ones without a file.
+    public mutating func clear(now: Date, incognito: Bool) -> [DownloadList.Live] {
+        if incognito {
+            hiddenThisRun.formUnion(entries.map(\.path))
+            folder.removeAll { hiddenThisRun.contains($0.path) }
+        } else {
+            folder.removeAll { $0.date <= now }
+        }
+        let left = cleared, stays = Set(left.live.map(\.id)), ended = live.filter { !stays.contains($0.id) }
+        (entries, live) = left
+        return ended
+    }
+
     /// The name a file takes from what was typed in place of `name`'s, which keeps its ending; nil when nothing changes.
     /// What no name may hold becomes a dash, as in Finder.
     public static func newName(_ typed: String, for name: String, windows: Bool = HostPath.isWindows) -> String? {

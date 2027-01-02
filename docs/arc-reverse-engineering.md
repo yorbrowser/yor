@@ -4224,7 +4224,8 @@ was frontmost, 1x region captures and 100 fps recordings; test tabs archived aft
   the pointing hand and the fill stayed the same (50/31/78 at rest and under the pointer); a click brought the new tab
   to the front (the window's title became its page) and the toast stayed up. [U] Which tab a click opens after two
   background tabs in a row (Cra: the newest, as the notification's content is replaced) and what Arc does when the tab
-  was closed first (Cra: nothing). Cra: BackgroundTabToast.clickOpens, ShinyToast `onTap`.
+  was closed first (Cra: nothing). Cra: BackgroundTabToast.clickOpens, ShinyToast `onTap`; its toast goes with the
+  click rather than staying over the page just opened, a deviation Victor chose on 1 Jan 2027 (#3308).
 - [O static] It is Arc's one toast (Toasts.ShinyToastView, `ToastContent`): the same component carries
   "Copied Current URL" (`copyTabURL`), "Cannot Add New Pane" (`maxNumberPanes`), "Screenshot Copied to Clipboard",
   "Pinned Tab to …", zoom changes, undo and more; some kinds add an SF Symbol (`quote.bubble.fill`,
@@ -6963,3 +6964,11 @@ Clicked by hand in Arc:
 - [O] Arc for Windows differs: #181A1C and the name with no icon (a recording of 22 Sep 2024).
 - [U] The docked sidebar, and the window behind another one.
 - Cra: `SpaceTheme.incognito`, and `eye.slash` as the space's icon in its usual header, not in a pill.
+
+## The Dock icon's menu (Arc 1.178.2, 2 Jan 2027, GitHub #3328, disassembly)
+
+Read from the code around its strings, since Arc no longer opens windows. `applicationDockMenu:` lists New Window, then New
+Incognito Window unless a check says no, then, when another check passes, `addShowAndCloseLittleArcWindowToDockMenu`
+appends two rows with no separator: "Show Little Arc Windows" ("Makes all Little Arc windows visible") and "Close Little Arc
+Windows" ("Closes all open Little Arc windows"). That the second check is an open Little Arc comes from the reporter's
+account of Arc's menu; the code doesn't name it. There is no Hide row in this version, which the reporter remembers as "Show/Hide All".

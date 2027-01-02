@@ -44,7 +44,8 @@ extension Shell {
     var syncState: DesktopSync {
         let sync = shared.sync
         var state = DesktopSync(error: sync.error, asks: sync.pendingChoice != nil, arriving: sync.awaitingDownload, lastSync: sync.lastSync,
-                                otherDevices: sync.otherDevices, transferring: sync.transferring, notice: syncNotice)
+                                otherDevices: sync.otherDevices, transferring: sync.transferring, notice: syncNotice,
+                                syncsSettings: sync.automaticallySyncsPreferences, canChangeSettings: sync.canChangePreferenceSync)
         if case .folder(let path)? = sync.location { state.folder = path }
         return state
     }
@@ -67,6 +68,17 @@ extension Shell {
         guard shared.sidebarRestored, asking == nil, !incognito else { return }
         shared.sidebarRestored = false
         ask(.restoredSidebar) { [store] n, _ in if DesktopSidebarRecovery.startsFresh(answer: n) { store.replace(document: .fresh()) } }
+    }
+
+    /// "Sync settings" (#3310): on again, the shared ones replace this computer's, asked first.
+    func syncSettings(_ value: String) -> Bool {
+        guard value == "on" || value == "off", shared.sync.canChangePreferenceSync else { return false }
+        syncNotice = nil
+        guard value == "on" else {
+            syncNotice = shared.sync.setAutomaticPreferenceSync(false)
+            return true
+        }
+        return ask(.useSyncedSettings) { [weak self] n, _ in if n == 0, let self { self.syncNotice = self.shared.sync.setAutomaticPreferenceSync(true) } }
     }
 
     func pick(_ what: DesktopSync.Pick) { shared.order("pickFolder", text: what.title, title: what.rawValue, in: window) }

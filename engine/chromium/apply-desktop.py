@@ -583,7 +583,17 @@ EDITS = mac_patches.edits() + glass_edits.edits() + [
      # ChromiumStartFeatures.extensionPriority: extensions stay quick on a busy computer (#2499).
      "  feature_overrides.EnableFeature(performance_manager::features::kExtensionServiceWorkerVoter);\n"
      "  feature_overrides.EnableFeature(performance_manager::features::kPMLoadingPageVoterV2);\n"
-     "  feature_overrides.EnableFeature(performance_manager::features::kPMWithheldFromViewVoter);\n"),
+     "  feature_overrides.EnableFeature(performance_manager::features::kPMWithheldFromViewVoter);\n"
+     # As bridge.mm: the shell has the one toast for what the page's menu copies (#3156), and the scores of an address bar
+     # nobody sees ran out of memory on the menu of a very long selection (ChromiumStartFeatures.off).
+     "  feature_overrides.DisableFeature(toast_features::kLinkCopiedToast);\n"
+     "  feature_overrides.DisableFeature(toast_features::kLinkToHighlightCopiedToast);\n"
+     "  feature_overrides.DisableFeature(toast_features::kImageCopiedToast);\n"
+     "  feature_overrides.DisableFeature(toast_features::kVideoFrameCopiedToast);\n"
+     "  feature_overrides.DisableFeature(omnibox::kMlUrlScoring);\n"),
+    ("chrome/browser/chrome_browser_field_trials.cc", '#include "chrome/browser/metrics/chrome_metrics_service_accessor.h"\n',
+     '#include "chrome/browser/metrics/chrome_metrics_service_accessor.h"\n#include "chrome/browser/ui/toasts/toast_features.h"  // nogncheck\n'
+     '#include "components/omnibox/common/omnibox_features.h"  // nogncheck\n'),
     # Chromium never says that a Linux computer runs short of memory: the free memory at which it says so on Windows.
     ("components/memory_pressure/system_memory_pressure_evaluator.cc", "#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)\n#include",
      "#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)\n#include"),

@@ -282,6 +282,66 @@ describe("what answers the press", () => {
   });
 });
 
+describe("keys held over a row", () => {
+  const plain = { ctrlKey: false, altKey: false };
+  const close = (title: string) => w.row(title).querySelector<HTMLElement>(".close")!;
+  const let_go = () => { window.dispatchEvent(new KeyboardEvent("keyup", { key: "Alt" })); flushSync(); };
+  const open = (more: Partial<Parameters<typeof inSpace>[1]> = {}) => w.retell((s) => inSpace(s, { pinned: [row("m", "Mail")], today: [row("a", "A"), row("b", "B")], selectedTab: "a", ...more }));
+  it("Alt makes the ✕ of another tab the button that puts it beside the page (#3255)", () => {
+    open();
+    w.key("Alt", 18, { altKey: true });
+    expect(close("B").querySelector("[data-mark=join]")).not.toBeNull();
+    expect(close("A").querySelector("[data-mark=join]")).toBeNull();
+    w.fire(close("B"), "mousedown", { altKey: true });
+    w.fire(close("B"), "click", { altKey: true });
+    expect(w.last("act")).toEqual({ do: "act", id: "b", title: "openInSplit" });
+  });
+  it("and never closes it when Alt is let go during the press", () => {
+    open();
+    w.key("Alt", 18, { altKey: true });
+    w.fire(close("B"), "mousedown", { altKey: true });
+    let_go();
+    const before = w.sent.length;
+    w.fire(close("B"), "click", plain);
+    expect(w.sent.slice(before).filter((c) => c.do === "act")).toEqual([]);
+    w.fire(close("B"), "mousedown", plain);
+    w.fire(close("B"), "click", plain);
+    expect(w.sent.slice(before).filter((c) => c.do === "act" || c.do === "closeTab")).toHaveLength(1);
+  });
+  it("Ctrl makes an open pinned tab's − an ✕ that archives it (#3228)", () => {
+    open({ selectedTab: "m" });
+    const mark = () => close("Mail").querySelector("path")!.getAttribute("d");
+    const minus = mark();
+    w.key("Control", 17, { ctrlKey: true });
+    expect(mark()).not.toBe(minus);
+    w.fire(close("Mail"), "click", { ctrlKey: true });
+    expect(w.last("act")).toEqual({ do: "act", id: "m", title: "archive" });
+    let_go();
+    expect(mark()).toBe(minus);
+  });
+  it("Alt on a split the open tab can join joins it", () => {
+    const panes = [row("p", "P"), row("q", "Q")];
+    open({ pinned: [], today: [row("a", "A"), { ...row("s", "S", { children: panes }), folder: false, split: { joins: true, last: "q" } } as Row] });
+    w.key("Alt", 18, { altKey: true });
+    const split = document.querySelector("[data-mark=join]")!.closest("button")!;
+    w.fire(split, "click", { altKey: true });
+    expect(w.last("act")).toEqual({ do: "act", id: "q", title: "joinSplit" });
+    w.fire([...document.querySelectorAll<HTMLElement>("nav .open")].find((e) => e.textContent!.includes("P"))!, "click", { altKey: true });
+    expect(w.last("act")).toEqual({ do: "act", id: "p", title: "joinSplit" });
+  });
+  it("says when the list is in use, and 5 s after it rests", () => {
+    vi.useFakeTimers();
+    open();
+    const list = w.row("A").closest("nav")!, told = () => w.sent.filter((c) => c.do === "listInUse");
+    w.fire(list, "pointermove");
+    w.fire(list, "pointermove");
+    expect(told()).toEqual([{ do: "listInUse", on: true }]);
+    vi.advanceTimersByTime(5001);
+    expect(told().at(-1)).toEqual({ do: "listInUse", on: false });
+    expect(core("TidyTabs+Automatic")).toMatch(/pointerRest[^\n]*5/);
+  });
+});
+
 describe("the Library", () => {
   it("has the caret in its search as it comes in", () => {
     w.tell({ do: "library", title: "open" });

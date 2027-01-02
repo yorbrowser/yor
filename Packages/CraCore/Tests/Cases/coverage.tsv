@@ -104,7 +104,7 @@ DevToolsPipeDescriptors.swift	DevToolsPipeDescriptors.logLine(found:freed:fds:)	
 DevToolsPipeDescriptors.swift	DevToolsPipeDescriptors.release(_:)	reads or writes files
 DevToolsPipeDescriptors.swift	DevToolsPipeDescriptors.reserve(_:)	reads or writes files
 DirectoryEntry.swift	DirectoryEntry.name(_:)	dirent has no written form here
-DismissingClick.swift	DismissingClick.isClosingClick(lastMouseDown:onNewTab:)	DismissingClick shows none of what it holds
+DismissingClick.swift	DismissingClick.isClosingClick(lastMouseDown:onNewTab:inDoubleClick:)	DismissingClick shows none of what it holds
 DismissingClick.swift	DismissingClick.panelClosed(byMouseDownAt:newTabBar:)	DismissingClick shows none of what it holds
 DownloadList.swift	DownloadList.library(entries:live:query:incognito:fileExists:)	reads or writes files
 DownloadList.swift	DownloadList.tray(entries:live:screenshots:folder:limit:incognito:fileExists:)	reads or writes files
@@ -177,6 +177,7 @@ FloatingSidebarUnderSheet.swift	SheetBeginning.current	SidebarAskedSheet is a pr
 FloatingSidebarUnderSheet.swift	SheetBeginning.hanging(_:_:)	SidebarAskedSheet is a protocol
 FloatingSidebarUnderSheet.swift	SidebarAskedSheet.askedFromSidebar	asked for by a protocol
 FolderIconSuggestion.swift	FolderIconSuggestion.candidates(keywords:catalog:)	OperatingSystemVersion has no written form here
+FolderIntoSpace.swift	FolderIntoSpace.menuTitle(_:)	FolderIntoSpace.Plan has no public initializer
 FolderPreviewEntry.swift	FolderPreviewEntry.isSplit	FolderPreviewEntry has no public initializer
 FolderPreviewEntry.swift	FolderPreviewEntry.lastVisit	FolderPreviewEntry has no public initializer
 FolderPreviewEntry.swift	FolderPreviewEntry.matches(_:)	FolderPreviewEntry has no public initializer
@@ -275,6 +276,7 @@ LiveFolderPluginPackage.swift	LiveFolderPluginPackage.resource(_:)	reads or writ
 LiveFolderPluginProcess.swift	LiveFolderPluginProcess.invoke(executable:script:method:input:origins:posts:timeout:fetch:)	a closure that throws or waits
 LiveFolderPluginProcess.swift	LiveFolderPluginProcess.shutdownWorkers()	answers nothing
 LoadingIndicator.swift	LoadingIndicator.Clock.update(isLoading:now:)	LoadingIndicator.Clock shows none of what it holds
+LogRotation.swift	LogRotation.rotate(_:into:now:)	answers nothing
 MCPAgentAids.swift	MCPDownloadObservation.record(id:state:firstReport:)	MCPDownloadObservation shows none of what it holds
 MCPAgentPresence.swift	MCPAgentPresence.PillTabs.clear(session:)	part of a generic type
 MCPAgentPresence.swift	MCPAgentPresence.PillTabs.follow(shown:before:watched:at:linger:)	part of a generic type
@@ -597,6 +599,7 @@ SpaceColorPresets.swift	SpaceColorPresets.Page.wheel	SpaceColorPresets.Page has 
 SpaceHeaderLook.swift	SpaceHeaderLook.click(clickCount:onName:firstClickToggled:)	reads or writes files
 SpaceThemeVariants.swift	SpaceThemeVariants.applyEditorPreview(_:previousAppearance:appearance:preview:applyAppearance:)	answers nothing
 SplitPaneSwap.swift	SplitSnapTick.offer(snapped:)	SplitSnapTick shows none of what it holds
+SyncState.swift	SyncState.automaticallySyncsPreferences	new: not looked at yet
 TabCustomIcon.swift	TabCustomIcon.followsTheme(key:isOneColor:)	new: not looked at yet
 TabRenameDialog.swift	TabRenameDialog.folderOutcome(_:shown:fallback:)	reads or writes files
 TabRenameDialog.swift	TabRenameDialog.outcome(_:shown:hasOwnName:)	reads or writes files

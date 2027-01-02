@@ -30,6 +30,10 @@
   {"name": "edge 7", "in": {"fullName":"Minimis","self":{"detail":"centred","keywords":"color","marked":true,"page":"max","section":"","sheet":null,"tab":"privacy","title":""}}, "out": "Privacy ▸ Max"},
   {"name": "edge 8", "in": {"fullName":"","self":{"detail":"A","keywords":"","marked":false,"page":"views","section":"","sheet":"blockLists","tab":"privacy","title":"honor"}}, "out": "Privacy ▸ Views"}
 ]},
+{"id": "SettingsSearch.holds(searching:fieldReady:modifiers:)", "takes": [["searching", "Bool"], ["fieldReady", "Bool"], ["modifiers", "KeyChord.Modifiers"]], "gives": "Bool", "cases": [
+  {"name": "edge 1", "in": {"fieldReady":false,"modifiers":{"rawValue":3},"searching":false}, "out": false},
+  {"name": "edge 2", "in": {"fieldReady":false,"modifiers":{"rawValue":0},"searching":true}, "out": true}
+]},
 {"id": "SettingsSearch.localized(_:)", "takes": [["text", "String"]], "gives": "String", "cases": [
   {"name": "from the tests 1", "in": {"text":""}, "out": ""},
   {"name": "from the tests 2", "in": {"text":"Export…"}, "out": "Export…"},

@@ -8,6 +8,9 @@ import Foundation
 ///
 /// The sidebar's New Tab row did the same (GitHub #3240): its press closed the ⌘T bar and its release opened it again,
 /// a flicker. In Arc a second click on New Tab closes the bar, as a second ⌘T does.
+///
+/// A double-click on the toolbar's address opens the bar with its first click and selects the word under it with its
+/// second. That second press closed the bar too, and the release left it closed: with a real mouse no word was ever selected.
 public struct DismissingClick: Equatable {
     private var closedAt: TimeInterval?
     private var closedNewTabBar = false
@@ -24,9 +27,11 @@ public struct DismissingClick: Equatable {
     /// A mouse-up asks to open the bar and the latest mouse-down was at `lastMouseDown`: true when
     /// that is the click that closed it. Each close is consumed by the first ask. A click on New Tab (`onNewTab`) is only
     /// when it closed the ⌘T bar: over ⌘L's it opens the ⌘T bar, as ⌘T does. One on the address is whichever bar it closed.
-    public mutating func isClosingClick(lastMouseDown: TimeInterval, onNewTab: Bool = false) -> Bool {
+    /// `inDoubleClick`: the release ends a double-click, whose first click opened the bar its second press closed; on the
+    /// address that is no closing click.
+    public mutating func isClosingClick(lastMouseDown: TimeInterval, onNewTab: Bool = false, inDoubleClick: Bool = false) -> Bool {
         defer { closedAt = nil }
-        guard let closedAt, !onNewTab || closedNewTabBar else { return false }
+        guard let closedAt, !onNewTab || closedNewTabBar, onNewTab || !inDoubleClick else { return false }
         return abs(lastMouseDown - closedAt) < 0.05
     }
 }

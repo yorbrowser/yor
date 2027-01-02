@@ -243,6 +243,7 @@ final class Shared {
         startEasels()
         startSpaceLocks()
         startSync()
+        startAutomaticTidy()
     }
 
     /// The window in use, else any: for what belongs to none.

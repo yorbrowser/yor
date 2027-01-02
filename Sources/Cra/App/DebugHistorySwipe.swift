@@ -24,6 +24,7 @@ enum DebugHistorySwipe {
                   !button.isHidden, menu.bounds.contains(button.frame) else { return "offscreen" }
             return "visible row \(button.tag)"
         }
+        if step.hasPrefix("mouse") { return mouse(String(step.dropFirst(5)), in: root) }
         if step == "back" || step == "forward" {
             guard let page = EmbeddedPages.renderView(in: root),
                   let ivar = class_getInstanceVariable(type(of: page), "_responderDelegate"),
@@ -83,7 +84,61 @@ enum DebugHistorySwipe {
         return HistorySwipeMenu.current == nil ? "idle" : "tracking"
     }
 
+    /// A Magic Mouse's swipe (#3109), whose events have no touches: "mouseBack" and "mouseForward" swipe far enough and
+    /// stay there, "mouse<x>,<y>" moves the finger that many scroll points on, "mouseLift" ends it. AppKit's tracker is
+    /// played here, as it behaves: it calls back for every event until it is told to stop, and only what follows that
+    /// reaches the app's event queue, as real scroll events.
+    private static func mouse(_ step: String, in root: NSView) -> String {
+        var stop = ObjCBool(false)
+        if step == "Back" || step == "Forward" {
+            tracker = nil
+            guard let page = EmbeddedPages.renderView(in: root),
+                  let ivar = class_getInstanceVariable(type(of: page), "_responderDelegate"),
+                  let delegate = object_getIvar(page, ivar),
+                  let cls = NSClassFromString("HistorySwiper"),
+                  let raw = class_createInstance(cls, 0) as? NSObject,
+                  let swiper = raw.perform(NSSelectorFromString("initWithDelegate:"), with: delegate)?.takeUnretainedValue() as? NSObject
+            else { return "no swiper" }
+            gesture = nil
+            last = swiper
+            let handles = NSSelectorFromString("handleScrollWheelEvent:")
+            let wheel = Sample()
+            wheel.step = .began
+            _ = swiper.perform(handles, with: wheel)
+            swiper.setValue(true, forKey: "firstScrollUnconsumed")
+            swiper.setValue(true, forKey: "overscrollTriggeredByRenderer")
+            sign = step == "Back" ? 1 : -1
+            wheel.step = .changed
+            wheel.dx = sign * 64
+            _ = swiper.perform(handles, with: wheel)
+            guard let tracker else { return "not tracked" }
+            tracker(sign * 0.1, .began, false, &stop)
+            tracker(sign * 0.4, .changed, false, &stop)
+            return HistorySwipeMenu.current == nil ? "idle" : "tracking"
+        }
+        if let tracker {
+            tracker(sign * 0.4, step == "Lift" ? .ended : .changed, false, &stop)
+            if stop.boolValue || step == "Lift" { Self.tracker = nil }
+            return stop.boolValue ? "stopped" : "tracked"
+        }
+        let points = step.split(separator: ",").compactMap { Int32($0) }
+        guard step == "Lift" || points.count == 2,
+              let scroll = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: points.last ?? 0, wheel2: points.first ?? 0, wheel3: 0)
+        else { return "no such step" }
+        scroll.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+        scroll.setIntegerValueField(.scrollWheelEventScrollPhase, value: step == "Lift" ? 4 : 2)
+        guard let event = NSEvent(cgEvent: scroll) else { return "no event" }
+        NSApp.postEvent(event, atStart: false)
+        return "sent"
+    }
+
+    private static var tracker: HistoryMouseSwipe.Handler?
+
     private final class Sample: NSEvent {
+        override func trackSwipeEvent(options: NSEvent.SwipeTrackingOptions = [], dampenAmountThresholdMin minimum: CGFloat, max maximum: CGFloat,
+                                      usingHandler handler: @escaping HistoryMouseSwipe.Handler) {
+            MainActor.assumeIsolated { DebugHistorySwipe.tracker = handler }
+        }
         var dx: CGFloat = 0
         var dy: CGFloat = 0
         var step: NSEvent.Phase = .changed

@@ -10,7 +10,7 @@
 #607   Packages/CraCore/Tests/CraCoreTests/LittleWindowRaiseTests.swift::theBrowserWindowGoesBackBehindTheAppTheLinkCameFrom  1bbb5a74cfc1
 #607   Packages/CraCore/Tests/CraCoreTests/LittleWindowRaiseTests.swift::theWindowsInStageManagersStripAreThoseListedAsThumbnails  321720713245
 #607   Packages/CraCore/Tests/CraCoreTests/MissionControlCoverageTests.swift::stageManagerOnMacOS27IsNotMissionControl  b9ce166b7af5
-#607   Tests/Scenarios/little-window-leaves-browser.scenario  ee90fc09d7ea
+#607   Tests/Scenarios/little-window-leaves-browser.scenario  619b4ed4011b
 #607   Tests/Scenarios/little-window-no-browser-flash.scenario  001a316dc636
 #607   Tests/Scenarios/little-window-stage-manager-click.scenario  7cdb6b9741ec
 #607   Tests/Scenarios/little-window-stage-manager.scenario  e78072c8080f

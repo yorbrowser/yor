@@ -13,6 +13,7 @@
 //   outside type <pid> <text>        real typing, a character at a time
 //   outside scroll <pid> <x>,<y> <dx>,<dy>   the pointer to that point of the window and two fingers on a trackpad: they
 //                              land, move that far in points over a third of a second and lift
+//   outside keyboard <pid>           "here" when macOS gives that app the keys a person types, else the app that gets them
 //   outside press <pid> <x>,<y>      a real click on that point of the window
 //   outside drag <pid> <x>,<y> <x>,<y>   pressed at the first point, moved to the second over half a second, held there and
 //                              let go
@@ -379,6 +380,35 @@ func onlyInFront(_ pid: pid_t) {
     if !inFront(pid) { fail("not in front: \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "nothing") is", 3) }
 }
 
+/// The app that gets what is typed. Not always the one in front: a panel that opens without bringing its app forward takes the
+/// keyboard, also behind every window. Accessibility's focused application names the wrong process for some of those, so this
+/// asks the window server as AppKit does; 0 when it can't say.
+func keyboardOwner() -> pid_t {
+    typealias Owner = @convention(c) (UnsafeMutablePointer<UInt64>, UnsafeMutablePointer<UInt64>) -> Int32
+    typealias PID = @convention(c) (UnsafePointer<UInt64>, UnsafeMutablePointer<pid_t>) -> Int32
+    _ = NSApplication.shared
+    guard let owner = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CPSGetKeyFocusProcess"), let pidOf = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "GetProcessPID") else { return 0 }
+    var process: [UInt64] = [0, 0], own: [UInt64] = [0, 0], pid: pid_t = 0
+    guard unsafeBitCast(owner, to: Owner.self)(&process, &own) == 0, unsafeBitCast(pidOf, to: PID.self)(process, &pid) == 0 else { return 0 }
+    return pid
+}
+
+func named(_ pid: pid_t) -> String { "\(NSRunningApplication(processIdentifier: pid)?.localizedName ?? "something") (pid \(pid))" }
+
+/// Stops unless the app is in front and has the keyboard: asked before every key. Another test copy's panel may hold it for a
+/// moment, and is waited for.
+func onlyWithKeyboard(_ pid: pid_t) {
+    onlyInFront(pid)
+    let until = Date().addingTimeInterval(30)
+    while true {
+        let owner = keyboardOwner()
+        if owner == pid || owner == 0 { return }
+        guard Date() < until else { fail("the keyboard is with \(named(owner))", 3) }
+        usleep(100_000)
+        onlyInFront(pid)
+    }
+}
+
 let keyCodes: [String: CGKeyCode] = {
     // By place on the board, as Cra's own shortcuts are matched: the letters below sit there on a US and a Danish one.
     var codes: [String: CGKeyCode] = ["return": 36, "tab": 48, "space": 49, "delete": 51, "escape": 53, "left": 123, "right": 124,
@@ -407,7 +437,7 @@ func press(_ chord: String, pid: pid_t) {
         return m
     }
     guard let last = parts.last, let code = keyCodes[last] else { fail("no key \(chord)") }
-    onlyInFront(pid)
+    onlyWithKeyboard(pid)
     var flags: CGEventFlags = []
     for (flag, key) in held { flags.insert(flag); post(key, down: true, flags: flags) }
     post(code, down: true, flags: flags)
@@ -418,7 +448,7 @@ func press(_ chord: String, pid: pid_t) {
 
 func type(_ text: String, pid: pid_t) {
     for c in text {
-        onlyInFront(pid)
+        onlyWithKeyboard(pid)
         post(0, down: true, flags: [], text: String(c)); post(0, down: false, flags: [], text: String(c))
     }
 }
@@ -561,7 +591,7 @@ func hover(_ name: String, pid: pid_t) {
 }
 
 let a = CommandLine.arguments
-guard a.count >= 3 else { fail("outside film|look|axtree|named|keys|type|scroll|press|drag|hover|compare-film|add-film …") }
+guard a.count >= 3 else { fail("outside film|look|axtree|named|keyboard|keys|type|scroll|press|drag|hover|compare-film|add-film …") }
 /// How a film is damaged, if it is: it holds under three quarters of the pictures a recorded one has for the same time. A busy
 /// Mac leaves them out, or gives one twice. What such a film shows of a movement is no proof that it changed, so scenario.sh
 /// (films_with_holes) films it again; a whole film decides the first time.
@@ -599,6 +629,11 @@ if a.count >= 4, a[1] == "named" {
     if let why = pressNamed(a[3...].joined(separator: " "), pid: pid) { fail(why, 3) }
     exit(0)
 }
+if a[1] == "keyboard" {
+    let owner = keyboardOwner()
+    print(owner == pid ? "here" : owner == 0 ? "macOS doesn't say" : named(owner))
+    exit(0)
+}
 if a.count >= 4, ["keys", "type", "scroll", "press", "drag", "hover"].contains(a[1]) {
     guard AXIsProcessTrusted() else { fail("no Accessibility permission for real input") }
     switch a[1] {
@@ -633,7 +668,7 @@ Task {
             let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration(rect, on: display))
             guard let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { fail("no picture") }
             try png.write(to: URL(fileURLWithPath: a[3]))
-        } else { fail("outside film|look|axtree|named|keys|type|scroll|press|drag|hover|compare-film|add-film …") }
+        } else { fail("outside film|look|axtree|named|keyboard|keys|type|scroll|press|drag|hover|compare-film|add-film …") }
         exit(0)
     } catch { fail("\(a[1]): \(error.localizedDescription)") }
 }

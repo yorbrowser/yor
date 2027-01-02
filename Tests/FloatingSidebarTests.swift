@@ -90,6 +90,7 @@ enum FloatingSidebarTests {
         clicksFocusTheWindow(panel: panel, window: window)
         clicksFocusTheWindowFromSettings(panel: panel, window: window)
         liftsOverPictureInPicture(window: window, sidebar: sidebar, panel: panel)
+        aRestingPointerStaysOnTheSidebar(window: window, sidebar: sidebar)
 
         sidebar.hide(animated: true)
         expect(!sidebar.isShown && shell.sidebarDetached, "animated hide remains in flight before completion")
@@ -615,6 +616,32 @@ enum FloatingSidebarTests {
         window.removeChildWindow(page)
         page.close()
         front.close()
+    }
+
+    /// A scenario's pointer rests on the sidebar (`floatingSidebar=restPointerSidebar`) while another app's window lies over
+    /// the background test copy: a move of the Mac's own mouse brought a look at what is on top there, and the sidebar
+    /// went in under the scenario (floating-sidebar-sheet-dims, 1 Jan 2027). A person's pointer still leaves with it.
+    @MainActor
+    private static func aRestingPointerStaysOnTheSidebar(window: NSWindow, sidebar: FloatingSidebarController) {
+        let wasVisible = window.isVisible
+        if !wasVisible { window.orderBack(nil) }
+        sidebar.keyWindow = { nil }
+        sidebar.windowNumberAt = { _, _ in 920_001 }
+        sidebar.windowLayer = { _ in (owner: "Another app", layer: 0, dock: false) }
+        sidebar.show()
+        sidebar.debugRestOverSidebar()
+        for _ in 0..<3 { sidebar.lookAtPointer() }
+        expect(sidebar.isShown, "a scenario's pointer resting on the sidebar keeps it out under another app's window")
+        sidebar.pointerOverWindow = nil
+        sidebar.lookAtPointer()
+        expect(!sidebar.isShown, "a pointer over another app's window there lets it go in")
+        sidebar.debugRestingPointer = nil
+        sidebar.keyWindow = { NSApp.keyWindow }
+        sidebar.windowNumberAt = { NSWindow.windowNumber(at: $0, belowWindowWithWindowNumber: $1) }
+        sidebar.windowLayer = FloatingSidebarController.windowLayer
+        if !wasVisible { window.orderOut(nil) }
+        sidebar.show()
+        drainAnimations()
     }
 
     @MainActor

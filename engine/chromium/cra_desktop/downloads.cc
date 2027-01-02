@@ -20,6 +20,8 @@
 #include "components/download/public/common/download_item.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/download_item_utils.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/browser/download_manager.h"
 #include "cra_desktop/cra_view.h"
 #include "cra_desktop/download_hold.h"
@@ -151,6 +153,10 @@ void Downloads::OnDownloadUpdated(content::DownloadManager* manager, DownloadIte
   if (content::WebContents* contents = content::DownloadItemUtils::GetWebContents(item)) {
     if (std::string page = CraView::TabAnywhere(contents); !page.empty()) {
       told.Set("id", page);
+      // A tab that never showed a page, as Chrome itself asks (download_ui_controller.cc): the shell closes it (DownloadTab).
+      if (contents->GetController().IsInitialNavigation()) {
+        told.Set("on", true);
+      }
     }
   }
   Tell(profile_, std::move(told)

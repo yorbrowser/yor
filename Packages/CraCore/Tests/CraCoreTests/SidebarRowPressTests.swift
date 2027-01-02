@@ -3,6 +3,30 @@ import Foundation
 import Testing
 
 struct SidebarRowPressTests {
+    @Test func aTabCanJoinASideBySideSplitWithRoom() {
+        var split = SidebarItem.split(parent: nil)
+        func canJoin(limit: Int = 4, grid: Bool = false) -> Bool {
+            SidebarRowPress.canPrependTab(to: split, limit: limit, grid: grid)
+        }
+        split.children = [UUID(), UUID()]
+        #expect(canJoin(grid: true))
+        split.children.append(UUID())
+        #expect(canJoin())
+        #expect(!canJoin(grid: true))
+        split.children.append(UUID())
+        #expect(!canJoin())
+        #expect(canJoin(limit: 8))
+
+        var layout = SplitData()
+        layout.orientation = .vertical
+        split.data = .split(layout)
+        #expect(!canJoin(limit: 8))
+        layout.orientation = .horizontal
+        layout.stacks = SplitStacks(lines: [split.children])
+        split.data = .split(layout)
+        #expect(!canJoin(limit: 8))
+    }
+
     @Test func tabsSplitsNewTabAndFavoritesPushIn() {
         #expect(SidebarRowPress.pushesIn(.tab, clickCount: 1))
         #expect(SidebarRowPress.pushesIn(.split, clickCount: 1))

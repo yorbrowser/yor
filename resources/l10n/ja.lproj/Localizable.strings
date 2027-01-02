@@ -231,6 +231,7 @@
 "Open a Page First" = "先にページを開いてください";
 "Copied Current URL" = "現在のURLをコピーしました";
 "Copied item links" = "タブのリンクをコピーしました";
+"Copied Link" = "リンクをコピーしました";
 "Copied URL as Markdown" = "URLをMarkdownとしてコピーしました";
 "Copied Folder URL" = "フォルダーのURLをコピーしました";
 "Copied Group URL" = "グループのURLをコピーしました";
@@ -268,6 +269,8 @@
 "This will archive all the tabs and folders inside it." = "中のタブとフォルダーはすべてアーカイブされます。";
 "Are you sure you’d like to Clear Archive?" = "アーカイブを消去しますか?";
 "This action is permanent." = "この操作は取り消せません。";
+"Are you sure you’d like to Clear Downloads?" = "ダウンロードの一覧を消去しますか?";
+"This only empties the list. Your files stay on your Mac." = "一覧から消えるだけで、ファイルはMacに残ります。";
 "This can’t be undone!" = "この操作は取り消せません。";
 "Are you sure you want to delete this Easel?" = "このEaselを削除しますか?";
 "Doing so will delete the Easel permanently." = "Easelは完全に削除されます。";
@@ -400,6 +403,7 @@
 "Folder" = "フォルダー";
 "Add Folder" = "フォルダーを追加";
 "New Folder Inside" = "この中に新規フォルダー";
+"Turn “%@” into Space" = "“%@”をスペースに変更";
 "Open All in New Tabs" = "すべてを新規タブで開く";
 "Delete Folder" = "フォルダーを削除";
 "Delete Folder (archives tabs)" = "フォルダーを削除（タブはアーカイブ）";
@@ -1124,6 +1128,13 @@
 "Sending to iCloud…" = "iCloudに送信中…";
 "Getting changes from iCloud…" = "iCloudから変更を受信中…";
 "Spaces, tabs, settings and shortcuts sync. Logins and history stay on each Mac." = "スペース、タブ、設定、ショートカットを同期します。ログイン情報と履歴は同期されず、それぞれのMacに残ります。";
+"Spaces, tabs and shortcuts sync. Settings, logins and history stay on each Mac." = "スペース、タブ、ショートカットを同期します。設定、ログイン情報、履歴は同期されず、それぞれのMacに残ります。";
+"Sync settings" = "設定を同期";
+"Turn off to keep this Mac’s settings its own." = "オフにすると、このMacだけ別の設定にできます。";
+"Use your synced settings on this Mac?" = "同期されている設定をこのMacでも使いますか?";
+"They replace the settings on this Mac." = "このMacの設定が置き換わります。";
+"Use Synced Settings" = "同期されている設定を使う";
+"Wait until sync is done, then try again." = "同期が完了してから、もう一度試してください。";
 "Use the sidebar from your other Mac?" = "ほかのMacのサイドバーを使いますか?";
 "Use That Sidebar" = "そのサイドバーを使う";
 "Replace It with This Mac’s" = "このMacのサイドバーを使う";
@@ -1210,6 +1221,8 @@
 "Ask" = "質問";
 "Tidy Tabs" = "タブを整理";
 "Press the %@ icon to let your Sidebar organize itself whenever you have six or more Today Tabs." = "“今日”のタブが6個以上あるときに%@アイコンを押すと、内容の近いタブを自動でまとめて整理します。";
+"Tidy new tabs automatically" = "新しいタブを自動で整理";
+"New tabs are grouped by topic while you browse." = "ブラウズ中に、新しいタブを内容ごとのグループにまとめます。";
 "Instant Links" = "インスタントリンク";
 "Press ⇧↩ for any web search to instantly open the top result. You can also search multiple queries!" = "コマンドバーで検索するときに⇧↩を押すと、いちばん上の検索結果をすぐに開きます。複数の検索をまとめて行うこともできます。";
 "Searching the web for you…" = "ウェブを検索中…";
@@ -2765,6 +2778,7 @@
 "Media never leaves your computer and is not viewable by anyone but you." = "メディアがコンピューターの外に送られることはなく、あなた以外の人には見えません。";
 "Hide Media" = "メディアを非表示";
 "Open Downloads Folder" = "ダウンロードフォルダーを開く";
+"Clear Downloads" = "ダウンロードの一覧を消去";
 "Show media" = "表示するメディア";
 "Screenshots, pictures and videos in the folders you show appear here." = "選択したフォルダーにあるスクリーンショット、画像、動画が、ここに表示されます。";
 "Desktop" = "デスクトップ";

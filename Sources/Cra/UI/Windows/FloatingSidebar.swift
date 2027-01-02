@@ -615,6 +615,16 @@ final class FloatingSidebarController {
         pointerMoved()
         return uncovered
     }
+
+    /// The pointer rests on the sidebar that is out, for a scenario. The window counts as uncovered there, as at the edge:
+    /// a move of the Mac's own mouse brings a look, and another app's window over the test copy sent the sidebar in.
+    func debugRestOverSidebar() {
+        let host = shell.sidebarHost
+        guard let drawn = host.window else { return }
+        pointerOverWindow = { _ in true }
+        debugRestingPointer = drawn.convertPoint(toScreen: host.convert(CGPoint(x: host.bounds.midX, y: host.bounds.midY), to: nil))
+    }
+
     /// Where the pointer is, in screen points: the Mac's, or the one a scenario rests (`debugRestingPointer`).
     private var mouseLocation: CGPoint { debugRestingPointer ?? NSEvent.mouseLocation }
     /// Where the pointer is for the sidebar's decisions (a ⌃Space reveal's hold, #1094).

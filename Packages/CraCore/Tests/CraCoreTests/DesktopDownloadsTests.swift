@@ -8,6 +8,27 @@ import Testing
         .init(id: id, state: state, name: name, path: "/d/" + name, url: "https://cdn.example.com/" + name, received: received, total: 4_000_000)
     }
 
+    /// Clear Downloads (#652): what is on its way stays.
+    @Test func clearingLeavesWhatRuns() {
+        var all = DesktopDownloads()
+        #expect(!all.canClear)
+        _ = all.report(report(1, .running), now: start)
+        #expect(!all.canClear)
+        _ = all.report(report(2, .complete, 4_000_000, name: "b.zip"), now: start + 1)
+        #expect(all.canClear)
+        #expect(all.clear(now: start + 2, incognito: false).allSatisfy { $0.id != 1 })
+        #expect(all.listed { _ in true }.map(\.name) == ["a.zip"] && !all.canClear && all.hiddenThisRun.isEmpty)
+        #expect(DesktopDialog.clearDownloads.actions.buttons.map(\.title) == ["Clear Downloads", "Cancel"])
+    }
+
+    /// #899: an Incognito window's files don't come back from the Downloads folder.
+    @Test func incognitoHidesItsFiles() {
+        var all = DesktopDownloads()
+        _ = all.report(report(3, .complete, 4_000_000, name: "c.zip"), now: start)
+        _ = all.clear(now: start + 1, incognito: true)
+        #expect(all.hiddenThisRun == ["/d/c.zip"] && all.listed { _ in true }.isEmpty)
+    }
+
     @Test func aDownloadRunsPausesAndLands() {
         var all = DesktopDownloads()
         var saved = all.report(report(1, .running), now: start)

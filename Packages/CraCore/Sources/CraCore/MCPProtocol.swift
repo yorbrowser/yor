@@ -750,6 +750,12 @@ public enum MCPProtocol {
         try JSONSerialization.data(withJSONObject: reply, options: [.sortedKeys, .withoutEscapingSlashes])
     }
 
+    /// A tool's answer as the JSON in its text block, its keys in the same order on every call (#3324): a dictionary's
+    /// own order varies, so the same page read twice gave two texts.
+    public static func content(json value: Any) throws -> [String: Any] {
+        content(String(decoding: try MCPJSON.data(withJSONObject: value, options: [.sortedKeys, .withoutEscapingSlashes]), as: UTF8.self))
+    }
+
     public static func content(_ text: String, failed: Bool = false) -> [String: Any] {
         guard text.utf8.count <= 200_000 else {
             return ["content": [["type": "text", "text": "Result exceeds 200,000 UTF-8 bytes. Request a smaller selection."]],

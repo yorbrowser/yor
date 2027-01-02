@@ -20,13 +20,14 @@ WHOLE = [
     "auto-pip-tab-hidden", "blocked-popups", "cra-history-no-expiry", "cra-returning-page-loads-fresh", "cra-paint-holding",
     # Settings ▸ Design ▸ "Dark websites".
     "cra-adaptive-dark-mode", "cra-dark-site-own-theme", "cra-dark-page-frames", "cra-dark-websites-background-threshold", "cra-dark-drawings",
+    "cra-dark-hidden-text",
     # chrome://settings without the rows for Chrome's own window.
     "settings-no-on-startup", "settings-like-arc", "settings-cra-owns",
     # Crashes found on the Mac in code all three share.
     "cra-service-worker-bfcache-evict", "cra-dialog-dismissal-detached-contents",
     "cra-accessibility-selection-no-node", "cra-feature-observer-after-performance-manager", "renderer-startup-reused-process",
     "tab-group-sync-closed-window", "cra-pip-session-gone",
-    "cra-shared-worker-attach-ended", "cra-side-panel-entry-missing",
+    "cra-shared-worker-attach-ended", "cra-side-panel-entry-missing", "cra-web-request-context-gone",
     # A page with a WebSocket open isn't frozen, which would close it.
     "page-live-connections",
     # Settings ▸ Privacy ▸ Fingerprinting protection.
@@ -37,6 +38,7 @@ WHOLE = [
     "cra-prune-component-updater", "cra-no-persistent-histograms",
     # Extensions: Manifest V2, and those shared between profiles (cra_desktop/profile_extensions.cc has the hooks' part).
     "extensions-manifest-v2", "webstore-installer-own-install", "extension-managed-by-cra", "extension-shared-remove-hint", "extension-shared-storage",
+    "extension-shared-databases",
     # The blank page that holds a window's strip open is no tab to them (CraView marks it), and a page in sight isn't discarded.
     "cra-hidden-pages-tabs-query", "cra-tabs-shown-index", "cra-tab-indexes-extensions", "cra-shown-pages-tabs-discard",
     # Speech recognition in a page is this computer's (Chromium's own model, which page_edits.py keeps from being fetched for now): Google's service, which

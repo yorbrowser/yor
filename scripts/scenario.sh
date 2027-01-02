@@ -66,6 +66,7 @@
 #                               one point to the other and let go there; real hover <name> the pointer for a second on what
 #                               the accessibility tree calls that (all: requires screen, nothing is sent unless the copy is
 #                               in front)
+#   keyboard-stays              macOS gives this copy no keys: they stay with the app in front (scripts/keyboard-stays)
 #   fresh                       no seeded settings: onboarding shows, as on a new Mac
 #   seed <file> <json>          that data-folder file before launch (a seeded settings.json
 #                               replaces the default one). CraCore's ScenarioSeedTests decodes each
@@ -84,6 +85,8 @@
 #   home                        a throwaway home folder (every run downloads into its Downloads, with or without it)
 #   put-file <file> <path>      copied to that path in the data folder at this point of the run, dated now, as someone
 #                               saving it while Cra runs (#2886)
+#   hold-file <path>            whoever reads that file in the data folder from here on waits (it becomes a pipe), as on a disk
+#                               that takes its time, until `release-file <path>`, which lets them read it as an empty one
 #   data-symlink                Cra's data folder given as a symbolic link to it (a folder moved to another disk, #906)
 #   crash-report <file>         copied into the throwaway home's Library/Logs/DiagnosticReports
 #                               before launch, as macOS leaves one (needs home)
@@ -204,6 +207,9 @@
 #                               that is starting (crash-app-replaced-at-launch), and puts the file back 3 s later; fails
 #                               unless that Cra ends without a signal and a new one from the same bundle reads commands.
 #                               The scenario runs its own copy of the app, as replace-app does
+#   app-swapped                 as app-framework-gone, but the engine is whole and Cra's binary on disk is another build
+#                               from before the second Cra's first line of code (#3313): an update that installed as Cra
+#                               opened. Debug builds only: a release refuses the inserted scripts/app-swapped
 #   headless-external-launch    starts Cra without CRA_DATA_DIR, only --headless=new --no-first-run
 #                               --remote-debugging-port=0 --user-data-dir=<dir>, as Playwright/Puppeteer do (#2658);
 #                               checks <dir>/DevToolsActivePort and <dir>/Default sit directly in <dir>, Cra isolates
@@ -227,6 +233,8 @@
 #   expect-faults <regex>       Cra's own "fault:" lines matching this are caused on purpose and don't fail the scenario
 #   requires screen            takes over the screen (CRA_SCENARIO_SCREEN=1); cra://debug?activate=1 there also brings the
 #                               copy forward from outside (scripts/front-app/front.m), which Cra can't do over the app in use
+#   requires keyboard <why>    takes the keyboard from the app in front, so it runs only with CRA_SCENARIO_SCREEN=1 or
+#                               CRA_SCENARIO_KEYBOARD=1 (web-features sets that), and always on GitHub's Macs: keyboard_reason
 #   requires real-mac <why>    can't pass on GitHub's virtual Mac (its GPU, display or timing): skipped where
 #                               CRA_SCENARIO_VM=1 (the Nightly), run on a Mac
 #   requires layer-backdrop <why>  reads what only the CABackdropLayer path draws: skipped with CRA_FLAGS=backdrop=material
@@ -357,6 +365,8 @@ fi
 # one by one after them, as in `all`. build/scenarios/web-features.txt says how it went, with the engine.
 if [ "${1:-}" = "web-features" ]; then
   names=$(python3 -I scripts/web-features.py --scenarios) || exit 2
+  # A release's gate runs every one of them, those that take the keyboard too.
+  export CRA_SCENARIO_KEYBOARD=1
   mkdir -p build/scenarios
   REPORT=build/scenarios/web-features.txt
   RESULTS="$(mktemp /tmp/cra-web-features.XXXXXX)"
@@ -466,12 +476,16 @@ if grep -qE '^(film |requires quiet-mac)' "$FILE"; then
   fi
 fi
 
+if why=$(keyboard_reason "$FILE"); then
+  echo "$NAME: skipped (takes the keyboard from the app in front: $why; CRA_SCENARIO_KEYBOARD=1 runs it)"; exit 0
+fi
+
 OUT="${CRA_SCENARIO_OUT:-$ROOT/build/scenarios}/$NAME${CRA_FLAGS:+-${CRA_FLAGS//[^a-z]/}}"
 rm -rf "$OUT" && mkdir -p "$OUT"
-# replace-app replaces the app it runs and info-plist-unreadable, helper-framework-gone and app-framework-gone change
-# it, so that is a copy
+# replace-app replaces the app it runs and info-plist-unreadable, helper-framework-gone, app-framework-gone and app-swapped
+# change it, so that is a copy
 # of the build.
-if grep -qE '^(replace-app|info-plist-unreadable|helper-framework-gone|app-framework-gone)' "$FILE"; then
+if grep -qE '^(replace-app|info-plist-unreadable|helper-framework-gone|app-framework-gone|app-swapped)' "$FILE"; then
   if ! mkdir -p "$OUT/app" || ! cp -c -R "$APP" "$OUT/app/Cra.app"; then
     echo "No copy of $APP"; exit 2
   fi
@@ -665,8 +679,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         kind = self.headers.get("Content-Type")
-        # The install check-in is three short fields: logged whole, so a scenario can expect its id.
-        shown = " " + " ".join(body.decode("utf-8", "replace").split()) if self.path.endswith("/checkin") else ""
+        # The install check-in is three short fields: logged whole, so a scenario can expect its id. Chromium's updater
+        # posts to it too (widevine-first-install), with a query.
+        shown = " " + " ".join(body.decode("utf-8", "replace").split()) if self.path.split("?")[0].endswith("/checkin") else ""
         print(f"POST {self.path} {len(body)} bytes {kind}{shown}", flush=True)
         # /echo: a form that posts and gets a page back (an order, a search), the page a reload asks about.
         if self.path.startswith("/echo"):
@@ -810,6 +825,12 @@ fi
 # hold-fds: this shell holds 3 and 4 open while it starts Cra, so Cra inherits them (#752).
 grep -q '^hold-fds' "$FILE" && exec 3</dev/null 4</dev/null
 MOTIONS="$OUT/motions.log"; rm -f "$MOTIONS"
+# A hardened build (a release) ignores the library, and runs as it is. In app_env, the env right before Cra: one before
+# that loses it, as macOS takes DYLD_ variables from its own programs.
+if ! takes_keyboard "$FILE"; then
+  helper stays.dylib stays-build.log "$ROOT/scripts/keyboard-stays/stays.c" clang -dynamiclib -arch arm64 -arch x86_64 -framework CoreGraphics \
+    && app_env+=(DYLD_INSERT_LIBRARIES="$OUT/stays.dylib") || problem "stays.dylib did not build (stays-build.log)"
+fi
 CRA_DATA_DIR="$APP_DATA" CRA_COMMAND_FILE="$CMD" CRA_HITCH_LOG="$HITCH" CRA_MOTION_LOG="$MOTIONS" CRA_TEST_BACKGROUND=1 CRA_WEBKIT_HOSTS=localhost \
   CRA_ARC_DIR="$FIXTURES/Arc" CRA_FLAGS="${CRA_FLAGS:-}" \
   "${app_env[@]}" "$EXE" ${app_args[@]+"${app_args[@]}"} >"$OUT/stdout.log" 2>&1 &
@@ -1023,6 +1044,12 @@ while IFS= read -r raw || [ -n "$raw" ]; do
     reject-log)
       shift; re="$*"
       ! grep -Eq "$re" "$DATA"/cra*.log "$OUT/stdout.log" "$OUT/ws.log" "$OUT/server.log" "$OUT/tool.log" 2>/dev/null || problem "a log line matching: $re" ;;
+    hold-file) shift; mkdir -p "$(dirname "$DATA/$*")" && rm -f "$DATA/$*" && mkfifo "$DATA/$*" || problem "could not hold $*" ;;
+    # Opening the pipe to write waits for a reader, so a file nobody read is a failed step, not a hang.
+    release-file)
+      shift
+      perl -e '$SIG{ALRM} = sub { exit 1 }; alarm 10; open(my $f, ">", $ARGV[0]) or exit 1; close $f' "$DATA/$*" || problem "nobody was reading $*"
+      if [ -p "$DATA/$*" ]; then rm -f "$DATA/$*"; fi ;;
     put-file) mkdir -p "$(dirname "$DATA/$3")" && cp "$(expand "$2")" "$DATA/$3" || problem "could not write $3" ;;
     expect-file)
       file="$2"; shift 2; re="$*"; found=""
@@ -1064,6 +1091,13 @@ while IFS= read -r raw || [ -n "$raw" ]; do
       helper outside outside-build.log "$ROOT/scripts/outside/outside.swift" xcrun swiftc -O
       if [ ! -x "$OUT/outside" ]; then problem "the outside helper did not build (outside-build.log)"
       else kind="$2"; shift 2; said=$("$OUT/outside" "$kind" "$PID" "$@" 2>&1) || problem "real $kind $*: $said"; [ -z "$said" ] || echo "  $said"; fi ;;
+    keyboard-stays)
+      helper outside outside-build.log "$ROOT/scripts/outside/outside.swift" xcrun swiftc -O
+      if [ ! -x "$OUT/outside" ]; then problem "the outside helper did not build (outside-build.log)"
+      else
+        said=$("$OUT/outside" keyboard "$PID" 2>&1)
+        case "$said" in *" (pid "*) ;; here) problem "this copy took the keyboard from the app in front" ;; *) problem "who has the keyboard: $said" ;; esac
+      fi ;;
     film|look|axtree)
       kind="$1"; name="${2:-}"; ext=json; [ "$kind" = look ] && ext=png; [ "$kind" = axtree ] && ext=txt
       helper outside outside-build.log "$ROOT/scripts/outside/outside.swift" xcrun swiftc -O
@@ -1266,7 +1300,7 @@ while IFS= read -r raw || [ -n "$raw" ]; do
         dev-extensions) ask="devExtensionsPoint=${3:-}"; mark="dev extensions point:" ;;
         *) problem "click: unknown target ${2:-}"; continue ;;
       esac
-      count=1; [ "${3:-}" = "double" ] && count=2
+      count=1; { [ "${3:-}" = "double" ] || { [ "${2:-}" = "toolbar-button" ] && [ "${4:-}" = "double" ]; }; } && count=2
       case "${2:-}" in row|pane|member-card|toolbar-button) [ "${4:-}" = "move" ] && count=0 ;; page-top|screen-top|new-tab-row|today-clear|space-name|sidebar-edge|peek-page) [ "${3:-}" = "move" ] && count=0 ;; pip-edge) count=0 ;; esac
       helper click click-build.log "$ROOT/scripts/hid-click/click.m" clang -fobjc-arc -framework AppKit
       [ -x "$OUT/click" ] || { problem "the click helper did not build (click-build.log)"; continue; }
@@ -1426,22 +1460,31 @@ while IFS= read -r raw || [ -n "$raw" ]; do
         elif [ "$hs" -gt 128 ]; then problem "$helper with its framework gone ended on signal $((hs - 128))"
         fi
       fi ;;
-    app-framework-gone)
+    app-framework-gone|app-swapped)
+      gone="with its framework gone"; back="its framework came back"
+      swap=(); [ "$line" = app-swapped ] && { gone="as its app is replaced"; back="its app was replaced"; }
       icu="$APP/Contents/Frameworks/Cra Framework.framework/Versions/Current/Resources/icudtl.dat"
       second="$DATA/second"; mkdir -p "$second"; : > "$OUT/second-commands"
+      if [ "$line" = app-swapped ]; then
+        helper swap.dylib swap-build.log "$ROOT/scripts/app-swapped/swap.c" clang -dynamiclib -arch arm64 -arch x86_64
+        # The same program signed again on its own: another build to macOS, which would start as well.
+        cp "$EXE" "$APP/Contents/MacOS/next" && codesign -f -s - --preserve-metadata=identifier,entitlements "$APP/Contents/MacOS/next" 2>"$OUT/swap-sign.log"
+        swap=(DYLD_INSERT_LIBRARIES="$OUT/swap.dylib" CRA_TEST_SWAP_FROM="$APP/Contents/MacOS/next" CRA_TEST_SWAP_TO="$EXE")
+      fi
       if [ ! -f "$icu" ]; then problem "no ICU data in the engine"
+      elif [ "$line" = app-swapped ] && [ ! -f "$OUT/swap.dylib" ]; then problem "swap.dylib did not build (swap-build.log)"
       else
-        mv "$icu" "$icu.gone"
-        CRA_DATA_DIR="$second" CRA_COMMAND_FILE="$OUT/second-commands" CRA_TEST_BACKGROUND=1 \
-          "$EXE" -ApplePersistenceIgnoreState YES >"$OUT/app-framework-gone.log" 2>&1 & ap=$!
+        [ "$line" = app-swapped ] || mv "$icu" "$icu.gone"
+        env ${swap[@]+"${swap[@]}"} CRA_DATA_DIR="$second" CRA_COMMAND_FILE="$OUT/second-commands" CRA_TEST_BACKGROUND=1 \
+          "$EXE" -ApplePersistenceIgnoreState YES >"$OUT/$line.log" 2>&1 & ap=$!
         PIDS+=("$ap")
         sleep 3
-        mv "$icu.gone" "$icu"
+        [ "$line" = app-swapped ] || mv "$icu.gone" "$icu"
         for _ in $(seq 1 100); do kill -0 "$ap" 2>/dev/null || break; sleep 0.2; done
         if kill -0 "$ap" 2>/dev/null; then as=-1; else wait "$ap"; as=$?; fi
-        echo "  Cra starting with its framework gone: exit $as"
-        if [ "$as" -lt 0 ]; then problem "Cra starting with its framework gone still runs 20 s after the files came back"
-        elif [ "$as" -gt 128 ]; then problem "Cra starting with its framework gone ended on signal $((as - 128))"
+        echo "  Cra starting $gone: exit $as"
+        if [ "$as" -lt 0 ]; then problem "Cra starting $gone still runs 20 s later"
+        elif [ "$as" -gt 128 ]; then problem "Cra starting $gone ended on signal $((as - 128))"
         else
           np=""
           for _ in $(seq 1 150); do
@@ -1450,7 +1493,7 @@ while IFS= read -r raw || [ -n "$raw" ]; do
             sleep 0.2
           done
           if [ -z "$np" ] || ! grep -q "pid $np reads commands" "$second"/cra*.log 2>/dev/null; then
-            problem "no new Cra read commands after its framework came back"
+            problem "no new Cra read commands after $back"
           else
             PIDS+=("$np"); echo "  reopened: pid $np"
             printf '%s\n' "cra://debug?quit=1" >> "$OUT/second-commands"

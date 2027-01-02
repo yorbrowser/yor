@@ -667,11 +667,11 @@ struct TabGroupEditsTests {
     /// folder keeps a menu of its own under the swatches.
     @Test func theGroupMenuIsDiasOnCards() {
         let folder: [[TabGroupEdits.MenuRow]] = [[.color, .rename, .changeIcon], [.pin], [.newTabInGroup, .newGroup],
-                                                 [.separateTabs, .duplicate], [.copyAllLinks, .shareGroup, .moveTo], [.remove]]
+                                                 [.separateTabs, .duplicate, .intoSpace], [.copyAllLinks, .shareGroup, .moveTo], [.remove]]
         #expect(TabGroupEdits.menu(.folder) == folder)
         #expect(TabGroupEdits.menu(.linkGroup) == folder)
         #expect(TabGroupEdits.menu(.tidyTabs)
-                == [[.color, .pin], [.newTabInGroup], [.separateTabs, .duplicate], [.copyAllLinks, .shareGroup], [.remove]])
+                == [[.color, .pin], [.newTabInGroup], [.separateTabs, .duplicate, .intoSpace], [.copyAllLinks, .shareGroup], [.remove]])
         #expect(TabGroupEdits.menu(.liveFolder) == [[.color]])
     }
 

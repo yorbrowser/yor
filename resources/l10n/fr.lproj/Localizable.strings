@@ -4455,3 +4455,19 @@
 "%@ is ending a recording on %@" = "%@ termine un enregistrement sur %@";
 "%@ is replaying a recording on %@" = "%@ rejoue un enregistrement sur %@";
 "%@ is checking a recording on %@" = "%@ vérifie un enregistrement sur %@";
+
+/* DesktopSync.swift, FolderIntoSpace.swift, DesktopSettings.swift and DesktopDialog.swift (1.0.5) */
+"Sync settings" = "Synchroniser les réglages";
+"Turn off to keep this computer’s settings its own." = "Désactivez pour que cet ordinateur garde ses propres réglages.";
+"Spaces, tabs and shortcuts sync. Settings, logins and history stay on each computer." = "Les espaces, les onglets et les raccourcis sont synchronisés. Les réglages, les identifiants et l’historique restent sur chaque ordinateur.";
+"Use your synced settings on this computer?" = "Utiliser vos réglages synchronisés sur cet ordinateur ?";
+"They replace the settings on this computer." = "Ils remplacent les réglages de cet ordinateur.";
+"Use Synced Settings" = "Utiliser les réglages synchronisés";
+"Wait until sync is done, then try again." = "Attendez la fin de la synchronisation, puis réessayez.";
+"Turn “%@” into Space" = "Transformer « %@ » en espace";
+"Tidy new tabs automatically" = "Ranger automatiquement les nouveaux onglets";
+"New tabs are grouped by topic while you browse." = "Les nouveaux onglets sont groupés par sujet pendant que vous naviguez.";
+"Clear Downloads" = "Effacer les téléchargements";
+"Are you sure you’d like to Clear Downloads?" = "Voulez-vous vraiment effacer les téléchargements ?";
+"This only empties the list. Your files stay on your computer." = "Seule la liste est vidée. Vos fichiers restent sur votre ordinateur.";
+"Copied Link" = "Lien copié";

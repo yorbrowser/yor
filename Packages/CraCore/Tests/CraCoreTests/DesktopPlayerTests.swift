@@ -24,6 +24,20 @@ struct DesktopPlayerTests {
         #expect(shown(player) == [])
     }
 
+    @Test("A Peek that plays becomes a tab: its card goes along (#3323)")
+    func renamed() {
+        var player = DesktopPlayer()
+        _ = player.session(film, .active, controllable: true)
+        #expect(shown(player) == [film])
+        player.renamed(film, to: song)
+        #expect(shown(player) == [song] && player.entry(film) == nil && player.entry(song)?.playing == true)
+        player.renamed(call, to: film)
+        #expect(shown(player) == [song])
+        _ = player.captures(call, true)
+        player.renamed(call, to: film)
+        #expect(Set(shown(player)) == [song, film] && player.entry(call) == nil)
+    }
+
     @Test("A ding makes none, and an ended track goes after a moment unless the next one starts")
     func endings() {
         var player = DesktopPlayer()

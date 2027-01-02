@@ -107,4 +107,14 @@ import Testing
         let engine = try String(contentsOf: file, encoding: .utf8)
         for name in ChromiumStartFeatures.extensionPriority { #expect(engine.contains("EnableFeature(performance_manager::features::k\(name));"), "\(name)") }
     }
+
+    /// A right-click on a very long selection ran out of memory in the scores of Chrome's own address bar. They are off from
+    /// the command line, before a "--", after which Chromium reads no switches.
+    @Test(.bug(id: "crash-page-menu-long-selection"))
+    func chromesAddressBarScoresAreOff() {
+        #expect(ChromiumStartFeatures.off == ["MlUrlScoring"])
+        #expect(ChromiumStartFeatures.arguments(["/Cra", "--lang=da", "--", "https://a.example"])
+            == ["/Cra", "--disable-features=MlUrlScoring", "--lang=da", "--", "https://a.example"])
+        #expect(ChromiumStartFeatures.arguments(["/Cra"]) == ["/Cra", "--disable-features=MlUrlScoring"])
+    }
 }

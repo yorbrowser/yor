@@ -228,11 +228,13 @@ export function hexOf(drawn: string | undefined, swatches: Swatch[], dark: boole
 export function folderMenu(row: Row, pinned: boolean, space: Space, shell: Shown): MenuItem[] {
   if (row.live) return liveFolderMenu(row, space, shell);
   const does = (title: string, name: string): MenuItem => ({ title, off: row.off?.includes(name) ?? false, run: act(row.id, name) });
+  /** FolderIntoSpace (#3239). */
+  const intoSpace: MenuItem[] = row.intoSpace === undefined ? [] : [does(t("Turn “%@” into Space", row.intoSpace), "intoSpace")];
   // SidebarMenus.openPinnedFolderItem.
   const all: MenuItem[] = pinned ? [does(t("Open All in New Tabs"), "openAll"), "line"] : [];
   if (!shell.cards) return row.kind === "tabs" ? [does(t("Remove header"), "removeHeader")] : [
     ...all,
-    { title: t("Change Icon…"), icon: { id: row.id, at: "sidebar" } }, does(t("Rename…"), "rename"), does(t("New Folder Inside"), "newFolderInside"), iconColor(row), "line",
+    { title: t("Change Icon…"), icon: { id: row.id, at: "sidebar" } }, does(t("Rename…"), "rename"), does(t("New Folder Inside"), "newFolderInside"), ...intoSpace, iconColor(row), "line",
     does(t("Share Folder…"), "share"), does(t("Duplicate"), "duplicate"), ...moves(row.id, shell.spaces, space.id, shell.standalone), "line",
     does(t("Delete Folder (archives tabs)"), "removeGroup"),
   ];
@@ -241,7 +243,7 @@ export function folderMenu(row: Row, pinned: boolean, space: Space, shell: Shown
   return keyed([
     ...all, ...(shell.groups ? [colours(row, shell), "line" as const] : []), ...(tidy ? [] : [does(t("Rename…"), "rename"), { title: t("Change Icon…"), icon: { id: row.id, at: "sidebar" as const } }, "line" as const]),
     does(pinned ? t("Unpin") : t("Pin"), "pinGroup"), "line", does(t("New Tab in Group"), "newTabInGroup"), ...(tidy ? [] : [does(t("New Group"), "newGroupInside")]), "line",
-    does(t("Separate Tabs"), "separateTabs"), does(t("Duplicate"), "duplicate"), "line",
+    does(t("Separate Tabs"), "separateTabs"), does(t("Duplicate"), "duplicate"), ...intoSpace, "line",
     does(t("Copy All Links"), "copyAllLinks"), does(t("Share Group…"), "share"), ...(tidy ? [] : moves(row.id, shell.spaces, space.id, shell.standalone)), "line",
     does(pinned ? t("Delete") : t("Close"), "removeGroup"),
   ], shell.tipKeys, { newTabInGroup: "newTabInGroup" });

@@ -37,6 +37,7 @@ extension DesktopSettings {
         all.windowButtons = .hidden
         all.darkenWebsites = true
         all.folderCards = true
+        all.tidyTabs = true
         all.tabSleepTimerEnabled = true
         if !all.tabSleepForMemory { all.tabSleepForMemory = true }
         return all

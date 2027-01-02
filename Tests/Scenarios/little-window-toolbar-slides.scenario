@@ -1,4 +1,5 @@
 # A Little Window's floating toolbar slides out and away, and the traffic lights fade with it.
+requires keyboard a Little Window
 budget rss=900 stalls50=40
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "defaultLinkDestination": {"littleWindow": {}}, "autoHideLittleWindowToolbar": true}
 pace 0.5

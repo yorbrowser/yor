@@ -33,6 +33,18 @@ import Testing
         #expect(DesktopSettings.setting(id, to: "nonsense", in: AppSettings()) == nil)
     }
 
+    /// #3250: under Tidy Tabs, and only with it.
+    @Test func tidyingByItselfIsUnderTidyTabs() throws {
+        func ids(_ tidy: Bool) -> [String] {
+            var settings = AppSettings()
+            settings.tidyTabs = tidy
+            return Self.rows(settings).map(\.id)
+        }
+        let on = ids(true)
+        #expect(try on[#require(on.firstIndex(of: "tidyTabs")) + 1] == "autoTidyTabs")
+        #expect(!ids(false).contains("autoTidyTabs"))
+    }
+
     /// MemberCardView.swift's importDetail.
     @Test func yourDataNamesTheBrowsersHere() throws {
         func detail(_ browsers: [String]) throws -> String {

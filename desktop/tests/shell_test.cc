@@ -1961,6 +1961,7 @@ void Import() {
   const size_t at = orders.find("\"do\":\"importCredentials\"");
   const std::string given = orders.substr(at, orders.find('\n', at) - at);
   const auto gave = [&](const char* text) { return given.find(text) != std::string::npos; };
+  if (gave("past") || !gave("partitioned")) std::fprintf(stderr, "given: %s\n", given.c_str());
   Expect(gave("correct horse") && gave("b\xC3\xA4tterie staple, of more than one block") && !gave("lost.example") && !gave("never.example"), "the passwords that open");
   Expect(gave("\\\"scheme\\\":1") && gave("\\\"scheme\\\":0"), "each for its kind of sign-in, a page's form or the browser's own box");
   Expect(gave("\\\"name\\\":\\\"session\\\"") && gave("\\\"value\\\":\\\"in\\\"") && gave("\\\"value\\\":\\\"here\\\"") && !gave("past") && gave("partitioned") && gave("\\\"partition\\\":\\\"https:"), "and the cookies still good, one a site set inside another with that one's name");
@@ -2533,6 +2534,8 @@ void Sync(const std::string& step, const std::string& folder) {
   } else {
     Until([] { return Has("laptop.example") && Has("Also on Laptop"); }, "the other's tab is here after a start");
     Expect(Has("desk.example"), "beside its own");
+    Expect(Send("{\"do\":\"setSetting\",\"title\":\"syncSettings\",\"url\":\"off\"}") && Has("Settings, logins and history stay on each computer."), "its settings stay its own");
+    Expect(Send("{\"do\":\"setSetting\",\"title\":\"syncSettings\",\"url\":\"on\"}") && Has("Use your synced settings on this computer?") && Send("{\"do\":\"dialog\",\"n\":0}") && !Has("Settings, logins and history stay on each computer."), "or the synced ones come back, asked first");
     Expect(Send("{\"do\":\"setSetting\",\"title\":\"syncStop\",\"url\":\"\"}") && Has("Use a Folder\xE2\x80\xA6") && Has("laptop.example"), "stopped, what is here stays");
     Expect(!Read(manifest).empty(), "and so does the folder");
     Expect(Send("{\"do\":\"folderPicked\",\"title\":\"syncExport\",\"path\":\"" + folder + "\"}"), "an export");
@@ -2693,6 +2696,7 @@ void Update(const std::string& what) {
 #include "privacy_checks.inc"
 #include "page_history_checks.inc"
 #include "opening_checks.inc"
+#include "newer_checks.inc"
 
 int main(int argc, char** argv) {
   const std::string mode = argc > 1 ? argv[1] : "";
@@ -2776,7 +2780,14 @@ int main(int argc, char** argv) {
       ClearsArchive();
       SpaceComesBack();
       DownloadedPictures();
+      ClearsDownloads();
+      FolderBecomesSpace();
+      JoinsSplit();
+      TidiesByItself();
+      TabOnlyDownloads();
+      CopiesLink();
       SwitcherCloses();
+      PeekPlays();
       PinnedInToday();
       PinShortcuts();
       BarOverTabs();

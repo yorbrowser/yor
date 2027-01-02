@@ -1223,8 +1223,7 @@ extension AppDelegate {
                 }
             }
             let up = turnsBack ? startScreen : endScreen
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { if let e = event(.leftMouseUp, up) { bar.mouseUp(with: e) } }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { [weak main] in
+            let readAfter: @MainActor () -> Void = { [weak main] in
                 guard let main else { return }
                 let order = (main.selectedTab.flatMap { self.store.splitContaining($0.id) }?.children ?? []).map { self.store.item($0).flatMap { URL(string: $0.tab?.url ?? "")?.query } ?? "-" }
                 let focused = main.selectedTab.flatMap { URL(string: $0.tab?.url ?? "")?.query } ?? "-"
@@ -1235,6 +1234,11 @@ extension AppDelegate {
                 let slide = shell.paneSlideReadout
                 main.paneMoveDrag.debugNamesPanes = false
                 CraLog.note("pane slide \(label): slides=\(slide.slides - slidesBefore.slides) cut=\(slide.cut - slidesBefore.cut) steps=\(slide.steps) settled=\(settled ? 1 : 0)")
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                if let e = event(.leftMouseUp, up) { bar.mouseUp(with: e) }
+                // Counted from the release itself: on a slow Mac it comes late, and the panes were read while still on their way.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: readAfter)
             }
             return true
         }

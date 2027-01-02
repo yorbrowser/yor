@@ -24,6 +24,11 @@ describe("a menu's rows have their commands' shortcuts at the right [MenuItems.a
     expect(keysOf(spaceMenu(space(), shell(), "list"))).toEqual({ "New Folder": "<newFolder>", "Manage Spaces…": "<manageSpaces>" });
     expect(keysOf(folderMenu({ ...row(), folder: true } as Row, true, space(), shell()))).toEqual({});
   });
+  it("a folder that can be a space says so, named as it is (#3239)", () => {
+    const at = (more: Partial<Row>) => folderMenu({ ...row(), folder: true, ...more } as Row, true, space(), shell()).flatMap((i) => (i !== "line" && "run" in i && i.run ? [[i.title, i.run]] : []));
+    expect(at({ intoSpace: "Trips" })).toContainEqual(["Turn “Trips” into Space", { do: "act", id: "x", title: "intoSpace" }]);
+    expect(JSON.stringify(at({}))).not.toContain("intoSpace");
+  });
   it("the sidebar's address'", () => {
     expect(keysOf(addressMenu(row(), keys))).toEqual({ "Copy URL": "<copyURL>", "Capture…": "<capturePage>", "Capture Full Page": "<captureFullPage>", "Show as Toolbar": "<toggleToolbar>" });
   });

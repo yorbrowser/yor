@@ -666,6 +666,8 @@ enum BrowserManagerLifecycleTests {
         nowPlayingSkipsPictureInPictureCase()
         nowPlayingSkipsUncontrollableSoundCase()
         nowPlayingFollowsMediaSessionCase()
+        nowPlayingPageArrivesPlayingCase()
+        nowPlayingPeekCase()
         await nowPlayingIslandReadsMediaCase()
         await nowPlayingIslandPausesWhileHiddenOrOccludedCase()
         await nowPlayingIslandPausesWhileSidebarHiddenCase()
@@ -710,6 +712,7 @@ enum BrowserManagerLifecycleTests {
         await captureFreezeOverlayCase()
         pageColoursCase()
         await toolbarSampleCase()
+        await toolbarHandoffCase()
         await pagePictureCopyCase()
         await toolbarDirectSampleCase()
         await toolbarLiveAppearanceCase()
@@ -5577,6 +5580,101 @@ enum BrowserManagerLifecycleTests {
         manager.closeAll()
     }
 
+    /// A page whose media session started elsewhere: nothing tells this window about it until it changes.
+    // promise: #3323
+    @MainActor
+    private static func nowPlayingPageArrivesPlayingCase() {
+        let clock = ManualScheduler()
+        let store = SidebarStore()
+        let origin = BrowserManager(store: store, favicons: FaviconCache(), container: NSView(), clock: clock)
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView(), clock: clock)
+        let np = NowPlaying()
+        manager.nowPlaying = np
+        let other = store.createTab(url: "https://example.test/other").id
+        func page(_ url: String) -> (UUID, CraBrowser) {
+            let id = store.createTab(url: url).id
+            let browser = origin.ensureRuntime(for: id)!.browser
+            _ = origin.release(id)
+            browser.reportsMediaSession = true
+            return (id, browser)
+        }
+        var heard = PlayerCardSession()
+        _ = heard.update(.active, controllable: true)
+        _ = heard.update(.active, controllable: false)  // a stream's, 1 ms later, still playing
+        let (id, playing) = page("https://video.example.test/")
+        manager.adopt(playing, for: id, playerCard: heard)
+        expect(np.entries == [.init(id: id, playing: true)], "a Peek made a tab while its video plays is listed at once")
+        manager.show(id, focus: false)
+        expect(np.shown.isEmpty, "no card while the tab is on screen")
+        manager.show(other, focus: false)
+        expect(np.shown.map(\.id) == [id], "left with the video still playing, it has its card")
+        manager.browser(playing, didChangeMediaSessionState: .suspended, controllable: true)
+        expect(np.entries.map(\.playing) == [false], "and its next pause is the card's")
+
+        _ = heard.update(.suspended, controllable: true)
+        let (pausedID, paused) = page("https://video.example.test/paused")
+        manager.adopt(paused, for: pausedID, playerCard: heard)
+        let (quietID, quiet) = page("https://example.test/quiet")
+        manager.adopt(quiet, for: quietID)
+        expect(np.entries.map(\.id) == [id], "one that arrives paused or silent isn't listed")
+
+        // A tab from another window of Cra, its page live.
+        let moved = store.createTab(url: "https://music.example.test/").id
+        let runtime = origin.ensureRuntime(for: moved)!
+        runtime.browser.reportsMediaSession = true
+        origin.browser(runtime.browser, didChangeMediaSessionState: .active, controllable: true)
+        manager.adopt(origin.release(moved)!)
+        expect(np.entries.map(\.id) == [id, moved], "a tab another window hands over playing is listed here")
+        origin.closeAll()
+        manager.closeAll()
+    }
+
+    /// A Peek left open with its tab plays on out of sight: its card is the window's, under the Peek's page id.
+    // promise: #3323
+    @MainActor
+    private static func nowPlayingPeekCase() {
+        let clock = ManualScheduler()
+        let store = SidebarStore()
+        let origin = BrowserManager(store: store, favicons: FaviconCache(), container: NSView(), clock: clock)
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView(), clock: clock)
+        let observer = Observer()
+        manager.delegate = observer
+        let np = NowPlaying()
+        manager.nowPlaying = np
+        let made = store.createTab(url: "https://video.example.test/").id, peek = UUID()
+        let page = origin.ensureRuntime(for: made)!.browser
+        page.reportsMediaSession = true
+
+        manager.setPeek(peek, onScreen: false)
+        expect(np.entries.isEmpty && manager.peekPages.isEmpty, "a Peek that never played is unknown to the player")
+        manager.peek(peek, page: page, onScreen: true, changed: .show(playing: true))
+        expect(np.entries.map(\.id) == [peek] && np.shown.isEmpty, "a video playing in a Peek in sight: listed, no card")
+        manager.setPeek(peek, onScreen: false)
+        expect(np.shown.map(\.id) == [peek], "its tab left, the Peek's video has a card")
+        manager.peek(peek, page: page, onScreen: false, changed: .show(playing: false))
+        expect(np.shown.map(\.playing) == [false], "paused, the card stays, paused")
+        manager.performNowPlaying(peek, .setVolume(0.4))
+        expect(np.shown.map(\.volume) == [0.4], "its volume is the card's")
+        manager.setPeek(peek, onScreen: true)
+        expect(np.shown.isEmpty, "back with its tab, no card")
+        manager.setPeek(peek, onScreen: false)
+        expect(np.shown.isEmpty, "left paused, none either, as a tab")
+
+        manager.peek(peek, page: page, onScreen: false, changed: .show(playing: true))
+        manager.peek(peek, page: page, onScreen: false, changed: .removeLater)
+        clock.advance(by: PlayerCardSession.endedDelay - 0.1)
+        expect(np.shown.map(\.id) == [peek], "a video that ended keeps its card for the wait")
+        clock.advance(by: 0.1)
+        expect(np.entries.isEmpty, "then it goes")
+
+        manager.peek(peek, page: page, onScreen: false, changed: .show(playing: true))
+        manager.forgetPeek(peek)
+        expect(np.entries.isEmpty && np.peeksOnScreen.isEmpty && manager.peekPages.isEmpty, "a closed Peek takes its card along")
+        expect(observer.updatedTabs.isEmpty, "the window is never told of a tab that isn't one")
+        origin.closeAll()
+        manager.closeAll()
+    }
+
     // promise: #411
     /// On Chrome's framework the sidebar player follows the page's media session, as Arc's (#411):
     /// a track that ends leaves 2.5 s later, a pause keeps its card, a next track within the wait
@@ -7062,6 +7160,82 @@ enum BrowserManagerLifecycleTests {
         await settle(rb, to: "#FF0000")
         expect(rb.themeColor == "#203040", "a reading of the page before a new load doesn't colour the new one")
         manager.closeAll()
+    }
+
+    /// A live page keeps its toolbar colour when its Peek becomes a tab, and a page that loaded behind opens in its own
+    /// background, not the canvas, until its corner is read (golfettina, #3309). A page on screen as its load ends waits
+    /// for the reading, as Arc does: a white header over a coloured body never shows the body's colour first (#1704).
+    @MainActor
+    private static func toolbarHandoffCase() async {
+        let store = SidebarStore()
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
+        let source = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
+        let a = store.createTab(url: "https://example.test/front").id, b = store.createTab(url: "https://example.test/behind").id
+        let ra = manager.ensureRuntime(for: a)!, rb = manager.ensureRuntime(for: b)!
+        func captures(_ browser: CraBrowser) -> Int { browser.replies.filter { $0.method == "Page.captureScreenshot" }.count }
+        func settle(_ rt: TabRuntime, to hex: String) async {
+            for _ in 0..<200 where rt.themeColor != hex {
+                try? await Task.sleep(nanoseconds: 10_000_000)
+            }
+        }
+
+        // On screen from the start: nothing stands in between the load's end and the reading.
+        manager.show(a, focus: false)
+        ra.browser.setLoading(true)
+        manager.browser(ra.browser, didReportBackgroundColor: "#EAD3BE")
+        ra.browser.setLoading(false)
+        expect(captures(ra.browser) == 1 && ra.toolbarDisplayColor.isEmpty,
+               "a page on screen shows no stand-in colour while its corner is read (got \(ra.toolbarDisplayColor))")
+
+        // Loaded behind: its background stands in, unsaved, until it is on screen and read.
+        rb.browser.setLoading(true)
+        manager.browser(rb.browser, didReportBackgroundColor: "#FFFFFF")
+        expect(rb.toolbarDisplayColor.isEmpty, "a page still loading behind has no stand-in colour")
+        rb.browser.setLoading(false)
+        expect(rb.toolbarDisplayColor == "#FFFFFF" && rb.themeColor.isEmpty && store.item(b)?.tab?.themeColor == nil,
+               "a page loaded behind has its background to open in, and it isn't saved as its colour")
+        manager.show(b, focus: false)
+        expect(rb.toolbarDisplayColor == "#FFFFFF" && captures(rb.browser) == 1, "it opens in its background and is read")
+        rb.browser.reply(to: "Page.captureScreenshot", with: screenshot(header: (0x20, 0x30, 0x40), below: (0xFF, 0xFF, 0xFF)))
+        await settle(rb, to: "#203040")
+        expect(rb.toolbarDisplayColor == "#203040", "the reading takes over (got \(rb.toolbarDisplayColor))")
+
+        /// A loaded page out of a Little Window, as its Peek lets go of it.
+        func peeked(_ path: String) -> (id: UUID, page: CraBrowser) {
+            let id = store.createTab(url: "https://example.test/\(path)").id
+            let page = source.ensureRuntime(for: id)!.browser
+            page.setLoading(true)
+            page.setLoading(false)
+            _ = source.release(id)
+            return (id, page)
+        }
+        let read = peeked("read"), starts = read.page.navigationStarts, before = captures(read.page)
+        let rc = manager.adopt(read.page, for: read.id, toolbarColor: "#F6F8FA", backgroundColor: "#FFFFFF")
+        expect(rc.toolbarDisplayColor == "#F6F8FA" && store.item(read.id)?.tab?.themeColor == "#F6F8FA" && rc.toolbarReadLoad == starts,
+               "a Peek's read colour goes to its tab before the tab shows")
+        manager.show(read.id, focus: false)
+        read.page.setFrameLoading(true)
+        read.page.setFrameLoading(false)
+        expect(rc.toolbarDisplayColor == "#F6F8FA" && captures(read.page) == before && read.page.navigationStarts == starts,
+               "the page was read: neither the move nor a frame's load reads it again, wherever it is scrolled to")
+
+        let unread = peeked("unread"), unreadBefore = captures(unread.page)
+        let rd = manager.adopt(unread.page, for: unread.id, backgroundColor: "#0D1117")
+        expect(rd.toolbarDisplayColor == "#0D1117" && rd.themeColor.isEmpty, "a Peek not read yet keeps the background its bar showed")
+        manager.show(unread.id, focus: false)
+        expect(captures(unread.page) == unreadBefore + 1, "and its tab reads it")
+        unread.page.reply(to: "Page.captureScreenshot", with: screenshot(header: (0x10, 0x20, 0x30), below: (0x0D, 0x11, 0x17)))
+        await settle(rd, to: "#102030")
+        expect(rd.toolbarDisplayColor == "#102030", "the reading takes over in the tab too (got \(rd.toolbarDisplayColor))")
+
+        // A pinned tab's page moved to Today was read as well: its colour goes along, and showing it reads nothing.
+        let today = store.createTab(url: "https://example.test/unread").id, movedBefore = captures(unread.page)
+        expect(manager.separatePage(from: unread.id, to: today), "the page moves to a tab of its own")
+        manager.show(today, focus: false)
+        expect(manager.runtime(for: today)?.toolbarDisplayColor == "#102030" && captures(unread.page) == movedBefore,
+               "a page separated from its pinned tab keeps its colour and isn't read again")
+        manager.closeAll()
+        source.closeAll()
     }
 
     /// The toolbar's colour and the switcher's thumbnail copied from the frame on screen, no screenshot taken; a copy

@@ -58,7 +58,7 @@ enum ChromiumHistorySwipe {
         installHold()
     }
 
-    /// Only HistorySwiper's trackpad path shows this arrow. Chromium still decides whether
+    /// Only HistorySwiper's trackpad path shows this arrow (a Magic Mouse's: installMouseHold). Chromium still decides whether
     /// the page consumed the scroll and whether lifting now would navigate. Leave its short
     /// swipe (including Back to a referrer) alone until the menu actually has rows to show.
     private static func installHold() {
@@ -127,9 +127,31 @@ enum ChromiumHistorySwipe {
             if MainActor.assumeIsolated({ HistorySwipeMenu.rest.takes(began: event.phase == .began, moves: moves) }) { return true }
             return originalWheel(swiper, scroll, event)
         }
+        installMouseHold(cls, delegate: delegate)
         method_setImplementation(wheel, imp_implementationWithBlock(wheelBlock))
         method_setImplementation(arrow, imp_implementationWithBlock(showBlock))
         method_setImplementation(touch, imp_implementationWithBlock(processBlock))
+    }
+
+    /// A Magic Mouse's swipe, which Chromium hands to AppKit's tracker instead (HistoryMouseSwipe, #3109).
+    private static func installMouseHold(_ cls: AnyClass, delegate: Selector) {
+        typealias Start = @convention(c) (AnyObject, Selector, Bool, NSEvent) -> Void
+        let start = NSSelectorFromString("initiateMagicMouseHistorySwipe:event:")
+        guard let method = class_getInstanceMethod(cls, start) else {
+            CraLog.note("history swipe: Chromium's mouse swipe has changed, holding one doesn't open the history")
+            return
+        }
+        let original = unsafeBitCast(method_getImplementation(method), to: Start.self)
+        let block: @convention(block) (NSObject, Bool, NSEvent) -> Void = { swiper, forward, event in
+            let swipe = MainActor.assumeIsolated { () -> HistorySwipeMenu? in
+                guard let owner = swiper.perform(delegate)?.takeUnretainedValue(), let page = historyView(of: owner),
+                      pageCanGo(owner, forward ? 1 : backwards) else { return nil }
+                HistorySwipeMenu.begin(over: page, swiper: swiper, direction: forward ? .forward : .back)
+                return HistorySwipeMenu.current.flatMap { $0.swiper === swiper ? $0 : nil }
+            }
+            original(swiper, start, forward, swipe.map { HistoryMouseSwipe.standIn(for: event, swipe: $0) } ?? event)
+        }
+        method_setImplementation(method, imp_implementationWithBlock(block))
     }
 
     /// A floating sidebar drawn in CraWindow shares the page's window-server hit region.

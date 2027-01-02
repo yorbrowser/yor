@@ -668,7 +668,18 @@ try:
 
     # Everything below happens in the hidden tab.
     hidden_cursor_baseline = sum("mcp cursor:" in line for line in (folder / "browser.log").read_text(errors="replace").splitlines())
-    value(client.tool("page_click", tabId=tab, selector="#bottom"))
+    clicked = client.tool("page_click", tabId=tab, selector="#bottom")
+    value(clicked)
+    # An input tool, a reading and a list, each level of the JSON as it was written (#3324).
+    unsorted = []
+    def in_order(pairs):
+        names = [name for name, _ in pairs]
+        if names != sorted(names, key=str.lower):
+            unsorted.append(names)
+        return dict(pairs)
+    for answer in (clicked, client.tool("page_read", tabId=tab), client.tool("tabs_search", query="http")):
+        json.loads(answer["result"]["content"][0]["text"], object_pairs_hook=in_order)
+    check("a tool's JSON has its keys in the same order every time", not unsorted, unsorted)
     check("click in a hidden tab", "bottom clicked" in events(tab))
     shot = client.tool("page_screenshot", tabId=tab)["result"]
     image = base64.b64decode(shot["content"][0]["data"])

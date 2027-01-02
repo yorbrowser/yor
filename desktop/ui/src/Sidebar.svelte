@@ -22,7 +22,7 @@
   import { tintOf, tintOfEmoji } from "./tints.svelte";
   import type { Command, Download, Row, ShellState, Space, WindowTold } from "./host";
   import WindowButtons from "./WindowButtons.svelte";
-  import { clickFavorite, clickHeader, hand } from "./hand.svelte";
+  import { clickFavorite, clickHeader, hand, held, keysHeld, leavesList, usesList } from "./hand.svelte";
   import { tip } from "./hangs";
   import BarGlyph from "./BarGlyph.svelte";
   import FavoritesCard from "./FavoritesCard.svelte";
@@ -290,7 +290,7 @@
   });
 </script>
 
-<svelte:window ondragovercapture={edges} ondragleavecapture={(e) => { if (!e.relatedTarget) edges(); }} onkeydown={(e) => pastes(e)} onkeyup={(e) => pastes(e)} />
+<svelte:window ondragovercapture={edges} ondragleavecapture={(e) => { if (!e.relatedTarget) edges(); }} onkeydown={(e) => { keysHeld(e); pastes(e); }} onkeyup={(e) => { keysHeld(e); pastes(e); }} onblur={() => { held.ctrl = held.alt = false; }} />
 
 {#snippet newTab()}<button class={["new", { active: shell.bar && !shell.bar.push.text && (!space.selectedTab || tab), ringed: shell.ring === "newTab" }]} onpointerenter={(e) => pastes(e, true)} onpointermove={(e) => pastes(e, true)} onpointerleave={(e) => pastes(e, false)}
   onclick={(e) => (shell.newTabPaste && e.ctrlKey ? send({ do: "newTabPaste" }) : perform("newTab"))}>{#if shell.newTabPaste}<PermissionGlyph name="doc.on.clipboard" /><span>{shell.newTabPaste.title}<small>{shell.newTabPaste.text}</small></span>{:else}<Icon name="plus" line={1.5} />{t("New Tab")}{/if}</button>{/snippet}
@@ -349,7 +349,7 @@
         </h1>{/if}
         {#if space.locked}<div class="lock"><LockedSpace {space} {send} /></div>{:else}
         <Slides list={lists[space.id]} pinned={space.pinned} today={space.today} more={pinHere(space) ? "pin" : ""} />
-        <nav bind:this={lists[space.id]} data-space={space.id} class={{ carrying: !!drag.id || !!drag.outside, bare: space.headerHidden && !space.favorites.length, headless: space.headerHidden && !!space.favorites.length, pins: space.pinned.length > 0, noToday: !space.today.length && !drag.id && !drag.outside }} aria-label={space.title}>
+        <nav bind:this={lists[space.id]} data-space={space.id} onpointermovecapture={(e) => { keysHeld(e); usesList(send); }} ondragovercapture={() => usesList(send)} onpointerleave={() => leavesList(send)} class={{ carrying: !!drag.id || !!drag.outside, bare: space.headerHidden && !space.favorites.length, headless: space.headerHidden && !!space.favorites.length, pins: space.pinned.length > 0, noToday: !space.today.length && !drag.id && !drag.outside }} aria-label={space.title}>
           {#each [band(space)] as b (b?.part)}{#if b}<i class="band" data-part={b.part} style:top="{b.top}px" style:bottom={b.bottom} transition:fade={{ duration: 200 }}></i>{/if}{/each}
           {#if hand.cards}<DropGap list={lists[space.id]} />{/if}
           <DropLine list={lists[space.id]} />

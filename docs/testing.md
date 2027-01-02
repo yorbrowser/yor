@@ -180,7 +180,14 @@ on throwaway profiles; `scripts/scenario.sh <name>` runs one without the rest of
 which half each window draws (`cra://debug?themeShown=<label>`): an Auto space must switch its
 window content and sidebar both ways, and a Light one must not (#155).
 
-`fullscreen` takes over a Space and runs only with `CRA_SCENARIO_SCREEN=1` (CI does).
+A scenario that opens a panel macOS gives the keyboard to, such as a Little Window or a Save panel, says `requires keyboard
+<why>`: what you type in another app would land in the test copy. It runs with the screen ones, with
+`CRA_SCENARIO_KEYBOARD=1`, in `web-features`, and always on GitHub's Macs, where nobody types.
+Every other copy runs with `scripts/keyboard-stays`: macOS leaves the keyboard with the app in front, and Cra still sees its
+panel as key. A scenario that needs the real keys has to say so, and one that opens a panel can hold the copy to it with
+`keyboard-stays`. A test program that opens panels starts the same way (`scripts/test-capture-overlay.sh`).
+
+`fullscreen` takes over a Space and runs only with `CRA_SCENARIO_SCREEN=1` (the Nightly does).
 So do `pip-window-covered` and `pip-window-minimised`: a background copy reports every window
 visible, so automatic Picture in Picture of a window out of sight only runs on screen. They cover
 the window with `cra://debug?coverWindow=` and play `sound-video.html`, the fixture that makes sound
@@ -259,7 +266,7 @@ icons (22 Nov 2026). A fixture change (`Tests/Fixtures/Arc`, imports) or a drawi
 
 A reference is Cra's own drawing, so it can only be as right as Cra was when it was recorded.
 Before recording one again (`CRA_SNAPSHOT_RECORD=1 scripts/scenario.sh component-snapshots`),
-compare that view with Arc 1:1 on screen, and put both in the PR.
+compare that view with the Arc measurements and pictures we have (Arc itself no longer runs), and put both in the PR.
 
 ## Nightly
 

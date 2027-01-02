@@ -231,6 +231,7 @@ const all: Record<string, [Tint, (value: Values) => string]> = {
   commandBarRecentRows: [sky, () => command(sky, false, 6)], commandBarRows: [peach, () => command(peach, true, 6)], commandBarCurrentSpaceOnly: [mint, () => command(mint, false, 5, true)],
 
   // Tabs & Links ▸ New tabs.
+  autoTidyTabs: [sky, () => side(sky, 3, [row(red, 0.55, { open: true, h: 7 }), row(yellow, 0.4, { h: 7 }), { h: 4.5, draw: (x, y) => bar(x + 3, y + 2, 18, 2.5, black, o(0.35)) }, row(blue, 0.6, { h: 7 }), row(green, 0.5, { h: 7 })])],
   newTabsAtTop: [lavender, () => side(lavender, 12, [row("", 0.6, { open: true, symbol: "sparkle", ink: lavender.ink }), row(yellow, 0.7), row(green, 0.45), row(blue, 0.8), row(red, 0.55)]) + symbol("arrow.up", 69, 4, 11, lavender.ink)],
   newFoldersAtTop: [lavender, () => side(lavender, 12, [row("", 0.5, { open: true, symbol: "folder", ink: lavender.ink }), row(blue, 0.7), row(red, 0.45), row(green, 0.8), row(yellow, 0.55)]) + symbol("arrow.up", 69, 4, 11, lavender.ink)],
   newTabButtonAtTop: [sky, () => side(sky, 18, [row("", 0.45, { open: true, symbol: "plus", ink: sky.ink }), item(3.6, (x, y) => box(x, y + 1.5, 46, 0.6, 0, white, o(0.6))), row(blue, 0.7), row(red, 0.5), row(green, 0.8)])],

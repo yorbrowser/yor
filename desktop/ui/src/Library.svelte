@@ -50,7 +50,7 @@
 
   function railMenu(event: MouseEvent, page: LibraryPage) {
     event.preventDefault();
-    const items: MenuItem[] = page === "media" ? (library.media ? foldersMenu(library.media) : []) : page === "downloads" ? [{ title: t("Open Downloads Folder"), run: { do: "library", title: "openFolder" } }]
+    const items: MenuItem[] = page === "media" ? (library.media ? foldersMenu(library.media) : []) : page === "downloads" ? [{ title: t("Open Downloads Folder"), run: { do: "library", title: "openFolder" } }, "line", { title: t("Clear Downloads"), off: !library.canClearDownloads, run: { do: "library", title: "clearDownloads" } }]
       : page === "archive" ? [{ title: t("Clear Archive"), off: !library.canClear, run: { do: "perform", title: "clearArchive" } }] : [];
     if (items.length) open(items, event.clientX, event.clientY);
   }

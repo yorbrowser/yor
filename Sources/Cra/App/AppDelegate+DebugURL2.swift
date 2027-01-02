@@ -257,6 +257,15 @@ extension AppDelegate {
             (main.shell.sidebarHost as? SidebarView)?.debugLibrary?.debugPageMenu(.archive)?.performActionForItem(at: 0)
             return true
         }
+        // downloadsMenu=<label> (#652): "downloads menu <label>: Open Downloads Folder | - | Clear Downloads", the menu of the
+        // Library rail's Downloads button, one that can't be picked as "(off)"; &pick=1 picks its last, Clear Downloads.
+        if let label = dict["downloadsMenu"] {
+            let menu = (main.shell.sidebarHost as? SidebarView)?.debugLibrary?.debugPageMenu(.downloads)
+            let items = menu?.items.map { $0.isSeparatorItem ? "-" : $0.title + ($0.isEnabled ? "" : " (off)") } ?? ["no menu"]
+            CraLog.note("downloads menu \(label): \(items.joined(separator: " | "))")
+            if dict["pick"] == "1", let menu { menu.performActionForItem(at: menu.numberOfItems - 1) }
+            return true
+        }
         // mediaFiles=<label>: "media files <label>: a.png | b.mp4", what Library ▸ Media shows, newest first.
         if let label = dict["mediaFiles"] {
             let files = (main.shell.sidebarHost as? SidebarView)?.debugLibrary?.debugMediaFiles ?? []

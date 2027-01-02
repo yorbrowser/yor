@@ -135,6 +135,7 @@ struct SettingsSwitch: View, Equatable {
         Toggle(L10n.lookup(title), isOn: Binding(get: { isOn }, set: { set($0) }))
             .settingsSwitch().labelsHidden()
             .disabled(!enabled)
+            .clickTarget(title)
     }
 }
 

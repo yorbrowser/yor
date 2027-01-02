@@ -74,6 +74,10 @@ struct ShellCommand: Decodable {
         case activateWindow, deactivateWindow, windowFrame
         /// The sidebar's edge and the hidden sidebar over the page (Shell+Floating.swift): the pointer, from the engine; then the interface's.
         case pointer, pointerAway, sidebarHold, sidebarResize
+        /// The pointer moves over the tab list or drags a row of it (`on`), or has rested: nothing may move under it by itself.
+        case listInUse
+        /// From the engine: a page's menu copied a link (#3156).
+        case copiedLink
         /// Shell+Toolbar.swift: the page whose bar hides until it is needed is at (`x`, `y`), and its bar is `n` high.
         case barArea
         /// From the engine: Chrome's search engines (Shell+SearchEngines.swift), then what Settings does with Cra's own.
@@ -303,12 +307,16 @@ struct ShellState: Encodable {
             var symbol: String?
             /// Takes no more panes.
             var full: Bool
+            /// ⌥ on it puts the open tab on its left.
+            var joins: Bool?
             /// The pane it opens on: the one that had the focus last.
             var last: UUID?
         }
         /// Its own colour, or its group's; what its menu can't do; a Tidy Tabs group or a group of links; a page is loaded for it.
         var tint: TintState?
         var off: [String]?
+        /// The name of the Space it can turn into.
+        var intoSpace: String?
         var kind: String?
         var awake: Bool?
         /// A favorite's own colour (Tile Color).
@@ -790,6 +798,7 @@ final class Shell {
     @ObservationIgnored var sheetWasUp = false
     /// A menu hangs from the sidebar.
     @ObservationIgnored var sidebarHeld = false
+    @ObservationIgnored var listInUse = false
     var sidebarWidth: Double
     @ObservationIgnored var resizing: SidebarResize?
     @ObservationIgnored var hiddenByResize = false
@@ -1025,6 +1034,7 @@ final class Shell {
             row.live = live($0)
             row.tint = tint(of: $0)
             row.off = dimmed($0)
+            if $0.isFolder { row.intoSpace = store.spacePlan(forFolder: $0.id)?.title }
             row.kind = $0.isTabGroup ? "tabs" : $0.isLinkGroup ? "links" : nil
             if $0.isTab, store.hasPage($0.id) { row.awake = true }
             if let hex = $0.tab?.tileColor, HexColor.components(hex) != nil, store.isFavorite($0.id) { row.tile = hex }
@@ -1042,7 +1052,7 @@ final class Shell {
                 let named = $0.title != nil || split.icon != SpaceIcon.none
                 if $0.title == nil { row.title = L10n.plural("%lld Tabs", one: "%lld Tab", $0.children.count) }
                 row.split = .init(vertical: split.orientation == .vertical, named: named, name: $0.title, emoji: split.emoji, symbol: split.symbol,
-                                  full: $0.children.count >= store.splitPaneLimit, last: split.focusTabID.flatMap(Set($0.children).contains) == true ? split.focusTabID : nil)
+                                  full: $0.children.count >= store.splitPaneLimit, joins: joinsOpenTab($0) ? true : nil, last: split.focusTabID.flatMap(Set($0.children).contains) == true ? split.focusTabID : nil)
             }
             if $0.isFolder {
                 let look = FolderIconLook.drawn($0, enabled: store.settings.moreFolderIcons)
@@ -1309,6 +1319,8 @@ final class Shell {
             return shared.credentialsTaken(id, on)
         case .barArea: return barArea(command)
         case .pointer, .pointerAway, .sidebarHold, .sidebarResize: return run(floating: command)
+        case .listInUse: listInUse = command.on == true
+        case .copiedLink: toast(L10n.tr("Copied Link"))
         case .ring:
             guard let key = command.title else { return false }
             ringKey(key)
@@ -1324,6 +1336,10 @@ final class Shell {
         case .agents: return run(agents: command)
         case .reopenTab:
             return reopenClosed()
+        // A Peek's card in the player: it comes back with its tab (#3323).
+        case .selectTab where command.id.map({ peeks[$0] != nil && store.item($0) == nil }) == true:
+            guard let source = command.id.flatMap({ peeks[$0]?.source }) else { return false }
+            store.selectTab(source)
         case .selectTab, .closeTab, .pinTab, .unpinTab, .favoriteTab, .pageChanged, .pageAudible:
             guard let id = command.id, store.item(id)?.isTab == true else { return false }
             return run(command, tab: id)
