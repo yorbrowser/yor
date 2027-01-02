@@ -24,7 +24,7 @@ podman run --rm --init --network none --userns=keep-id --security-opt label=disa
   mkdir -p .build/desktop-windows/wine; "${build[@]}" -shared desktop/tests/wine_userenv.cc -lkernel32 -o .build/desktop-windows/wine/userenv.dll'
 SETUPS="$(mktemp -d)"; trap 'rm -rf "$SETUPS"' EXIT
 SAYS=1 "$REPO/scripts/made-up-setups-windows.sh" "$SETUPS" 0.1.0-alpha.2 0.1.0-alpha.3
-podman run --rm --init --network none --userns=keep-id --security-opt label=disable -v "$SETUPS":/setups:ro -v "$REPO/scripts":/src/scripts:ro -v "$YOR":/yor:ro -v "$OUT/shell_test.exe":/shell_test.exe:ro -v "$OUT/wine/userenv.dll":/userenv.dll:ro -v "$REPO/resources":/resources:ro \
+podman run --rm --init --network none --userns=keep-id --security-opt label=disable -v "$SETUPS":/setups:ro -v "$REPO/scripts":/src/scripts:ro -v "$YOR":/yor:ro -v "$OUT/shell_test.exe":/shell_test.exe:ro -v "$OUT/wine/userenv.dll":/userenv.dll:ro -v "$REPO/resources":/resources:ro -v "$REPO/Packages/CraCore/Sources/CraCore/DesktopMaxProviders.swift":/DesktopMaxProviders.swift:ro \
   -v "$REPO/desktop/tests":/tests:ro -v "$REPO/desktop/tests":/src/desktop/tests:ro -v "$REPO/Tests/Fixtures":/src/Tests/Fixtures:ro -e HOME=/tmp/home -e CONFIG="${SHELL_CONFIG:-release}" -e WINEDEBUG="${WINEDEBUG:--all}" -e WINEPREFIX=/tmp/home/wine -e WINEDLLOVERRIDES="userenv=n,b;mscoree,mshtml=" cra-wine timeout 600 bash -euo pipefail -c '
   mkdir -p /tmp/home /tmp/run; cp /yor/*.dll /shell_test.exe /userenv.dll /tmp/run/; cp -r /yor/ui /yor/blocklist /yor/live-folder-plugins /yor/l10n /tmp/run/
   wineboot -i >/dev/null 2>&1; wineserver -w
@@ -47,6 +47,10 @@ podman run --rm --init --network none --userns=keep-id --security-opt label=disa
   cp /yor/yor-mcp.exe /tmp/run/; mkdir -p /tmp/agents-home/.codex /tmp/agents-home/AppData/Roaming/Code/User
   AGENTS_WINE="wine /tmp/run/shell_test.exe start" CRA_AGENT_CONFIG_HOME=/tmp/agents-home python3 /tests/agents_client.py Z:/tmp/run/yor-mcp.exe /tmp/agents /tmp/control & client=$!
   CRA_AGENT_CONFIG_HOME=Z:/tmp/agents-home run agents agents Z:/tmp/control; wait $client
+  # Yor Max, on services of its own that speak as the real ones.
+  mkdir /tmp/max; echo "{\"hasSeenImportPrompt\": true}" > /tmp/max/settings.json; : > /tmp/max-asked
+  python3 /tests/max_server.py /tmp/max-asked 8098 /DesktopMaxProviders.swift & max=$!; sleep 1
+  CRA_TEST_NO_KEYRING=1 CRA_TEST_MAX_BASE=http://127.0.0.1:8098 CRA_TEST_MAX_QUIET=3 run max max Z:/tmp/max-asked; kill $max
   # Another browser, its key and an older password protected for this person by the Windows of Wine.
   protect() { wine /tmp/run/shell_test.exe protect "$1"; }
   python3 /tests/make_kept_home.py /tmp/kept-home windows "$(protect 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f)" "$(protect 6f6c64657220686f727365)"
