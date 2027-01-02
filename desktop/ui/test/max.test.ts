@@ -129,4 +129,13 @@ describe("Yor Max", () => {
     w.fire([...document.querySelectorAll("button")].find((b) => b.ariaLabel === "Remove bank.example")!, "click");
     expect(w.last("max")).toEqual({ do: "max", title: "set include", text: "bank.example" });
   });
+
+  it("says once what the service keeps, and both while another is being picked", () => {
+    inSettings({ on: true, connected: true, provider: "anthropic", name: "Claude", note: "Kept 30 days." });
+    const said = () => document.body.textContent!.split("Kept 30 days.").length - 1;
+    expect(said()).toBe(1);
+    w.fire(document.querySelectorAll(".tiles button")[1]!, "click");
+    expect(said()).toBe(1);
+    expect(document.body.textContent).toContain("Stays here.");
+  });
 });

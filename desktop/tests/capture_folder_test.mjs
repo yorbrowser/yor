@@ -6,7 +6,9 @@ import { go, inPlace, out, page, pages, picture, quit, real, sleep, start, test,
 pages["/red"] = `<title>Red</title><style>body{margin:0;background:#fff}div{position:absolute;left:100px;top:100px;width:200px;height:120px;background:#f00}</style><div></div>`;
 const shots = `${out}/shots`, home = process.env.HOME;
 const pictures = (folder) => { try { return readdirSync(folder).filter((f) => f.endsWith(".png")); } catch { return []; } };
-const keys = { "/": "slash", ".": "period", "-": "minus" };
+const keys = { "/": "slash", ".": "period", "-": "minus", ":": "Shift_L+semicolon", "\\": "backslash" };
+// Windows' dialog takes its own paths: under Wine, Z: is this computer's root.
+const typed = process.argv[2].endsWith("yor-in-wine") ? `z:${shots.replaceAll("/", "\\")}\\one.png` : `${shots}/one.png`;
 
 test("capture_folder_test", async () => {
   mkdirSync(shots);
@@ -28,14 +30,16 @@ test("capture_folder_test", async () => {
     await sleep(2500);
     picture(name);
   };
-  const shut = async () => { for (let i = 0; i < 3 && (await ui.eval(`!!document.querySelector(".capture")`)); i++) { await real("tap Escape"); await sleep(400); } };
+  // Under Wine the keyboard doesn't come back to the window after the system's dialog: Escape is given to the interface itself.
+  const wine = process.argv[2].endsWith("yor-in-wine"), escape = () => (wine ? ui.key("Escape", 27) : real("tap Escape"));
+  const shut = async () => { for (let i = 0; i < 3 && (await ui.eval(`!!document.querySelector(".capture")`)); i++) { await escape(); await sleep(400); } };
 
   await real("tap Control_L+t");
   await go(ui, "/red");
   await save("first");
   // A place of the person's own, typed over the name.
   await real("tap Control_L+a");
-  for (const c of `${shots}/one.png`) await real(`tap ${keys[c] ?? c}`);
+  for (const c of typed) await real(`tap ${keys[c] ?? c}`);
   await sleep(300);
   picture("typed");
   await real("tap Return");

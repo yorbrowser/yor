@@ -47,9 +47,14 @@ test("extension_data_test", async () => {
   if (wrote !== all) throw new Error(`written: ${wrote}`);
   await sleep(1500);
   await quit();
-  const home = `${out}/home`, chrome = `${home}/.config/google-chrome`;
+  // Under Wine the other browser keeps its things where Chrome for Windows does.
+  const wine = process.argv[2].endsWith("yor-in-wine"), home = `${out}/home`, chrome = `${home}/${wine ? "AppData/Local/Google/Chrome/User Data" : ".config/google-chrome"}`;
   execFileSync("python3", [new URL("make_home.py", import.meta.url).pathname, home, new URL(site).port]);
   renameSync(`${out}/data`, `${out}/other`);
+  if (wine) {
+    mkdirSync(`${home}/AppData/Local/Google/Chrome`, { recursive: true });
+    renameSync(`${home}/.config/google-chrome`, chrome);
+  }
   for (const folder of ["Local Extension Settings", "Sync Extension Settings", "IndexedDB"]) cpSync(`${out}/other/Chromium/Default/${folder}`, `${chrome}/Default/${folder}`, { recursive: true });
   extension(`${chrome}/Default/Extensions/${id}/1.0_0`, { update_url: "https://clients2.google.com/service/update2/crx" });
   const preferences = existsSync(`${chrome}/Default/Preferences`) ? JSON.parse(readFileSync(`${chrome}/Default/Preferences`, "utf8")) : {};
@@ -64,7 +69,7 @@ test("extension_data_test", async () => {
   // Yor, with the import on.
   mkdirSync(`${out}/data`);
   writeFileSync(`${out}/data/settings.json`, JSON.stringify(settled));
-  Object.assign(process.env, { CRA_IMPORT_HOME: home, CRA_IMPORT_KEYRING: "a secret in the keyring" });
+  Object.assign(process.env, { CRA_IMPORT_HOME: wine ? `Z:${home}` : home, CRA_IMPORT_KEYRING: "a secret in the keyring" });
   let ui = await start();
   const box = `document.querySelector("[role=dialog][aria-label=Import]")`;
   const button = (text, within = box) => until(`presses ${text}`, () => ui.eval(`(() => { const b = [...${within}.querySelectorAll("button")].find((e) => (e.getAttribute("aria-label") ?? e.textContent.trim()) === ${JSON.stringify(text)} && !e.disabled); b?.click(); return !!b; })()`));
@@ -96,32 +101,40 @@ test("extension_data_test", async () => {
   await ui.eval(`[...(${box}?.querySelectorAll("button") ?? [])].find((e) => e.textContent.trim() === "Continue")?.click()`);
   await until("the import is over", () => ui.eval(`!${box}`));
 
-  // Installed while Yor runs, through the installer the store uses: its file dragged onto chrome://extensions.
-  await real("tap Control_L+t");
-  await until("the bar", () => ui.eval(`!!document.querySelector(".bar input")`));
-  await ui.send("Input.insertText", { text: "chrome://extensions" });
-  await sleep(500);
-  await real("tap Return");
-  const manager = await until("chrome://extensions", () => target((url) => url.startsWith("chrome://extensions")));
-  await sleep(1500);
-  await manager.eval(`chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true })`);
-  await sleep(500);
-  const file = spawn("python3", [new URL("file_drag.py", import.meta.url).pathname, `${out}/packed.crx`, "40", "600"], { stdio: ["ignore", "pipe", "inherit"] });
-  process.once("exit", () => file.kill());
-  await new Promise((ready) => file.stdout.once("data", ready));
-  await sleep(500);
-  const middle = await ui.eval(`(({ x, y, width, height }) => [screenX + x + width / 2, screenY + y + height / 2].map(Math.round).join(" "))(document.querySelector("main").getBoundingClientRect())`);
-  await real(`drag 80 620 ${middle}`);
-  await sleep(700);
-  picture("dragged");
-  await real(`release ${middle}`);
-  file.kill();
-  await sleep(1500);
-  picture("asked");
-  await until("Yor asks", () => ui.eval(`document.querySelector("[role=alertdialog] h2")?.textContent.includes("Keeps things")`));
-  await real("tap Return");
-  await until("the extension is installed", () => manager.eval(`chrome.developerPrivate.getExtensionInfo("${id}").then((i) => i.state === "ENABLED", () => false)`));
-  manager.socket.close();
+  const installed = async () => {
+    // Installed while Yor runs, through the installer the store uses: its file dragged onto chrome://extensions.
+    await real("tap Control_L+t");
+    await until("the bar", () => ui.eval(`!!document.querySelector(".bar input")`));
+    await ui.send("Input.insertText", { text: "chrome://extensions" });
+    await sleep(500);
+    await real("tap Return");
+    const manager = await until("chrome://extensions", () => target((url) => url.startsWith("chrome://extensions")));
+    await sleep(1500);
+    await manager.eval(`chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true })`);
+    await sleep(500);
+    const file = spawn("python3", [new URL("file_drag.py", import.meta.url).pathname, `${out}/packed.crx`, "40", "600"], { stdio: ["ignore", "pipe", "inherit"] });
+    process.once("exit", () => file.kill());
+    await new Promise((ready) => file.stdout.once("data", ready));
+    await sleep(500);
+    const middle = await ui.eval(`(({ x, y, width, height }) => [screenX + x + width / 2, screenY + y + height / 2].map(Math.round).join(" "))(document.querySelector("main").getBoundingClientRect())`);
+    await real(`drag 80 620 ${middle}`);
+    await sleep(700);
+    picture("dragged");
+    await real(`release ${middle}`);
+    file.kill();
+    await sleep(1500);
+    picture("asked");
+    await until("Yor asks", () => ui.eval(`document.querySelector("[role=alertdialog] h2")?.textContent.includes("Keeps things")`));
+    await real("tap Return");
+    await until("the extension is installed", () => manager.eval(`chrome.developerPrivate.getExtensionInfo("${id}").then((i) => i.state === "ENABLED", () => false)`));
+    manager.socket.close();
+  };
+  if (wine) {
+    // The image with Wine has nothing to drag a file with: the same extension, under the same ID, from its folder.
+    await quit();
+    ui = await start(`--load-extension=${out}/unpacked`, "--disable-features=DisableLoadExtensionCommandLineSwitch");
+    await sleep(2000);
+  } else await installed();
   const page = await its(), got = await page.eval("read()"), started = await page.eval("chrome.storage.session.get('started').then((s) => s.started)");
   picture("installed");
   console.log(`its page reads ${got}; its worker, as it was installed, ${started}`);
@@ -130,7 +143,7 @@ test("extension_data_test", async () => {
   await page.eval(`chrome.storage.local.set({ session: "signed in again" })`);
   await sleep(1500);
   await quit();
-  ui = await start();
+  ui = await start(...(wine ? [`--load-extension=${out}/unpacked`, "--disable-features=DisableLoadExtensionCommandLineSwitch"] : []));
   const again = await (await its()).eval("read()");
   if (again !== want.replace(/^[^,]*/, "signed in again")) throw new Error(`after a restart: ${again}`);
   console.log("ok: and after a restart, with what it kept since");

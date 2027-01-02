@@ -25,7 +25,7 @@
     <div>
       <h2>{max.title}</h2><p>{max.line}</p>
       {#if max.key}<p class="key">{max.name} · {max.key}</p>{/if}
-      {#if max.connected && max.note}<p class="key">{max.note}</p>{/if}
+      {#if max.connected && max.note && max.note !== chosen?.note}<p class="key">{max.note}</p>{/if}
     </div>
     {#if max.connected}<button class="plain" onclick={() => act("disconnect")}>{max.key ? t("Remove Key") : t("Disconnect")}</button>
       <input type="checkbox" role="switch" aria-label={t("Use Max")} checked={max.on} onchange={(e) => act("on", { on: e.currentTarget.checked })} />{/if}
