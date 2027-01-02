@@ -17,7 +17,8 @@ Repères utilisés :
   l'appel à un fournisseur, le stockage d'un secret, l'affichage au fil de l'eau et les réglages.
 - Proposition : une page **Réglages ▸ Max**, éteinte au départ. La personne colle sa clé, Yor la vérifie et choisit un modèle.
   Les requêtes vont directement de son ordinateur au fournisseur. Yor n'a ni serveur, ni compte, ni marge.
-- Huit éléments pour la 1.1.0 : Ask on Page, comparer deux panneaux, 5-Second Previews, Tidy Tabs, titres et noms de groupes,
+- **Décision du propriétaire, 2 janvier 2027 : « je veux vraiment tout ».** Les dix idées du § 6.4 entrent aussi dans la 1.1.0, après les huit premières.
+- Les huit premiers éléments : Ask on Page, comparer deux panneaux, 5-Second Previews, Tidy Tabs, titres et noms de groupes,
   Tidy Downloads, réponse dans la barre de commande, Notify Me en phrase libre.
 - Coût d'un usage courant : environ **0,18 $ par mois** avec un modèle rapide, environ **2,60 $** si les questions vont à un
   modèle fort (calcul au § 6).
@@ -437,11 +438,14 @@ Délais : tous sont des [estimation], réseau ordinaire et modèle rapide, à me
 - **Secours** : `PageWatchWords`, comme aujourd'hui.
 - **Plafond propre** : nombre d'appels par jour et par surveillance, affiché à la création.
 
-**S'il faut réduire** : retirer d'abord 8, puis 2. Le reste tient sur les mêmes pièces.
+**S'il faut retarder** : d'abord 8, puis 2. Le reste tient sur les mêmes pièces.
 
-### 6.4 Plus tard
+### 6.4 Aussi dans la 1.1.0
 
-| Idée | Ce qu'elle ferait | Pourquoi pas maintenant |
+D'abord prévues pour plus tard, ajoutées le 2 janvier 2027 à la demande du propriétaire. Elles passent par les mêmes pièces que les
+huit premières et gardent les mêmes règles : éteintes au départ, envoi montré, secours sans IA.
+
+| Idée | Ce qu'elle ferait | À régler avant de la livrer |
 | --- | --- | --- |
 | **Instant Links** | « Un dossier avec trois recettes de… » ouvre les pages | 11 bons résultats sur 27 chez Arc [mesuré]. Yor devrait montrer la liste avant d'ouvrir |
 | **Boost depuis une phrase** | « Cache la colonne de droite » produit une règle visible et annulable | Très adapté à Yor. Mais le CSS peut appeler une adresse extérieure : il faut d'abord un filtre strict (pas de `url()`, `@import`, script) |
@@ -648,7 +652,11 @@ Tailles relatives : S, M, L. Aucun calendrier n'est proposé. Base de départ : 
 | **8. Comparer** | Deux panneaux | 4 | S | Les deux sites sont nommés ; si l'un est exclu, rien ne part |
 | **9. Notify Me** | Condition libre, plafond propre | 3 | M | Aucun appel si la page n'a pas changé ; preuve exigée |
 | **Bêta 2** | Lots 6 à 9, avec Groq, DeepSeek, xAI, puis Gemini selon la décision | | | |
-| **10. Sortie** | Français, accessibilité, textes publics, relecture de sécurité, essais réels | Tous | M | Liste du § 10 traitée ; coûts mesurés ajoutés à ce document |
+| **10. Autour de la page** | Expliquer la sélection, résumé dans le Reader, traduction d'un passage par le modèle, PDF et images | 4 | L | Seul le passage choisi part ; la traduction locale reste le choix par défaut ; un format que le modèle ne lit pas est dit avant l'envoi |
+| **11. Ouvrir et chercher** | Instant Links, recherche web citée, Bibliothèque en phrases | 6 | L | La liste est montrée avant d'ouvrir ; le prix de la recherche est compté ; la recherche dans la Bibliothèque reste locale |
+| **12. Espaces et Boosts** | Boost depuis une phrase, reprendre ce Space, dossier vers Easel | 4, 5 | L | Aucun `url()`, `@import` ni script dans un Boost proposé ; tout s'annule ; citations par page |
+| **Bêta 3** | Lots 10 à 12 | | | |
+| **13. Sortie** | Français, accessibilité, textes publics, relecture de sécurité, essais réels | Tous | M | Liste du § 10 traitée ; coûts mesurés ajoutés à ce document |
 
 Les lots 0, 1 et 2 peuvent avancer en parallèle.
 
@@ -702,7 +710,7 @@ Ne pas écrire « IA privée », « gratuit » ni « rien ne quitte votre ordina
 
 ## 11. Questions pour le propriétaire
 
-1. **Les huit éléments conviennent-ils ?** Recommandation : oui. En cas de coupe, retirer Notify Me, puis la comparaison.
+1. ~~Les huit éléments conviennent-ils ?~~ **Répondu le 2 janvier 2027 : tout, les dix idées du § 6.4 comprises.**
 2. **Quels fournisseurs dans la bêta 1 ?** Recommandation : Claude, GPT, Mistral, OpenRouter et modèle local.
 3. **Gemini malgré ses conditions en Europe et pour les mineurs ?** Recommandation : attendre la bêta 2 et une relecture de ces conditions.
 4. **Les fonctions automatiques restent-elles éteintes après l'ajout de la clé ?** Recommandation : oui, avec un choix clair pour chacune.
