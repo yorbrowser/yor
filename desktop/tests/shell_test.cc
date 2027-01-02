@@ -2735,8 +2735,7 @@ void Update(const std::string& what) {
   if (what == "good") Expect(Send("{\"do\":\"update\",\"title\":\"later\"}") && !Has("Would you like to install") && Has("An update is ready!"), "Remind me Later leaves the card");
   orders.clear();
   Expect(Send("{\"do\":\"update\",\"title\":\"banner\"}"), "a click");
-  // The releases are read once more first, and a newer one is downloaded, with the window.
-  if (what == "newer") Until([] { return Has("0.1.0-alpha.4") && Has("\"notes\":[\"The next\"]"); }, "gets the newer one");
+  // "newer": the releases are read once more first, and the newer one goes in. Which one opens is looked at by the script.
   Until([] { return orders.find("\"do\":\"quit\"") != std::string::npos; }, "quits Cra");
 }
 

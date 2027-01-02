@@ -82,6 +82,8 @@ later = at / "updates-next"
 later.mkdir()
 package(at / "next/yor", NEXT)
 run("tar", "-C", at / "next", "--zstd", "-cf", later / "yor-linux-x64.tar.zst", "yor")
+# The signed list says its version by this one's name.
+program(later / f"Yor-{NEXT}-x86_64.AppImage", NEXT)
 (later / "releases").write_text(json.dumps([{"tag_name": f"desktop-v{NEXT}", "draft": False, "prerelease": True, "body": "- The next\n"}] + listed))
 sums(later)
 sign(later, "key")
