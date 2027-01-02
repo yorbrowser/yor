@@ -350,7 +350,7 @@ public enum DesktopSettings {
                          (L10n.tr("Links"), ["routes", "linkHandlers", "installedApps", "appLinks"]),
                          (L10n.tr("Videos"), ["pictureInPictureTucksAway", "autoPictureInPicture", "autoPictureInPictureOnSpaceSwitch", "autoPictureInPictureOnMinimize"])]
         case .newTabs: [(nil, ["newTabsAtTop", "newFoldersAtTop", "newTabButtonAtTop", "openLinksInForeground", "backgroundTabsBelowCurrent", "groupCommandClickedLinks", "optionShiftClickOpensTabInGroup", "linksStayInPinnedFolders"])]
-        case .views: [(L10n.tr("Little Window"), ["littleWindowShortcutEverywhere", "littleWindowOnOptionCommandClick", "openExternalLinksInLittleWindow", "autoHideLittleWindowToolbar", "littleWindowArchiveAfter"]),
+        case .views: [(L10n.tr("Little Window"), ["littleWindowShortcutEverywhere", "littleWindowOnOptionCommandClick", "openExternalLinksInLittleWindow", "autoHideLittleWindowToolbar", "littleWindowInSpaceColor", "littleWindowArchiveAfter"]),
                       (L10n.tr("Peek"), ["peekOnShiftClick", "peekLinksToOtherSites", "peekInEveryTab", "peekExpandInSourceTab", "autoHidePeekToolbar", "peekClosesOnBack"]),
                       (L10n.tr("Split View"), ["splitMiddleClickAddsPane", "splitMorePanes", "splitGrid", "splitStacks"])]
         case .privacy: [(L10n.tr("Content blocking"), ["blocksAdsAndTrackers", "adBlockingLevel", "blockCookieBanners", "fingerprintingProtection", "blockLists"]),
@@ -588,6 +588,8 @@ public enum DesktopSettings {
         case "autoHideLittleWindowToolbar":
             .toggle(L10n.tr("Hide the Little Window toolbar until you need it"), L10n.tr("The toolbar slides in when the pointer reaches the top."), \.autoHideLittleWindowToolbar)
         case "autoHidePeekToolbar":
+        case "littleWindowInSpaceColor":
+            .toggle(L10n.tr("Little Window in the space’s color"), L10n.tr("The toolbar takes the color of the space it opens into."), \.littleWindowInSpaceColor)
             .toggle(L10n.tr("Hide the Peek toolbar until you need it"), L10n.tr("The Peek’s toolbar slides in when the pointer reaches the top."), \.autoHidePeekToolbar)
         case "littleWindowArchiveAfter":
             .menu(L10n.tr("Archive Little Windows after"), L10n.tr("Unused Little Windows close after this long."),

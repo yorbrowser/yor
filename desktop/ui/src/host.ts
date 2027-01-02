@@ -479,7 +479,7 @@ export interface PanesState {
 /** The Peek over the page (Shell+Peek.swift); `origin` and `target` (x, y, width, height) are where it grows from and goes to, the whole area when there is none. */
 /** A Little Window (Shell+Little.swift): `card` is only its command bar. */
 export interface LittleState {
-  id?: string; url: string; card: boolean; host?: string; insecure: boolean; space: string; keys?: string; chevron: boolean; tones: { light: boolean } & Record<string, string | boolean>;
+  id?: string; url: string; card: boolean; host?: string; insecure: boolean; space: string; keys?: string; chevron: boolean; tones: { light: boolean } & Record<string, string | boolean>; /** Its tips, toast and card in the space's colour. */ fixed?: Record<string, string>;
   menu?: (IconOf & { id: string; title: string; fill: string; ink: string })[]; extensions: { id: string; name: string; icon?: string }[]; extensionsOpen: boolean;
   download?: Download; backKeys?: string; copyKeys?: string; floats?: boolean; /** The page's profile, once there are several, and its menu. */ profile?: string; profiles?: { id?: string; name: string; on: boolean }[];
 }

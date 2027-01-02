@@ -720,7 +720,8 @@
   {#key turn.selection(shell?.translate?.selection)}{#if shell?.translate?.selection}<TranslateSelection selection={shell.translate.selection} spot={spot(shell.translate.selection.page)} {send} />{/if}{/key}
 {/snippet}
 {#if shell?.little && space}
-  <div class={["window", { caption: shell.caption, full }]} style={colours} style:--captionWidths="{captionsWidth()}px" style:color-scheme="light dark" bind:this={frame} {@attach fingers}>
+  {const fixed = $derived(shell.little.fixed && Object.entries(shell.little.fixed).map(([k, v]) => `--${k}: ${v}`).join("; "))}
+  <div class={["window", { caption: shell.caption, full }]} style={fixed ? `${colours}; ${fixed}` : colours} style:--captionWidths="{captionsWidth()}px" style:color-scheme="light dark" bind:this={frame} {@attach fingers}>
     <Little bind:this={littleOver} little={shell.little} easel={shell.easels?.[0]} locked={space.locked ? space : undefined} caption={!!shell.caption} back={shell.back} bar={!!shell.bar} line={shell.handoff ? bannerHeight : banner(shell.little.id)} float={shell.floatBar} bind:page {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />
     <PageOver extras={shell.page} {spot} {hung} float={shell.floatBar} {cover} {send} />
     <Agents headers={shell.headers} handoff={shell.handoff} {spot} {whole} {cover} {send} />

@@ -75,7 +75,7 @@
     background: linear-gradient(var(--sheenTop), var(--sheenBottom)), linear-gradient(var(--fill), var(--fill)), rgb(255 255 255 / 0.3); box-shadow: inset 0 0 0 var(--hair, 1px) rgb(0 0 0 / 0.3); }
   @media (min-resolution: 2dppx) { .pill { --hair: 0.5px; } }
   /* [LittlePalette.toast] */
-  .little .pill { background: linear-gradient(rgb(41 18 77), rgb(33 16 61)); box-shadow: inset 0 0 0 1px rgb(33 14 66); }
+  .little .pill { background: linear-gradient(var(--toastTop, rgb(41 18 77)), var(--toastBottom, rgb(33 16 61))); box-shadow: inset 0 0 0 1px var(--toastEdge, rgb(33 14 66)); }
   .words { overflow: hidden; text-overflow: ellipsis; }
   .whole { overflow: hidden; height: 100%; margin: 0 -12px; padding: 0 12px; font: inherit; color: inherit; cursor: pointer; }
   .keeps { flex: none; height: 26px; margin: 0 -4px 0 10px; padding: 0 10px; border-radius: 13px; font-size: 13px; font-weight: 600; color: inherit; background: color-mix(in srgb, var(--ink) 10%, transparent); }
@@ -84,6 +84,6 @@
   .glyph { height: 47px; padding: 0 13px; }
   .share { display: grid; place-items: center; flex: none; box-sizing: border-box; width: 29px; height: 27px; margin-left: 14.5px; border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); border-radius: 7px; background: color-mix(in srgb, rgb(from var(--solid, var(--fill)) r g b) 40%, #fff); }
   .dark .share { border-color: color-mix(in srgb, var(--ink) 20%, transparent); background: color-mix(in srgb, rgb(from var(--solid, var(--fill)) r g b) 85%, #fff); }
-  .little .pill { --solid: rgb(37 17 69); }
+  .little .pill { --solid: var(--toastSolid, rgb(37 17 69)); }
   kbd { display: inline-grid; place-items: center; vertical-align: middle; box-sizing: border-box; height: 25px; margin: 0 8px; padding: 0 8px; border-radius: 6px; font: inherit; font-size: 13px; background: color-mix(in srgb, var(--ink) 10%, transparent); }
 </style>

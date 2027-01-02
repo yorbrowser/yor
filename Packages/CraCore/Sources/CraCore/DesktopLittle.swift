@@ -156,8 +156,30 @@ public struct DesktopLittle: Equatable, Sendable {
         public var menuGlyph, menuPlaceholder, menuTitle, spaceName, padlock, padlockTile, highlight: String
     }
 
-    public func tones(space theme: SpaceTheme) -> Tones {
-        let t = LittleChromeTones(openedDark: openedDark, target: theme)
+    /// The colours Arc keeps the same in every space, in this one's: none while Little Window in the space's color is off.
+    public struct FixedTones: Codable, Equatable, Sendable {
+        public var tip, tipText, tipBorder, tipCap, tipCapGlyph, toastTop, toastBottom, toastEdge, toastSolid: String
+        public var cardBar, cardBarBorder, cardDivider, cardClose, cardCloseGlyph, cardTopLeft, cardBottomRight: String
+    }
+
+    /// LittleWindowController.spaceTint: the space's colour for this window, with the switch on.
+    private func tint(_ theme: SpaceTheme, _ settings: AppSettings) -> RGB? {
+        settings.littleWindowInSpaceColor ? LittleChromeTones.color(of: theme, systemDark: openedDark) : nil
+    }
+
+    public func fixedTones(space theme: SpaceTheme, settings: AppSettings) -> FixedTones? {
+        guard let tint = tint(theme, settings) else { return nil }
+        let t = LittleFixedTones.arc.tinted(by: tint), css = { (c: RGB) in DesktopPalette.css(c) }
+        return FixedTones(tip: css(t.tip), tipText: css(t.tipText), tipBorder: css(t.tipBorder), tipCap: css(t.tipCap), tipCapGlyph: css(t.tipCapGlyph),
+                          toastTop: css(t.toastTop), toastBottom: css(t.toastBottom), toastEdge: css(t.toastEdge),
+                          toastSolid: css(RGB((t.toastTop.r + t.toastBottom.r) / 2, (t.toastTop.g + t.toastBottom.g) / 2, (t.toastTop.b + t.toastBottom.b) / 2)),
+                          cardBar: css(t.cardBar), cardBarBorder: css(t.cardBarBorder), cardDivider: css(t.cardDivider), cardClose: css(t.cardClose),
+                          cardCloseGlyph: css(t.cardCloseGlyph), cardTopLeft: css(t.cardTopLeft), cardBottomRight: css(t.cardBottomRight))
+    }
+
+    public func tones(space theme: SpaceTheme, settings: AppSettings = AppSettings()) -> Tones {
+        let tint = tint(theme, settings)
+        let t = LittleChromeTones(openedDark: openedDark, target: theme).tinted(by: tint)
         func wash(_ w: LittleChromeTones.Wash) -> String {
             let v = Int((Double(w.white) * 255).rounded())
             return "rgb(\(v) \(v) \(v) / \((Double(w.alpha) * 1000).rounded() / 1000))"
@@ -167,7 +189,7 @@ public struct DesktopLittle: Equatable, Sendable {
                      iconHot: css(t.iconHot), iconHover: wash(t.iconHover), label: css(t.label), button: css(t.button), buttonBorder: css(t.buttonBorder),
                      buttonHover: css(t.buttonHover), badge: css(t.badge), badgeText: css(t.badgeText), menuGlyph: css(t.menuGlyph),
                      menuPlaceholder: css(t.menuPlaceholder), menuTitle: css(t.menuTitle), spaceName: css(t.spaceName), padlock: css(t.padlock),
-                     padlockTile: "rgb(from \(css(t.padlock)) r g b / 0.1)", highlight: css(t.light ? t.buttonHover : LittleExtensionsMenu.darkHighlight))
+                     padlockTile: "rgb(from \(css(t.padlock)) r g b / 0.1)", highlight: css(t.light ? t.buttonHover : LittleFixedTones.arc.tinted(by: tint).menuHighlight))
     }
 
     /// The command bar in the card, opened in Light (LittleCard.LightTones), as CSS: `selected` is the text on the selected row, in the

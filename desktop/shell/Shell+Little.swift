@@ -16,6 +16,8 @@ struct LittleState: Encodable {
     var keys: String?
     var chevron: Bool
     var tones: DesktopLittle.Tones
+    /// Little Window in the space’s color: its tips, toast and card.
+    var fixed: DesktopLittle.FixedTones?
     var menu: [DesktopLittle.SpaceRow]?
     /// None: no puzzle piece.
     var extensions: [DesktopExtensions.Tile]
@@ -52,7 +54,7 @@ extension Shell {
         let live = littleHidden ? nil : little.download.shown.flatMap { id in downloads.live.first { $0.id == id } }
         return LittleState(id: littlePage?.id, url: url, card: little.isCard, host: LittleAddress.host(of: url), insecure: LittleAddress.isInsecure(url),
                            space: space.title, keys: shortcut("promoteLittleWindow")?.display, chevron: LittleMoveMenu.showsChevron(spaces: store.spaceOrder.count),
-                           tones: little.tones(space: space.theme),
+                           tones: little.tones(space: space.theme, settings: store.settings), fixed: little.fixedTones(space: space.theme, settings: store.settings),
                            menu: little.menuOpen ? DesktopLittle.rows(store.orderedSpaces, target: space.id, dark: shownDark) { Self.picture($0.iconImage) } : nil,
                            extensions: extensions.tiles, extensionsOpen: little.extensionsOpen,
                            download: live.map { downloadRow(.live($0), now: Date()) },

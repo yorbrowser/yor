@@ -89,8 +89,8 @@ const arrowIn = (c: Tint) => (right: number, middle: number) => glyph("arrow.lef
 const badge = (name: string, x: number, y: number, c: Tint) => lift(dot(x + 8.5, y + 8.5, 17, white), 1) + glyph(name, x + 8.5, y + 8.5, 9, c.ink);
 
 /** [ArtLittleWindow, ArtPeek, ArtLinkPage] */
-const little = (c: Tint, x: number, y: number, w = 34, h = 26, toolbar = true) => lift(clip(x, y, w, h, 3, box(x, y, w, h, 0, white)
-  + (toolbar ? lights(x + 3.4, y + 2.1, 0.8) + bar(x + 13.5, y + 1.7, w * 0.4, 2.6, c.theme, o(0.8)) + box(x, y + 6, w, 0.5, 0, black, o(0.1)) : "") + lines(x + 3, y + (toolbar ? 9.5 : 3), 3, w - 10, 1.6, 2)), 2.5, 0.28, 1);
+const little = (c: Tint, x: number, y: number, w = 34, h = 26, toolbar = true, strip = "") => lift(clip(x, y, w, h, 3, box(x, y, w, h, 0, white)
+  + (strip && box(x, y, w, 6, 0, strip)) + (toolbar ? lights(x + 3.4, y + 2.1, 0.8) + bar(x + 13.5, y + 1.7, w * 0.4, 2.6, c.theme, o(0.8)) + box(x, y + 6, w, 0.5, 0, black, o(0.1)) : "") + lines(x + 3, y + (toolbar ? 9.5 : 3), 3, w - 10, 1.6, 2)), 2.5, 0.28, 1);
 const peek = (c: Tint, x = 35, y = 13, w = 34, h = 30, toolbar = true) => { const top = y + (toolbar ? 6 : 0); return lift(clip(x, y, w, h, 3, box(x, y, w, h, 0, white)
   + (toolbar ? dot(x + 3.7, y + 3, 2.4, black, o(0.25)) + bar(x + 6.9, y + 1.8, w * 0.35, 2.4, c.theme, o(0.8)) + glyph("arrow.up.left.and.arrow.down.right", x + w - 4.7, y + 3, 3.6, black, o(0.55)) : "")
   + box(x + 3, top, w - 6, 7, 0, c.ink, o(0.55)) + lines(x + 3, top + 10, 3, w - 10, 1.6, 2)), 2.5, 0.3, 1); };
@@ -249,6 +249,7 @@ const all: Record<string, [Tint, (value: Values) => string]> = {
   littleWindowArchiveAfter: [mint, () => faded(0.55, little(mint, 6, 13, 30, 30)) + symbol("clock.fill", 30, 8, 9, mint.ink) + symbol("arrow.right", 43, 24, 7, mint.ink) + other(53, 13, 30, 30, glyph("archivebox.fill", 68, 28, 13, mint.ink, o(0.75)), false)],
   peekOnShiftClick: [lavender, () => win(lavender, 9, 5, { dim: true }, linked(lavender)) + peek(lavender) + keys(["Shift"], 6, 42)],
   peekLinksToOtherSites: [lavender, () => win(lavender, 9, 5, { rows: 3, open: 0, dim: true }, linked(lavender)) + symbol("pin.fill", 14.5, 9.5, 4, lavender.ink) + peek(lavender) + symbol("globe", 60, 19, 6, lavender.ink)],
+  littleWindowInSpaceColor: [mauve, () => win(mauve, 5, 4, { rows: 3 }, text(5, 36)) + little(mauve, 40, 18, 44, 30, true, "#5c4a5f")],
   peekInEveryTab: [rose, () => win(rose, 9, 5, { rows: 5, open: 3, dim: true }, linked(rose)) + peek(rose)],
   peekExpandInSourceTab: [rose, () => win(rose, 9, 5) + peek(rose, 44, 8, 30, 26) + symbol("arrow.turn.down.left", 36, 32, 7, rose.ink) + cursor(68, 9, 7) + keys(["Ctrl"], 12, 40)],
   autoHidePeekToolbar: [rose, () => win(rose, 9, 5, { dim: true }) + peek(rose, 30, 13, 40, 34, false) + sliding(rose, 30, 13, 40, 14) + cursor(56, 8, 7)],

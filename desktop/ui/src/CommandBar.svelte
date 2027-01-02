@@ -169,13 +169,13 @@
   .selected .end { color: #fff; }
   /* [LittleCard] A Little Window's: its top a third of the way down; and the card's, which is the window. */
   .window { top: 33.333vh; width: min(500px, 100vw - 40px); max-height: calc(66.667vh - 1px); display: flex; flex-direction: column; }
-  .card { left: 1px; right: 1px; top: 1px; width: auto; max-height: calc(100vh - 2px); display: flex; flex-direction: column; translate: none; border-radius: 0 0 9px 9px; background: #15141c; backdrop-filter: none; box-shadow: 0 0 0 1px #4b4a50; }
+  .card { left: 1px; right: 1px; top: 1px; width: auto; max-height: calc(100vh - 2px); display: flex; flex-direction: column; translate: none; border-radius: 0 0 9px 9px; background: var(--cardBar, #15141c); backdrop-filter: none; box-shadow: 0 0 0 1px var(--cardBarBorder, #4b4a50); }
   .window .field, .card .field { flex: none; padding-right: 21px; }
   .card .field { padding-right: 21.5px; }
   .window .rows, .card .rows { min-height: 0; }
-  .card .rows::before { left: 12px; right: 12px; background: #2c2b32; }
+  .card .rows::before { left: 12px; right: 12px; background: var(--cardDivider, #2c2b32); }
   .shut { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: var(--dim); background: var(--faint); }
-  .card .shut { color: #9c9a9e; background: #28262d; }
+  .card .shut { color: var(--cardCloseGlyph, #9c9a9e); background: var(--cardClose, #28262d); }
   /* SearchSuggestionsNotice: a 24 px disc, and a black strip in the last row's place, 60 px to the bar's edge. */
   .info { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-right: -1px; border-radius: 12px; color: light-dark(rgb(0 0 0 / 0.47), rgb(255 255 255 / 0.55)); }
   .rows:has(+ .notice) { height: calc((var(--places) - 1) * (var(--barRowHeight) + var(--barRowGap)) + 8px); padding-bottom: 0; }
